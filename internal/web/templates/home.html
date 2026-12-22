@@ -1,0 +1,44 @@
+{{define "content"}}
+<h1>{{t "home.title"}}</h1>
+<p>{{printf (t "home.hello") .P.DisplayName}}</p>
+{{$today := .Data.Today}}
+<div class="grid home">
+  <section class="card" id="pendencias">
+    <h2>{{t "home.pending"}} <span class="badge">{{.Data.Pending.Total}}</span></h2>
+    {{with .Data.Pending.Items}}<ul class="rows">{{range .}}
+      <li><div class="activity">
+        <a class="item" href="/projetos/{{.ProjectID}}#etapas">{{.Title}}</a>
+        <span class="muted">{{.ProjectTitle}} · {{date .Due}}</span>
+        <span><span class="badge{{if eq .Status "blocked"}} warn{{end}}">{{t (printf "activity.status.%s" .Status)}}</span>
+          {{if .Late $today}}<span class="badge late">{{t "activity.late"}}</span>{{end}}
+          {{if ne .ProjectStatus "in_progress"}}<span class="badge warn">{{t "mine.project"}}: {{t (printf "status.%s" .ProjectStatus)}}</span>{{end}}</span>
+      </div></li>{{end}}
+    </ul>{{else}}<p class="muted">{{t "home.none_pending"}}</p>{{end}}
+    <a class="more" href="/meus-itens">{{t "home.all_items"}}</a>
+  </section>
+  <section class="card" id="risco">
+    <h2>{{t "home.risk"}} <span class="badge">{{.Data.Attention.Total}}</span></h2>
+    {{with .Data.Attention.Items}}<ul class="rows">{{range .}}
+      <li><div class="activity">
+        <a class="item" href="/projetos/{{.ID}}">{{.Title}}</a>
+        <span class="muted">{{t "project.due"}}: {{date .Due}}</span>
+        {{if .Health.Level}}<span>{{template "health" .Health}}</span>
+        {{range .Health.Reasons}}<span class="muted">{{template "health_reason" .}}</span>{{end}}
+        {{else}}<span><span class="badge warn">{{t (printf "status.%s" .Status)}}</span></span>{{end}}
+      </div></li>{{end}}
+    </ul>{{else}}<p class="muted">{{t "home.none_risk"}}</p>{{end}}
+    {{if .P.Perms.Has "project.view"}}<a class="more" href="/projetos">{{t "home.all_projects"}}</a> · <a class="more" href="/travando">{{t "deps.blocked_title"}}</a>{{end}}
+  </section>
+  {{if .P.Perms.Has "project.approve"}}<section class="card" id="aprovacoes">
+    <h2>{{t "home.approvals"}} <span class="badge">{{.Data.Approvals.Total}}</span></h2>
+    {{with .Data.Approvals.Items}}<ul class="rows">{{range .}}
+      <li><div class="activity">
+        <a class="item" href="/aprovacoes#p{{.ID}}">{{.Title}}</a>
+        <span class="muted">{{t "project.owner"}}: {{.OwnerName}} · {{date .Due}}</span>
+        {{if .AsSubstitute}}<span><span class="badge">{{t "approvals.as_substitute"}}</span> {{.ApproverName}}</span>{{end}}
+      </div></li>{{end}}
+    </ul>{{else}}<p class="muted">{{t "approvals.none"}}</p>{{end}}
+    <a class="more" href="/aprovacoes">{{t "home.all_approvals"}}</a>
+  </section>{{end}}
+</div>
+{{end}}

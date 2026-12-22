@@ -1,0 +1,20 @@
+{{define "content"}}
+<p class="crumbs"><a href="/admin">{{t "admin.title"}}</a></p>
+<h1>{{t "identity.groups.title"}}</h1>
+{{with .Data.Notice}}<div class="alert {{.Class}}" role="status">{{t .Key}}</div>{{end}}
+<p><a class="button" href="/admin/grupos/novo">{{t "identity.group.new"}}</a></p>
+<section class="card">
+  <div class="table-wrap"><table>
+    <thead><tr>
+      <th scope="col">{{t "me.group"}}</th>
+      <th scope="col">{{t "me.roles"}}</th>
+      <th scope="col">{{t "identity.group.members"}}</th>
+    </tr></thead>
+    <tbody>{{range .Data.Groups}}<tr>
+      <td><a href="/admin/grupos/{{.ID}}">{{.Name}}</a>{{if .Description}}<br><span class="muted">{{.Description}}</span>{{end}}</td>
+      <td><ul class="tags">{{range .Roles}}<li>{{t (printf "role.%s" .)}}</li>{{end}}</ul></td>
+      <td>{{.Members}}{{if and (eq .Members 0) (not .Roles)}}<br><span class="muted">{{t "identity.group.empty"}}</span>{{end}}</td>
+    </tr>{{end}}</tbody>
+  </table></div>
+</section>
+{{end}}

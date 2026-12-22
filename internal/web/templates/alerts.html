@@ -1,0 +1,22 @@
+{{define "content"}}{{$p := .Data.Prefs}}
+<h1>{{t "notify.mine"}}</h1>
+{{with .Data.Notice}}<div class="alert {{.Class}}" role="status">{{t .Key}}</div>{{end}}
+<p class="alert warn">{{t "notify.simulated"}}</p>
+<section class="card form">
+  <h2>{{t "notify.prefs"}}</h2>
+  <form method="post" action="/alertas">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label class="choice"><input type="checkbox" name="immediate" value="1"{{if $p.Immediate}} checked{{end}}> {{t "notify.pref.immediate"}}</label>
+    <label class="choice"><input type="checkbox" name="daily" value="1"{{if $p.Daily}} checked{{end}}> {{t "notify.pref.daily"}}</label>
+    {{if .Data.Approver}}<label class="choice"><input type="checkbox" name="weekly" value="1"{{if $p.Weekly}} checked{{end}}> {{t "notify.pref.weekly"}}</label>
+    {{else if $p.Weekly}}<input type="hidden" name="weekly" value="1">{{end}}
+    <label class="field">{{t "notify.pref.lang"}}<select name="lang"><option value="pt-BR"{{if eq $p.Lang "pt-BR"}} selected{{end}}>{{t "lang.pt"}}</option><option value="en-US"{{if eq $p.Lang "en-US"}} selected{{end}}>{{t "lang.en"}}</option></select></label>
+    <button type="submit">{{t "plan.save"}}</button>
+  </form>
+</section>
+<section class="card">
+  <h2>{{t "notify.recent"}}</h2>
+  {{if .Data.Messages}}<ul class="rows">{{range .Data.Messages}}<li><div class="activity">{{template "message" .}}</div><span class="muted">{{datetime .At}}</span></li>{{end}}</ul>
+  {{else}}<p class="muted">{{t "notify.none"}}</p>{{end}}
+</section>
+{{end}}

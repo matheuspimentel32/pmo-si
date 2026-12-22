@@ -1,0 +1,43 @@
+{{define "content"}}{{$d := .Data}}{{$base := printf "/projetos/%d/atividades/%d/dependencias" $d.Project.ID $d.Activity.ID}}
+<p class="crumbs"><a href="/projetos/{{$d.Project.ID}}#etapas">{{$d.Project.Title}}</a></p>
+<h1>{{t "deps.title"}}</h1>
+<p><strong>{{$d.Activity.Title}}</strong></p>
+{{with $d.Notice}}<div class="alert {{.Class}}" role="status">{{t .Key}}</div>{{end}}
+<section class="card">
+  <h2>{{t "deps.waiting_for"}}</h2>
+  {{if $d.Deps}}<ul class="rows">{{range $d.Deps}}
+    <li><div class="activity"><strong>{{.Target}}</strong>
+      <span class="muted">{{t (printf "deps.kind.%s" .Kind)}} · {{t "deps.ball"}}: {{.Ball}}</span>
+      {{with .Note}}<span class="text">{{.}}</span>{{end}}
+      <span>{{template "dep_state" .State}}</span></div>
+      <div class="activity-actions">
+      {{if and $d.CanResolve (eq .Kind "external") (eq .State "waiting")}}<form method="post" action="{{$base}}/{{.ID}}/resolver">
+        <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="version" value="{{.Version}}">
+        <button type="submit">{{t "deps.resolve"}}</button></form>{{end}}
+      {{if $d.CanEdit}}<form method="post" action="{{$base}}/{{.ID}}/remover">
+        <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="version" value="{{.Version}}">
+        <button type="submit" class="secondary">{{t "deps.remove"}}</button></form>{{end}}
+      </div></li>{{end}}
+  </ul>{{else}}<p class="muted">{{t "deps.none"}}</p>{{end}}
+</section>
+{{if $d.CanEdit}}
+<section class="card form">
+  <h2>{{t "deps.add"}}</h2>
+  <form method="post" action="{{$base}}">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <fieldset class="choices"><legend>{{t "deps.kind"}}</legend>
+      <label class="choice"><input type="radio" name="kind" value="activity"{{if or (eq $d.In.Kind "") (eq $d.In.Kind "activity")}} checked{{end}} required> {{t "deps.kind.activity"}}</label>
+      <label class="field">{{t "deps.pick_activity"}}<select name="target_activity"><option value="">—</option>
+        {{range $d.Activities}}<option value="{{.ID}}"{{if and (eq $d.In.Kind "activity") (eq $d.In.TargetID .ID)}} selected{{end}}>{{.ProjectTitle}} · {{.Title}}</option>{{end}}</select></label>
+      <label class="choice"><input type="radio" name="kind" value="project"{{if eq $d.In.Kind "project"}} checked{{end}}> {{t "deps.kind.project"}}</label>
+      <label class="field">{{t "deps.pick_project"}}<select name="target_project"><option value="">—</option>
+        {{range $d.Projects}}<option value="{{.ID}}"{{if and (eq $d.In.Kind "project") (eq $d.In.TargetID .ID)}} selected{{end}}>{{.Title}}</option>{{end}}</select></label>
+      <label class="choice"><input type="radio" name="kind" value="external"{{if eq $d.In.Kind "external"}} checked{{end}}> {{t "deps.kind.external"}}</label>
+      <label class="field">{{t "deps.party"}}<span class="hint">{{t "deps.party_hint"}}</span><input type="text" name="party" maxlength="100" value="{{$d.In.Party}}" autocomplete="off"></label>
+    </fieldset>
+    <label class="field">{{t "deps.note"}}<textarea name="note" maxlength="500" rows="2">{{$d.In.Note}}</textarea></label>
+    <button type="submit">{{t "deps.add"}}</button>
+  </form>
+</section>
+{{end}}
+{{end}}

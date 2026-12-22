@@ -1,0 +1,713 @@
+package project
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"math"
+	"strconv"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"pmo-si/internal/audit"
+	"pmo-si/internal/identity"
+)
+
+// Tipos de evento (plano F1.2 §4). Só os de securityOnSuccess gravam evento quando dão certo;
+// os demais só aparecem no log de segurança como recusa ("denied").
+const (
+	EvCreate           = "project.create"
+	EvUpdate           = "project.update"
+	EvSubmit           = "project.submit"
+	EvCancelDraft      = "project.cancel_draft"
+	EvApprove          = "project.approve"
+	EvReject           = "project.reject"
+	EvCancel           = "project.cancel"
+	EvSubstituteSet    = "identity.substitute.set"
+	EvSubstituteRemove = "identity.substitute.remove"
+	EvChangeDue        = "project.change_due"
+	// EvBreakGlass marca o uso do root numa ação da 1.3 (plano F1.3 §5).
+	EvBreakGlass = "project.break_glass"
+)
+
+// opEvent é o tipo de evento da ação da 1.3 (só vira evento quando recusada ou feita pelo root).
+func opEvent(op Op) string { return "project." + string(op) }
+
+var securityOnSuccess = map[string]bool{
+	EvApprove: true, EvReject: true, EvCancel: true, EvSubstituteSet: true, EvSubstituteRemove: true,
+	EvChangeOwner: true,
+}
+
+// Ações do histórico do projeto.
+const (
+	ActCreate      = "create"
+	ActUpdate      = "update"
+	ActSubmit      = "submit"
+	ActCancelDraft = "cancel_draft"
+	ActApprove     = "approve"
+	ActReject      = "reject"
+	ActCancel      = "cancel"
+	ActSeed        = "seed"
+)
+
+var decisionEvent = map[Decision]string{Approve: EvApprove, Reject: EvReject, Cancel: EvCancel}
+
+// Person é um usuário numa lista de escolha.
+type Person struct {
+	ID   int64
+	Name string
+}
+
+// Project é a leitura de um projeto, com os nomes das pessoas.
+type Project struct {
+	ID            int64
+	Title         string
+	Objective     string
+	RequesterID   int64
+	RequesterName string
+	OwnerID       int64
+	OwnerName     string
+	ApproverID    int64
+	ApproverName  string
+	Due           time.Time
+	Baseline      *time.Time
+	Status        string
+	Archived      bool
+	CreatedAt     time.Time
+	JiraKey       string // ticket opcional (3.4)
+}
+
+// Slip é quanto o prazo escorregou, em dias: prazo atual − linha de base (D4 = A).
+// Negativo = prazo antecipado (S9). Sem linha de base, 0.
+func (p Project) Slip() int {
+	if p.Baseline == nil {
+		return 0
+	}
+	return int(math.Round(p.Due.Sub(*p.Baseline).Hours() / 24))
+}
+
+func (p Project) state() state {
+	return state{people: people{p.RequesterID, p.OwnerID, p.ApproverID}, status: p.Status,
+		archived: p.Archived, executed: p.Baseline != nil}
+}
+
+// Pending é um pedido na tela Aprovações.
+type Pending struct {
+	Project
+	AsSubstitute bool
+}
+
+// HistoryEntry é uma linha do histórico do projeto.
+type HistoryEntry struct {
+	At         time.Time
+	ActorName  string
+	BreakGlass bool
+	Action     string
+	From       string
+	To         string
+	Reason     string
+	Substitute bool
+	DueFrom    time.Time // mudança de prazo: zero quando não é
+	DueTo      time.Time
+	// Etapas e atividades (1.4).
+	Item       string // nome da etapa ou título da atividade no momento da mudança
+	ItemFrom   string // status da atividade: antes e depois
+	ItemTo     string
+	Changes    []Change // outros campos que mudaram
+	OpenAtDone string   // atividades abertas quando o projeto foi concluído ("" = nenhuma)
+}
+
+// Change é um campo que mudou. Field é o final da chave do dicionário (history.field.*); From pode ser vazio.
+type Change struct{ Field, From, To string }
+
+// SubstituteRow é um aprovador e o substituto atual dele (se houver).
+type SubstituteRow struct {
+	ApproverID     int64
+	ApproverName   string
+	SubstituteID   int64 // 0 = sem substituto
+	SubstituteName string
+	SubstituteOK   bool // substituto ativo e com o papel Aprovador agora (S14)
+	ApproverOK     bool // o próprio aprovador está ativo e com o papel agora
+	CanSet         bool // aceita substituto (SD5); se falso, a tela só deixa remover
+	Stuck          int  // pedidos deste aprovador que ninguém pode decidir agora
+}
+
+// Store grava no PostgreSQL. SQL sempre parametrizado.
+type Store struct {
+	Pool   *pgxpool.Pool
+	Logger *slog.Logger
+	Now    func() time.Time
+}
+
+func (s Store) now() time.Time {
+	if s.Now != nil {
+		return s.Now()
+	}
+	return time.Now()
+}
+
+// --- leitura -----------------------------------------------------------------
+
+// hasPermSQL: usuário ativo, fora do break glass, com a permissão pela cadeia grupo → papel.
+// Os apelidos internos (perm_*) não podem repetir os da consulta de fora: o de dentro venceria e a
+// condição seria sempre verdadeira.
+const hasPermSQL = `EXISTS (SELECT 1 FROM pmo.users perm_u
+	JOIN pmo.user_groups perm_ug      ON perm_ug.user_id = perm_u.id
+	JOIN pmo.group_roles perm_gr      ON perm_gr.group_id = perm_ug.group_id
+	JOIN pmo.role_permissions perm_rp ON perm_rp.role_id = perm_gr.role_id
+	WHERE perm_u.id = %s AND perm_u.active AND NOT perm_u.is_break_glass AND perm_rp.permission_code = %s)`
+
+// hasPerm monta a condição. Só recebe trechos fixos do código (coluna ou $n), nunca entrada da tela.
+func hasPerm(userExpr, permExpr string) string {
+	return fmt.Sprintf(hasPermSQL, userExpr, permExpr)
+}
+
+// HasPerm é a condição de permissão para outros pacotes. Também só aceita trechos fixos do código.
+func HasPerm(userExpr, permExpr string) string { return hasPerm(userExpr, permExpr) }
+
+// CanDecide é a condição SQL da SD2: a pessoa u pode decidir o pedido p agora, como aprovadora
+// indicada ou substituta. Só para leitura (alertas e avisos); a decisão passa por checkDecision.
+var CanDecide = `(u.id = p.approver_user_id OR EXISTS (SELECT 1 FROM pmo.approver_substitutes sb
+		WHERE sb.approver_user_id = p.approver_user_id AND sb.substitute_user_id = u.id))
+	AND u.id NOT IN (p.requester_user_id, p.owner_user_id) AND ` + hasPerm("u.id", "'project.approve'")
+
+// Stuck é a condição SQL do pedido p que ninguém pode decidir agora (plano F4.3).
+var Stuck = `p.status = 'pending_approval' AND NOT EXISTS (SELECT 1 FROM pmo.users u WHERE ` + CanDecide + `)`
+
+// people lista usuários ativos com a permissão (D3 = A, D5 = A: o root não aparece).
+func (s Store) people(ctx context.Context, perm string) ([]Person, error) {
+	rows, err := s.Pool.Query(ctx, `SELECT p.id, p.display_name FROM pmo.users p
+		WHERE `+hasPerm("p.id", "$1")+` ORDER BY lower(p.display_name)`, perm)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (Person, error) {
+		var p Person
+		err := row.Scan(&p.ID, &p.Name)
+		return p, err
+	})
+}
+
+// Owners lista quem pode ser responsável (project.manage).
+func (s Store) Owners(ctx context.Context) ([]Person, error) { return s.people(ctx, "project.manage") }
+
+// Approvers lista quem pode ser aprovador ou substituto (project.approve).
+func (s Store) Approvers(ctx context.Context) ([]Person, error) {
+	return s.people(ctx, "project.approve")
+}
+
+const projectSelect = `SELECT p.id, p.title, p.objective, p.requester_user_id, rq.display_name,
+	p.owner_user_id, ow.display_name, p.approver_user_id, ap.display_name,
+	p.due_date, p.baseline_due_date, p.status, p.archived, p.created_at, coalesce(p.jira_key, '')
+	FROM pmo.projects p
+	JOIN pmo.users rq ON rq.id = p.requester_user_id
+	JOIN pmo.users ow ON ow.id = p.owner_user_id
+	JOIN pmo.users ap ON ap.id = p.approver_user_id `
+
+func scanProject(row pgx.Row, p *Project) error {
+	return row.Scan(&p.ID, &p.Title, &p.Objective, &p.RequesterID, &p.RequesterName,
+		&p.OwnerID, &p.OwnerName, &p.ApproverID, &p.ApproverName,
+		&p.Due, &p.Baseline, &p.Status, &p.Archived, &p.CreatedAt, &p.JiraKey)
+}
+
+func collectProject(row pgx.CollectableRow) (Project, error) {
+	var p Project
+	err := scanProject(row, &p)
+	return p, err
+}
+
+// Get busca um projeto.
+func (s Store) Get(ctx context.Context, id int64) (Project, bool, error) {
+	var p Project
+	err := scanProject(s.Pool.QueryRow(ctx, projectSelect+`WHERE p.id = $1`, id), &p)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Project{}, false, nil
+	}
+	return p, err == nil, err
+}
+
+// Drafts lista os rascunhos do solicitante (S10: sem paginação).
+func (s Store) Drafts(ctx context.Context, requesterID int64) ([]Project, error) {
+	rows, err := s.Pool.Query(ctx, projectSelect+`WHERE p.requester_user_id = $1 AND p.status = 'draft'
+		ORDER BY p.created_at DESC`, requesterID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, collectProject)
+}
+
+// Pending lista os pedidos que o ator pode decidir: como aprovador indicado ou como substituto,
+// fora os projetos em que ele é solicitante ou responsável (SD2). O root vê todos.
+func (s Store) Pending(ctx context.Context, a Actor) ([]Pending, error) {
+	sql := projectSelect + `WHERE p.status = 'pending_approval' AND (
+		$2 OR (
+		  (p.approver_user_id = $1 OR EXISTS (SELECT 1 FROM pmo.approver_substitutes sb
+		     WHERE sb.approver_user_id = p.approver_user_id AND sb.substitute_user_id = $1))
+		  AND p.requester_user_id <> $1 AND p.owner_user_id <> $1))
+		ORDER BY p.due_date, p.id`
+	rows, err := s.Pool.Query(ctx, sql, a.ID, a.BreakGlass)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (Pending, error) {
+		var pd Pending
+		err := scanProject(row, &pd.Project)
+		pd.AsSubstitute = !a.BreakGlass && pd.ApproverID != a.ID
+		return pd, err
+	})
+}
+
+// History lista o histórico do projeto, do mais antigo ao mais novo.
+func (s Store) History(ctx context.Context, projectID int64) ([]HistoryEntry, error) {
+	rows, err := s.Pool.Query(ctx, `SELECT h.occurred_at, u.display_name, h.break_glass, h.action,
+		coalesce(h.from_status, ''), coalesce(h.to_status, ''), coalesce(h.reason, ''),
+		coalesce(h.detail->>'as_substitute', '') = 'true',
+		h.detail, coalesce(uf.display_name, ''), coalesce(ut.display_name, '')
+		FROM pmo.project_history h JOIN pmo.users u ON u.id = h.actor_user_id
+		LEFT JOIN pmo.users uf ON uf.id = (h.detail->>'from_assignee_id')::bigint
+		LEFT JOIN pmo.users ut ON ut.id = (h.detail->>'to_assignee_id')::bigint
+		WHERE h.project_id = $1 ORDER BY h.occurred_at, h.id`, projectID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (HistoryEntry, error) {
+		var h HistoryEntry
+		var detail map[string]string
+		var fromPerson, toPerson string
+		err := row.Scan(&h.At, &h.ActorName, &h.BreakGlass, &h.Action, &h.From, &h.To, &h.Reason, &h.Substitute,
+			&detail, &fromPerson, &toPerson)
+		h.fill(detail, fromPerson, toPerson)
+		return h, err
+	})
+}
+
+// fill lê o detalhe do histórico. Os nomes das pessoas vêm do cadastro atual, não do histórico.
+func (h *HistoryEntry) fill(d map[string]string, fromPerson, toPerson string) {
+	h.DueFrom, _ = ParseDue(d["from_due"])
+	h.DueTo, _ = ParseDue(d["to_due"])
+	h.Item, h.OpenAtDone = d["item"], d["open_activities"]
+	h.ItemFrom, h.ItemTo = d["from_activity_status"], d["to_activity_status"]
+	for _, c := range []Change{
+		{"title", d["from_title"], d["to_title"]},
+		{"assignee", fromPerson, toPerson},
+		{"stage", d["from_stage"], d["to_stage"]},
+		{"weight", d["from_weight"], d["to_weight"]},
+		{"dependency", "", d["to_dependency"]},
+		{"jira", d["from_jira"], d["to_jira"]},
+	} {
+		if c.To == "" && c.From != "" {
+			c.To = "—" // valor retirado
+		}
+		if c.To != "" {
+			h.Changes = append(h.Changes, c)
+		}
+	}
+}
+
+// canHaveSubstitute é a SD5 (ajuste do plano F4.3 §5): aceita substituto quem pode aprovar agora ou é o
+// aprovador indicado num pedido aguardando, para o administrador destravar o pedido de quem perdeu o acesso.
+func canHaveSubstitute(userExpr string) string {
+	return `(` + hasPerm(userExpr, "'project.approve'") + ` OR EXISTS (SELECT 1 FROM pmo.projects subst_p
+		WHERE subst_p.approver_user_id = ` + userExpr + ` AND subst_p.status = 'pending_approval'))`
+}
+
+// Substitutes lista cada aprovador com o substituto atual. Quem perdeu o acesso aparece enquanto tiver
+// pedido aguardando ou substituto cadastrado, para o administrador poder remover.
+func (s Store) Substitutes(ctx context.Context) ([]SubstituteRow, error) {
+	rows, err := s.Pool.Query(ctx, `SELECT a.id, a.display_name, coalesce(sb.substitute_user_id, 0),
+		coalesce(su.display_name, ''), coalesce(`+hasPerm("sb.substitute_user_id", "'project.approve'")+`, false),
+		`+hasPerm("a.id", "'project.approve'")+`, `+canHaveSubstitute("a.id")+`,
+		(SELECT count(*) FROM pmo.projects p WHERE p.approver_user_id = a.id AND `+Stuck+`)
+		FROM pmo.users a
+		LEFT JOIN pmo.approver_substitutes sb ON sb.approver_user_id = a.id
+		LEFT JOIN pmo.users su ON su.id = sb.substitute_user_id
+		WHERE sb.approver_user_id IS NOT NULL OR `+canHaveSubstitute("a.id")+`
+		ORDER BY lower(a.display_name)`)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (SubstituteRow, error) {
+		var r SubstituteRow
+		err := row.Scan(&r.ApproverID, &r.ApproverName, &r.SubstituteID, &r.SubstituteName, &r.SubstituteOK,
+			&r.ApproverOK, &r.CanSet, &r.Stuck)
+		return r, err
+	})
+}
+
+// --- gravação: rascunho e envio ------------------------------------------------
+
+// Create cadastra o projeto como rascunho ou já enviado para aprovação (D4 = A).
+// O solicitante é o ator (S1).
+func (s Store) Create(ctx context.Context, a Actor, in Input, submit bool) (int64, error) {
+	in = in.Clean()
+	if len(Validate(in, s.now())) > 0 {
+		return 0, ErrInvalid
+	}
+	due, _ := ParseDue(in.Due)
+	status := StatusDraft
+	if submit {
+		status = StatusPending
+	}
+	var id int64
+	d := map[string]string{"status": status}
+	err := s.run(ctx, a, EvCreate, d, func(tx pgx.Tx) error {
+		if err := checkChosen(ctx, tx, people{a.ID, in.OwnerID, in.ApproverID}); err != nil {
+			return err
+		}
+		err := tx.QueryRow(ctx, `INSERT INTO pmo.projects
+			(title, objective, requester_user_id, owner_user_id, approver_user_id, due_date, status)
+			VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+			in.Title, in.Objective, a.ID, in.OwnerID, in.ApproverID, due, status).Scan(&id)
+		if err != nil {
+			return err
+		}
+		d["project_id"] = strconv.FormatInt(id, 10)
+		if err := addHistory(ctx, tx, a, id, ActCreate, "", StatusDraft, "", nil); err != nil {
+			return err
+		}
+		if submit {
+			return addHistory(ctx, tx, a, id, ActSubmit, StatusDraft, StatusPending, "", nil)
+		}
+		return nil
+	})
+	return id, err
+}
+
+// UpdateDraft troca os campos do rascunho e, se submit, envia para aprovação.
+func (s Store) UpdateDraft(ctx context.Context, a Actor, id int64, in Input, submit bool) error {
+	in = in.Clean()
+	if len(Validate(in, s.now())) > 0 {
+		return ErrInvalid
+	}
+	due, _ := ParseDue(in.Due)
+	d := map[string]string{"project_id": strconv.FormatInt(id, 10)}
+	return s.run(ctx, a, EvUpdate, d, func(tx pgx.Tx) error {
+		cur, err := lockProject(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if err := draftAccess(a, cur.requester, cur.status); err != nil {
+			return err
+		}
+		if err := checkChosen(ctx, tx, people{cur.requester, in.OwnerID, in.ApproverID}); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE pmo.projects SET title = $2, objective = $3, owner_user_id = $4,
+			approver_user_id = $5, due_date = $6, updated_at = now() WHERE id = $1`,
+			id, in.Title, in.Objective, in.OwnerID, in.ApproverID, due); err != nil {
+			return err
+		}
+		if err := addHistory(ctx, tx, a, id, ActUpdate, StatusDraft, StatusDraft, "", nil); err != nil {
+			return err
+		}
+		if submit {
+			return setStatus(ctx, tx, a, id, StatusDraft, StatusPending, ActSubmit, "", nil)
+		}
+		return nil
+	})
+}
+
+// Submit envia o rascunho para aprovação, conferindo as pessoas de novo (SD3).
+func (s Store) Submit(ctx context.Context, a Actor, id int64) error {
+	d := map[string]string{"project_id": strconv.FormatInt(id, 10)}
+	return s.run(ctx, a, EvSubmit, d, func(tx pgx.Tx) error {
+		cur, err := lockProject(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if err := draftAccess(a, cur.requester, cur.status); err != nil {
+			return err
+		}
+		if err := checkChosen(ctx, tx, cur.people); err != nil {
+			return err
+		}
+		return setStatus(ctx, tx, a, id, StatusDraft, StatusPending, ActSubmit, "", nil)
+	})
+}
+
+// CancelDraft cancela o rascunho, com motivo (nada é apagado).
+func (s Store) CancelDraft(ctx context.Context, a Actor, id int64, reason string) error {
+	reason = CleanReason(reason)
+	if !ValidReason(reason) {
+		return ErrInvalid
+	}
+	d := map[string]string{"project_id": strconv.FormatInt(id, 10)}
+	return s.run(ctx, a, EvCancelDraft, d, func(tx pgx.Tx) error {
+		cur, err := lockProject(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if err := draftAccess(a, cur.requester, cur.status); err != nil {
+			return err
+		}
+		return setStatus(ctx, tx, a, id, StatusDraft, StatusCancelled, ActCancelDraft, reason, nil)
+	})
+}
+
+// --- gravação: decisão -------------------------------------------------------
+
+// Decide aprova, reprova ou cancela um pedido, sempre com motivo (spec §5, S6).
+// Ao aprovar, o prazo final vira a linha de base.
+func (s Store) Decide(ctx context.Context, a Actor, id int64, dec Decision, reason string) error {
+	to, ok := dec.target()
+	reason = CleanReason(reason)
+	if !ok || !ValidReason(reason) {
+		return ErrInvalid
+	}
+	ev := decisionEvent[dec]
+	d := map[string]string{"project_id": strconv.FormatInt(id, 10)}
+	return s.run(ctx, a, ev, d, func(tx pgx.Tx) error {
+		cur, err := lockProject(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		who, err := loadDecider(ctx, tx, a, cur.approver)
+		if err != nil {
+			return err
+		}
+		if err := checkDecision(who, cur.people, cur.status); err != nil {
+			return err
+		}
+		asSub := !a.BreakGlass && a.ID != cur.approver
+		d["from"], d["to"], d["as_substitute"] = cur.status, to, strconv.FormatBool(asSub)
+		var detail map[string]string
+		if asSub {
+			detail = map[string]string{"as_substitute": "true"}
+		}
+		return setStatus(ctx, tx, a, id, StatusPending, to, string(dec), reason, detail)
+	})
+}
+
+// loadDecider tira o retrato do ator na transação: permissão atual e se é substituto do aprovador.
+func loadDecider(ctx context.Context, tx pgx.Tx, a Actor, approver int64) (decider, error) {
+	d := decider{actor: a}
+	if a.BreakGlass {
+		return d, nil
+	}
+	err := tx.QueryRow(ctx, `SELECT `+hasPerm("$1", "'project.approve'")+`,
+		EXISTS (SELECT 1 FROM pmo.approver_substitutes WHERE approver_user_id = $2 AND substitute_user_id = $1)`,
+		a.ID, approver).Scan(&d.hasApprove, &d.isSubstitute)
+	return d, err
+}
+
+// --- gravação: substitutos (D1 = A) ------------------------------------------
+
+// SetSubstitute define ou troca o substituto de um aprovador (SD5).
+func (s Store) SetSubstitute(ctx context.Context, a Actor, approverID, substituteID int64) error {
+	d := map[string]string{"approver_id": strconv.FormatInt(approverID, 10), "to": strconv.FormatInt(substituteID, 10)}
+	return s.run(ctx, a, EvSubstituteSet, d, func(tx pgx.Tx) error {
+		if approverID == substituteID {
+			return ErrSubstitute
+		}
+		if err := lockPeople(ctx, tx, approverID, substituteID); err != nil {
+			return err
+		}
+		var okA, okS bool
+		if err := tx.QueryRow(ctx, `SELECT `+canHaveSubstitute("$1")+`, `+hasPerm("$2", "'project.approve'"),
+			approverID, substituteID).Scan(&okA, &okS); err != nil {
+			return err
+		}
+		if !okA || !okS {
+			return ErrSubstitute
+		}
+		// P5 (adendo F1.2): indicar a si mesmo aumenta o próprio acesso (S15).
+		if err := identity.SelfAssignRule(ctx, tx, identity.Actor{ID: a.ID, BreakGlass: a.BreakGlass}, substituteID == a.ID); err != nil {
+			return err
+		}
+		var from int64
+		err := tx.QueryRow(ctx, `SELECT substitute_user_id FROM pmo.approver_substitutes
+			WHERE approver_user_id = $1 FOR UPDATE`, approverID).Scan(&from)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		if from == substituteID {
+			return ErrNoChange
+		}
+		if from != 0 {
+			d["from"] = strconv.FormatInt(from, 10)
+		}
+		_, err = tx.Exec(ctx, `INSERT INTO pmo.approver_substitutes (approver_user_id, substitute_user_id, updated_by)
+			VALUES ($1, $2, $3)
+			ON CONFLICT (approver_user_id) DO UPDATE
+			SET substitute_user_id = EXCLUDED.substitute_user_id, updated_at = now(), updated_by = EXCLUDED.updated_by`,
+			approverID, substituteID, a.ID)
+		return err
+	})
+}
+
+// RemoveSubstitute tira o substituto de um aprovador. Quem, quando e o antes ficam no evento (G3-S6).
+func (s Store) RemoveSubstitute(ctx context.Context, a Actor, approverID int64) error {
+	d := map[string]string{"approver_id": strconv.FormatInt(approverID, 10)}
+	return s.run(ctx, a, EvSubstituteRemove, d, func(tx pgx.Tx) error {
+		var from int64
+		err := tx.QueryRow(ctx, `DELETE FROM pmo.approver_substitutes WHERE approver_user_id = $1
+			RETURNING substitute_user_id`, approverID).Scan(&from)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNoChange
+		}
+		d["from"] = strconv.FormatInt(from, 10)
+		return err
+	})
+}
+
+// --- apoio ---------------------------------------------------------------------
+
+// current é o projeto travado na transação.
+type current struct {
+	state
+	due time.Time
+}
+
+// lockProject trava a linha do projeto até o fim da transação (decisões simultâneas: só uma vence).
+func lockProject(ctx context.Context, tx pgx.Tx, id int64) (current, error) {
+	var c current
+	err := tx.QueryRow(ctx, `SELECT requester_user_id, owner_user_id, approver_user_id, status,
+		archived, baseline_due_date IS NOT NULL, due_date
+		FROM pmo.projects WHERE id = $1 FOR UPDATE`, id).Scan(&c.requester, &c.owner, &c.approver, &c.status,
+		&c.archived, &c.executed, &c.due)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return c, ErrNotFound
+	}
+	return c, err
+}
+
+// lockPeople segura o cadastro das pessoas até o fim da transação. Sem isso, alguém excluído entre a
+// checagem do papel e a gravação ficaria com o trabalho (F4.2, D1). Vem sempre antes da checagem.
+func lockPeople(ctx context.Context, tx pgx.Tx, ids ...int64) error {
+	_, err := tx.Exec(ctx, `SELECT 1 FROM pmo.users WHERE id = ANY($1) ORDER BY id FOR KEY SHARE`, ids)
+	return err
+}
+
+// checkChosen aplica a SD1 e a SD3 às pessoas escolhidas no formulário.
+func checkChosen(ctx context.Context, tx pgx.Tx, p people) error {
+	if err := checkPeople(p); err != nil {
+		return err
+	}
+	if err := lockPeople(ctx, tx, p.owner, p.approver); err != nil {
+		return err
+	}
+	var okOwner, okApprover bool
+	if err := tx.QueryRow(ctx, `SELECT `+hasPerm("$1", "'project.manage'")+`, `+hasPerm("$2", "'project.approve'"),
+		p.owner, p.approver).Scan(&okOwner, &okApprover); err != nil {
+		return err
+	}
+	if !okOwner {
+		return ErrOwnerRole
+	}
+	if !okApprover {
+		return ErrApproverRole
+	}
+	return nil
+}
+
+// setStatus muda o status só se ainda for o esperado, e grava o histórico.
+// Ao entrar em andamento pela primeira vez (aprovação), o prazo final vira a linha de base no mesmo
+// comando: o CHECK da 0003 não aceita linha de base antes da aprovação nem aprovação sem ela.
+func setStatus(ctx context.Context, tx pgx.Tx, a Actor, id int64, from, to, action, reason string, detail map[string]string) error {
+	tag, err := tx.Exec(ctx, `UPDATE pmo.projects SET status = $3, updated_at = now(),
+		baseline_due_date = CASE WHEN $2 = 'pending_approval' AND $3 = 'in_progress' THEN due_date ELSE baseline_due_date END
+		WHERE id = $1 AND status = $2`, id, from, to)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrStatus
+	}
+	return addHistory(ctx, tx, a, id, action, from, to, reason, detail)
+}
+
+// addHistory grava uma linha no histórico imutável.
+func addHistory(ctx context.Context, tx pgx.Tx, a Actor, id int64, action, from, to, reason string, detail map[string]string) error {
+	if detail == nil {
+		detail = map[string]string{}
+	}
+	_, err := tx.Exec(ctx, `INSERT INTO pmo.project_history
+		(project_id, actor_user_id, break_glass, action, from_status, to_status, reason, detail)
+		VALUES ($1, $2, $3, $4, nullif($5, ''), nullif($6, ''), nullif($7, ''), $8)`,
+		id, a.ID, a.BreakGlass, action, from, to, reason, detail)
+	return err
+}
+
+// run executa a mudança numa transação. O evento de sucesso (quando é evento de segurança) vai
+// na mesma transação; a recusa por regra vira evento "denied" gravado depois do rollback.
+func (s Store) run(ctx context.Context, a Actor, ev string, d map[string]string, change func(pgx.Tx) error) error {
+	err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
+		if err := change(tx); err != nil {
+			return err
+		}
+		if securityOnSuccess[ev] {
+			return s.event(ctx, tx, a, ev, audit.Success, d)
+		}
+		if a.BreakGlass && breakGlassMarked[ev] {
+			return s.event(ctx, tx, a, EvBreakGlass, audit.Success, withAction(d, ev))
+		}
+		return nil
+	})
+	err = mapPgErr(err)
+	switch {
+	case err == nil:
+		if securityOnSuccess[ev] {
+			s.log(a, ev, audit.Success, nil)
+		} else if a.BreakGlass && breakGlassMarked[ev] {
+			s.log(a, EvBreakGlass, audit.Success, nil)
+		}
+	case IsDenied(err):
+		d["reason"] = denyReason(err)
+		if derr := s.event(ctx, s.Pool, a, ev, audit.Denied, d); derr != nil {
+			s.log(a, ev, audit.Denied, derr)
+			return derr
+		}
+		s.log(a, ev, audit.Denied, nil)
+	}
+	return err
+}
+
+type execer interface {
+	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
+}
+
+// event grava o evento de segurança: só ids e códigos, nunca nome, e-mail ou motivo (G3-S5).
+func (s Store) event(ctx context.Context, q execer, a Actor, ev, result string, d map[string]string) error {
+	e := audit.Event{ActorID: audit.ID(a.ID), BreakGlass: a.BreakGlass, Type: ev, Result: result, Detail: d}
+	detail, err := audit.Validate(e)
+	if err != nil {
+		return err
+	}
+	_, err = q.Exec(ctx, `INSERT INTO pmo.security_events (actor_user_id, break_glass, event_type, result, detail)
+		VALUES ($1, $2, $3, $4, $5)`, e.ActorID, e.BreakGlass, e.Type, e.Result, detail)
+	return err
+}
+
+// log espelha o resultado no log do processo (sem dados pessoais).
+func (s Store) log(a Actor, ev, result string, err error) {
+	if s.Logger == nil {
+		return
+	}
+	attrs := []any{"type", ev, "result", result, "actor_id", a.ID, "break_glass", a.BreakGlass}
+	if err != nil {
+		s.Logger.Error("project_change_failed", append(attrs, "error", err.Error())...)
+		return
+	}
+	s.Logger.Info("security_event", attrs...)
+}
+
+// mapPgErr traduz as barreiras do banco: CHECK de separação de funções, transição recusada e CHECK geral.
+func mapPgErr(err error) error {
+	var pe *pgconn.PgError
+	if !errors.As(err, &pe) {
+		return err
+	}
+	switch {
+	case pe.Code == "23514" && pe.ConstraintName == "projects_sod":
+		return ErrSoD
+	case pe.Code == "23514" && pe.ConstraintName == "":
+		return ErrStatus // gatilho de transição
+	case pe.Code == "23514", pe.Code == "22001", pe.Code == "23503":
+		return ErrInvalid
+	}
+	return err
+}

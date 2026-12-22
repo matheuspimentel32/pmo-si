@@ -1,0 +1,62 @@
+{{define "content"}}
+<p class="crumbs"><a href="/admin">{{t "admin.title"}}</a> › <a href="/admin/usuarios">{{t "identity.users.title"}}</a></p>
+<h1>{{if .Data.New}}{{t "identity.user.new"}}{{else}}{{.Data.User.DisplayName}}{{end}}</h1>
+{{with .Data.Notice}}<div class="alert {{.Class}}" role="status">{{t .Key}}</div>{{end}}
+<section class="card form">
+  <form method="post" action="{{if .Data.New}}/admin/usuarios/novo{{else}}/admin/usuarios/{{.Data.User.ID}}{{end}}" novalidate>
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    {{if .Data.New}}
+    <label class="field">{{t "identity.user.subject"}}
+      <input type="text" name="subject" value="{{.Data.User.Subject}}" required maxlength="255" autocomplete="off" aria-describedby="h-subject">
+      <span class="hint" id="h-subject">{{if .Data.SSO}}{{t "identity.user.subject.hint_sso"}}{{else}}{{t "identity.user.subject.hint"}}{{end}}</span>
+      {{with index .Data.Errors "subject"}}<span class="field-error">{{t .}}</span>{{end}}
+    </label>
+    {{else}}
+    <p><strong>{{t "identity.user.subject"}}:</strong> <code>{{.Data.User.Subject}}</code> <span class="muted">{{t "identity.user.subject.fixed"}}</span></p>
+    {{end}}
+    <label class="field">{{t "identity.user.display_name"}}
+      <input type="text" name="display_name" value="{{.Data.User.DisplayName}}" required maxlength="200" autocomplete="off">
+      {{with index .Data.Errors "display_name"}}<span class="field-error">{{t .}}</span>{{end}}
+    </label>
+    <label class="field">{{t "identity.user.email"}}
+      <input type="email" name="email" value="{{.Data.User.Email}}" required maxlength="254" autocomplete="off">
+      {{with index .Data.Errors "email"}}<span class="field-error">{{t .}}</span>{{end}}
+    </label>
+    {{if .Data.New}}<p class="muted">{{t "identity.user.no_password"}}</p>{{end}}
+    <button type="submit">{{t "identity.save"}}</button>
+  </form>
+</section>
+{{if not .Data.New}}
+<section class="card">
+  <h2>{{t "me.groups"}}</h2>
+  <ul class="tags">{{range .Data.User.Groups}}<li>{{.}}</li>{{else}}<li class="empty">{{t "me.none"}}</li>{{end}}</ul>
+  <p class="muted">{{t "identity.user.groups_hint"}} <a href="/admin/grupos">{{t "identity.groups.title"}}</a></p>
+</section>
+<section class="card">
+  <h2>{{t "identity.status"}}</h2>
+  <p>{{if .Data.User.Active}}{{t "identity.active"}}{{else}}<strong>{{t "identity.inactive"}}</strong>{{end}}</p>
+  <form method="post" action="/admin/usuarios/{{.Data.User.ID}}/ativo">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    {{if .Data.User.Active}}
+    <input type="hidden" name="active" value="0">
+    <p class="muted">{{t "identity.user.deactivate.hint"}}</p>
+    <button type="submit" class="danger">{{t "identity.user.deactivate"}}</button>
+    {{else}}
+    <input type="hidden" name="active" value="1">
+    <button type="submit">{{t "identity.user.activate"}}</button>
+    {{end}}
+  </form>
+</section>
+{{if not .Data.User.BreakGlass}}
+<section class="card" id="excluir">
+  <h2>{{t "identity.user.delete"}}</h2>
+  <p class="muted">{{t "identity.user.delete.hint"}}</p>
+  <form method="post" action="/admin/usuarios/{{.Data.User.ID}}/excluir">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label class="choice"><input type="checkbox" name="confirm" value="1"> {{t "identity.user.delete.confirm"}}</label>
+    <button type="submit" class="danger">{{t "identity.user.delete"}}</button>
+  </form>
+</section>
+{{end}}
+{{end}}
+{{end}}

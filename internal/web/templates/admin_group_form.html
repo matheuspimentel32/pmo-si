@@ -1,0 +1,59 @@
+{{define "content"}}
+<p class="crumbs"><a href="/admin">{{t "admin.title"}}</a> › <a href="/admin/grupos">{{t "identity.groups.title"}}</a></p>
+<h1>{{if .Data.New}}{{t "identity.group.new"}}{{else}}{{.Data.Group.Name}}{{end}}</h1>
+{{with .Data.Notice}}<div class="alert {{.Class}}" role="status">{{t .Key}}</div>{{end}}
+<section class="card form">
+  <form method="post" action="{{if .Data.New}}/admin/grupos/novo{{else}}/admin/grupos/{{.Data.Group.ID}}{{end}}" novalidate>
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label class="field">{{t "identity.group.name"}}
+      <input type="text" name="name" value="{{.Data.Group.Name}}" required maxlength="100" autocomplete="off">
+      {{with index .Data.Errors "name"}}<span class="field-error">{{t .}}</span>{{end}}
+    </label>
+    <label class="field">{{t "identity.group.description"}}
+      <input type="text" name="description" value="{{.Data.Group.Description}}" maxlength="500" autocomplete="off">
+      {{with index .Data.Errors "description"}}<span class="field-error">{{t .}}</span>{{end}}
+    </label>
+    <button type="submit">{{t "identity.save"}}</button>
+  </form>
+</section>
+{{if not .Data.New}}
+{{$csrf := .CSRF}}{{$gid := .Data.Group.ID}}
+<section class="card">
+  <h2>{{t "me.roles"}}</h2>
+  <p class="muted">{{t "identity.group.roles_hint"}}</p>
+  <ul class="rows">{{range .Data.Roles}}
+    <li><span>{{t (printf "role.%s" .Code)}}{{if .Granted}} <strong class="badge">{{t "identity.granted"}}</strong>{{end}}</span>
+      <form method="post" action="/admin/grupos/{{$gid}}/papeis">
+        <input type="hidden" name="csrf" value="{{$csrf}}">
+        <input type="hidden" name="role" value="{{.Code}}">
+        {{if .Granted}}<input type="hidden" name="action" value="revoke"><button type="submit" class="secondary">{{t "identity.revoke"}}</button>
+        {{else}}<input type="hidden" name="action" value="grant"><button type="submit">{{t "identity.grant"}}</button>{{end}}
+      </form>
+    </li>{{end}}
+  </ul>
+</section>
+<section class="card">
+  <h2>{{t "identity.group.members"}}</h2>
+  <ul class="rows">{{range .Data.Group.MemberList}}
+    <li><span><a href="/admin/usuarios/{{.ID}}">{{.DisplayName}}</a>{{if not .Active}} <span class="muted">({{t "identity.inactive"}})</span>{{end}}</span>
+      <form method="post" action="/admin/grupos/{{$gid}}/membros">
+        <input type="hidden" name="csrf" value="{{$csrf}}">
+        <input type="hidden" name="user_id" value="{{.ID}}">
+        <input type="hidden" name="action" value="remove">
+        <button type="submit" class="secondary">{{t "identity.remove"}}</button>
+      </form>
+    </li>{{else}}<li class="muted">{{t "identity.group.no_members"}}</li>{{end}}
+  </ul>
+  {{if .Data.Group.Candidates}}
+  <form method="post" action="/admin/grupos/{{$gid}}/membros" class="inline-add">
+    <input type="hidden" name="csrf" value="{{$csrf}}">
+    <input type="hidden" name="action" value="add">
+    <label class="field">{{t "identity.group.add_member"}}
+      <select name="user_id" required>{{range .Data.Group.Candidates}}<option value="{{.ID}}">{{.DisplayName}}{{if not .Active}} ({{t "identity.inactive"}}){{end}}</option>{{end}}</select>
+    </label>
+    <button type="submit">{{t "identity.add"}}</button>
+  </form>
+  {{end}}
+</section>
+{{end}}
+{{end}}

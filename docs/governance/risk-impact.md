@@ -1,0 +1,56 @@
+# Ficha de risco e impacto: PMO SI
+
+Data: 2026-12-20 · Dono: Matheus (dono do projeto) · Gate: G0 · Estado: **aprovado em 2026-12-20**
+
+Uma página. Baseada nas funções Map, Measure e Manage do NIST AI RMF e na avaliação de impacto da ISO/IEC 42001. Itens marcados **suposição** não vieram de `docs/spec.md`.
+
+## 1. Finalidade
+- O que o sistema faz e para quem: sistema web para a equipe de Segurança da Informação registrar, aprovar e acompanhar projetos, etapas, atividades e dependências, com saúde automática, histórico imutável e alertas simulados (spec §1).
+- Fora do escopo: horas e custos, Gantt completo, integração bidirecional com Jira, aprovação em vários níveis, projetos restritos, mensagens individuais no Teams (spec §11). Envio real de e-mail e Teams só no G5 (spec §8).
+
+## 2. Dados
+- Tipos de dados tratados: nomes e e-mails de pessoas fictícias, grupos e papéis, projetos, etapas, atividades, prazos, motivos, histórico de mudanças, chaves de tickets do Jira (texto), retratos diários e fila de alertas (outbox). Classificação: **interno** quando houver dados reais; hoje **sintético, sem sensibilidade** (**suposição** sobre a classificação).
+- Confirmado que são só dados sintéticos? **Sim** (spec §2). Seed com cerca de 6 usuários, 3 grupos e 8 projetos, com domínio de e-mail reservado `example.com` (**suposição**: o domínio).
+- Plano antes do Gate 5: reclassificar com dados reais (nomes e e-mails corporativos são dados pessoais pela LGPD) e passar por revisão de privacidade.
+
+## 3. Uso de IA
+- Ferramenta e modelo usados para construir: Claude Code, modelo Claude Opus 5.5 (`claude-opus-5-5`).
+- O sistema chama IA em tempo de execução? **Não** (nada na spec pede isso). OWASP LLM Top 10 se aplica só ao processo de construção.
+- O agente executa comandos ou edita arquivos? **Sim**: o Claude Code edita arquivos e roda comandos no WSL. Aplicar o OWASP Top 10 Agêntico (ver `owasp-checklist.md`).
+
+## 3.2 Stack
+- Go + PostgreSQL, renderização no servidor, CSS próprio, JavaScript puro mínimo, gráficos em SVG. Dependência prevista: `pgx` (driver); ferramenta de desenvolvimento: `govulncheck`. Ambas passam pelo G2. Escolha delegada pelo dono ao assistente em 2026-12-20.
+
+## 3.1 Interface
+- O sistema tem interface web? **Sim** (spec §1, §10). Valem idioma PT-BR e EN-US, favicon e layout responsivo (baseline 7.1), incluindo o modo TV.
+
+## 4. Quem é afetado
+- Papéis (spec §9): Membro, Responsável pelo projeto, Aprovador, Leitor, Administrador. Grupos do seed (**suposição**): *Gestão SI* → Aprovador + Responsável; *Equipe SI* → Membro + Responsável; *Observadores* → Leitor; mais *Administração* → Administrador (4º grupo, a spec fala em "cerca de 3"). Break glass: conta local `root`, fora do SSO.
+- Quem pode ser prejudicado por erro ou abuso: solicitantes (aprovação indevida ou perdida), responsáveis e membros (atribuição ou saúde errada expõe a pessoa em reunião, inclusive no modo TV), gestão (decisão com base em painel errado).
+
+## 5. Riscos principais
+| Risco | Origem | Prob. | Impacto | Controle previsto |
+| --- | --- | --- | --- | --- |
+| Quem solicita aprova o próprio projeto | Operação / acesso | Média | Alto | Separação de funções no servidor: aprovador ≠ quem cadastrou e ≠ responsável indicado (dono, 2026-12-20); teste automatizado; recusa registrada no histórico |
+| Escalada de privilégio (admin aprova, membro cria atividade alheia) | Acesso | Média | Alto | Checagem de permissão no servidor em toda operação; admin sem papel de aprovador; testes por papel |
+| Histórico adulterado ou apagado | Integridade | Baixa | Alto | Tabela só de inserção; usuário da aplicação sem UPDATE/DELETE nela; trigger que recusa alteração |
+| XSS por texto livre (título, motivo, nomes) | OWASP web | Média | Médio | Escape automático na renderização, tradução como texto, CSP restritiva |
+| CSRF em ações de aprovação | OWASP web | Média | Alto | Token CSRF por sessão, cookie `SameSite=Strict`, `HttpOnly` |
+| Login simulado ir para produção | Operação | Baixa | Alto | Login simulado atrás de uma interface, desligado por configuração fora do ambiente de teste e bloqueado no G5 |
+| Dependência circular ou travamento silencioso | Operação | Média | Médio | Validação de ciclo no servidor; alerta de aprovação parada sem substituto |
+| Painel/TV expõe informação a quem passa | Privacidade | Média | Baixo (sintético) | Reavaliar no G5; modo TV mostra só portfólio, sem motivos detalhados (**suposição**) |
+| Pacote inventado ou malicioso sugerido pela IA | OWASP LLM03 / ASI04 | Média | Alto | Gate 2, mínimo de dependências, lock com hash |
+| Agente com acesso amplo no WSL (outros projetos, `/mnt/c`) | ASI02 / ASI05 | Média | Médio | Permissões do projeto, revisão humana; o baseline pede contêiner ou VM: **exceção aceita até o G5** (gate-log) |
+| Segredo no repositório | Operação | Baixa | Alto | `.env` fora do git e negado ao agente; varredura de segredos antes do commit |
+
+## 6. Decisões sobre as lacunas em aberto
+| Tema | Decisão | Motivo |
+| --- | --- | --- |
+| Backup e restauração | Não montar no ambiente local. Backup será configurado na AWS (decisão do dono, 2026-12-20). **Suposição:** teste de restauração na AWS entra no checklist do G5 | Dados locais são sintéticos e recriáveis pelo seed |
+| Gestão de vulnerabilidades | Verificador oficial da linguagem (`govulncheck` ou `pip-audit`) a cada G4 e antes do G5; versões travadas no lock. Ferramenta de desenvolvimento passa pelo G2 (decisão do dono, 2026-12-20) | Cadeia de suprimentos (OWASP LLM03 / ASI04) com custo baixo |
+| Ciclo de vida dos dados | **Desde 2026-12-22 (decisão do dono, plano F4.2):** sem retenção por prazo; excluir o usuário apaga nome, e-mail e login na hora, e os logs ficam só com o número. *Texto anterior, substituído:* Retenção e descarte configuráveis na Administração, a partir de 1 dia, com MFA (adendo do dono, 2026-12-20). Descarte = **anonimização** (nomes, e-mails e textos livres substituídos; evento mantido), registrada no log como "anonimizado automaticamente pelo sistema", com data, item e regra aplicada (decisão do dono, 2026-12-20). Ações críticas pedem reautenticação: no teste, a senha do usuário de novo (decisão do dono, 2026-12-20); MFA real via provedor de identidade no G5. **Suposição** da lista de ações críticas: retenção, descarte, usuários/grupos/papéis, parâmetros, SIEM, uso do root. **Suposição:** TLS na conexão agora; criptografia em repouso no G5/AWS | Requisito do dono |
+| Monitoramento e incidentes | Opção B: logs estruturados + tela de eventos de segurança na Administração (logins falhos, uso do root, mudança de papel, falha de reautenticação, anonimização). Integração com SIEM configurável, com escolha de quais categorias de log são enviadas; no teste, envio simulado (fila visível, nada sai). Sessão expira após 30 min (decisões do dono, 2026-12-20). **Suposição:** formatos JSON via HTTPS e syslog RFC 5424; endpoint e credencial só no G5, fora do repositório; timeout por inatividade. Modo TV fica fora do timeout (dono, 2026-12-20); **suposição:** a sessão em modo TV só mostra o painel em leitura, e sair do modo TV pede a senha de novo | Requisitos do dono |
+
+## 7. Risco residual e aprovação
+- Risco residual aceito: riscos da seção 5 com os controles previstos, a exceção do WSL (gate-log) e as suposições desta ficha
+- Aprovado por (G0): Matheus (dono) em 2026-12-20

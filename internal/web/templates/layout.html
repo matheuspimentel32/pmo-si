@@ -1,0 +1,45 @@
+{{define "layout"}}<!DOCTYPE html>
+<html lang="{{.Lang}}"{{if .TV}} class="tv"{{end}}>
+<head>
+<meta charset="utf-8">
+{{if .Refresh}}<meta http-equiv="refresh" content="{{.Refresh}}">
+{{end}}<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}} · {{t "app.name"}}</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+{{if and .P (not .TV)}}<input type="checkbox" id="nav-toggle" class="nav-toggle" aria-controls="sidebar">{{end}}
+<header class="topbar">
+  {{if and .P (not .TV)}}<label for="nav-toggle" class="nav-btn" aria-label="{{t "nav.open"}}" title="{{t "nav.open"}}">&#9776;</label>{{end}}
+  <span class="brand"><img src="/favicon.svg" alt="" width="28" height="28">{{t "app.name"}}</span>
+  <nav class="lang" aria-label="{{t "lang.label"}}">
+    <a href="/lang?to=pt-BR&amp;next={{.Path}}" hreflang="pt-BR" lang="pt-BR" aria-label="{{t "lang.pt"}}" aria-current="{{eq .Lang "pt-BR"}}"><img src="/static/flags/br.svg" alt="" width="28" height="20"><span>{{t "lang.pt"}}</span></a>
+    <a href="/lang?to=en-US&amp;next={{.Path}}" hreflang="en-US" lang="en-US" aria-label="{{t "lang.en"}}" aria-current="{{eq .Lang "en-US"}}"><img src="/static/flags/us.svg" alt="" width="28" height="20"><span>{{t "lang.en"}}</span></a>
+  </nav>
+</header>
+{{if and .P (not .TV)}}
+<nav class="sidebar" id="sidebar" aria-label="{{t "nav.label"}}">
+  <ul>
+  {{range .Menu}}<li><a href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{t .Key}}</a></li>
+  {{end}}</ul>
+  <div class="who">{{.P.DisplayName}}</div>
+  <form method="post" action="/logout">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <button type="submit" class="link">{{t "menu.logout"}}</button>
+  </form>
+</nav>
+{{end}}
+<main{{if and .P (not .TV)}} class="with-nav"{{end}} id="conteudo">
+{{if and .P .P.BreakGlass}}<div class="alert warn" role="alert">{{t "bg.banner"}}</div>{{end}}
+{{template "content" .}}
+</main>
+</body>
+</html>{{end}}
+{{define "health"}}{{template "health_key" .Level}}{{end}}
+{{define "health_key"}}<span class="badge health-{{.}}"><span aria-hidden="true">{{if eq . "green"}}✓{{else if eq . "yellow"}}▲{{else if eq . "red"}}✕{{else}}■{{end}}</span> {{t (printf "health.%s" .)}}</span>{{end}}
+{{define "health_reason"}}{{t (printf "health.reason.%s" .Key)}}{{if .Count}}: {{.Count}}{{end}}{{end}}
+{{define "dep_state"}}<span class="badge{{if eq . "waiting"}} warn{{else if eq . "orphan"}} late{{end}}">{{t (printf "deps.state.%s" .)}}</span>{{end}}
+{{define "message"}}{{$l := .Lang}}<strong>{{tl $l (printf "notify.kind.%s" .Kind)}}</strong>
+<ul class="lines">{{range .Items}}<li>{{tl $l (printf "notify.event.%s" .Event)}}{{if .Count}}: {{.Count}}{{end}}{{if .ProjectID}}: {{if .ActivityID}}<a href="/projetos/{{.ProjectID}}#etapas">{{.Activity}}</a> ({{.Project}}){{else}}<a href="/projetos/{{.ProjectID}}">{{.Project}}</a>{{end}}{{end}}</li>{{end}}</ul>{{end}}
+{{define "jira"}}{{if .URL}}<a href="{{.URL}}" rel="noopener noreferrer" target="_blank">{{.Key}}</a>{{else}}{{.Key}}{{end}}{{end}}

@@ -1,0 +1,18 @@
+{{define "template_form"}}<form method="post" action="/admin/modelos">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  {{if .T.ID}}<input type="hidden" name="id" value="{{.T.ID}}"><input type="hidden" name="version" value="{{.T.Version}}">{{end}}
+  <label class="field">{{t "template.name"}}<input type="text" name="name" maxlength="100" value="{{.T.Name}}" required autocomplete="off"></label>
+  <label class="field">{{t "template.stages"}}<textarea name="stages" rows="6" required>{{join .T.Stages "\n"}}</textarea></label>
+  <label class="choice"><input type="checkbox" name="active" value="1"{{if or .T.Active (not .T.ID)}} checked{{end}}> {{t "template.active"}}</label>
+  <button type="submit">{{t "plan.save"}}</button>
+</form>{{end}}
+{{define "content"}}
+<p class="crumbs"><a href="/admin">{{t "admin.title"}}</a></p>
+<h1>{{t "template.title"}}</h1>
+<p class="muted">{{t "template.text"}}</p>
+{{with .Data.Notice}}<div class="alert {{.Class}}" role="status">{{t .Key}}</div>{{end}}
+{{range .Data.Items}}
+<section class="card form"><details{{if eq .ID $.Data.Failed.ID}} open{{end}} class="stage"><summary>{{.Name}} <span class="muted">{{len .Stages}}</span>{{if not .Active}} <span class="badge warn">{{t "template.inactive"}}</span>{{end}}</summary>
+  {{template "template_form" (tform $.CSRF .)}}</details></section>{{end}}
+<section class="card form"><h2>{{t "template.new"}}</h2>{{template "template_form" (tform .CSRF .Data.New)}}</section>
+{{end}}

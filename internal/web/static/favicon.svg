@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="PMO SI">
+  <path d="M32 4 8 13v17c0 15 10 26 24 30 14-4 24-15 24-30V13Z" fill="#1f4e79"/>
+  <path d="M32 9.5 13 16.6V30c0 12 7.8 20.8 19 24.4 11.2-3.6 19-12.4 19-24.4V16.6Z" fill="#2f75b5"/>
+  <rect x="20" y="22" width="6" height="18" rx="1.5" fill="#ffffff"/>
+  <rect x="29" y="22" width="6" height="12" rx="1.5" fill="#ffffff" opacity=".85"/>
+  <rect x="38" y="22" width="6" height="7" rx="1.5" fill="#ffffff" opacity=".7"/>
+  <path d="m22 45 6 5 14-12" fill="none" stroke="#ffd966" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

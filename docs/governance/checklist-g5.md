@@ -1,0 +1,14 @@
+# O que falta para o Gate 5 (uso na empresa)
+
+Levantado em 2026-12-21. Nada desta lista foi feito: tudo depende de decisão, credencial ou infraestrutura do dono.
+
+- [ ] Login real pelo Microsoft Entra ID (OIDC), com MFA. Hoje é simulado e o servidor recusa subir assim fora do teste. Plano: `plans/F5.1-login-entra-id.md` (código completo, com tela de configuração; G4 aprovado em 2026-12-22; falta testar num tenant real)
+- [ ] Servidor web com HTTPS e criptografia em repouso no banco
+- [ ] Envio real de e-mail, Teams e SIEM, com endereço e credencial fora do repositório
+- [ ] Backup na AWS e teste de restauração (procedimento em `docs/setup/instalacao-restauracao.md`, ensaiado só com dados sintéticos)
+- [ ] Revisão de segurança por outra pessoa, começando por: permissões (`internal/project/rules.go`, `plan_rules.go`, `deps.go`), sessão (`internal/web/session.go`) e exclusão de usuário (`DeleteUser` em `internal/identity/store.go`)
+- [ ] Rever as exceções aceitas no teste: root pode aprovar projetos; permissões do root fixas no código; root sem MFA, com senha em cofre; senha inicial fixa do root, aceita de qualquer origem até a troca (F5.2); agente de IA direto no WSL
+- [ ] Datas pelo `Intl` do navegador (spec §10): hoje são formatadas no servidor, porque a página não usa JavaScript
+- [ ] Validar com o responsável pela privacidade: nome, e-mail e login corporativos são dados pessoais (LGPD); logs mantidos sem prazo; tempo de vida das cópias de segurança, que guardam o nome de quem foi excluído
+- [ ] Conferir as telas num celular e numa TV reais
+- [ ] Repositório remoto e proteção do ramo principal

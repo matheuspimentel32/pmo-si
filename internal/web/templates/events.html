@@ -1,0 +1,18 @@
+{{define "content"}}{{$d := .Data}}
+<p class="crumbs"><a href="/admin">{{t "admin.title"}}</a></p>
+<h1>{{t "events.title"}}</h1>
+<form class="card filters" method="get" action="/admin/eventos">
+  <label class="field">{{t "events.category"}}<select name="category"><option value="">{{t "list.all_f"}}</option>{{range $d.Categories}}<option value="{{.}}"{{if eq . $d.Filter.Category}} selected{{end}}>{{t (printf "events.cat.%s" .)}}</option>{{end}}</select></label>
+  <label class="field">{{t "events.result"}}<select name="result"><option value="">{{t "list.all"}}</option>{{range $d.Results}}<option value="{{.}}"{{if eq . $d.Filter.Result}} selected{{end}}>{{t (printf "events.result.%s" .)}}</option>{{end}}</select></label>
+  <button type="submit">{{t "list.filter"}}</button>
+</form>
+<section class="card">
+  {{if $d.Items}}<table class="stack"><thead><tr><th scope="col">{{t "events.when"}}</th><th scope="col">{{t "events.who"}}</th><th scope="col">{{t "events.what"}}</th><th scope="col">{{t "events.result"}}</th></tr></thead>
+  <tbody>{{range $d.Items}}<tr><td>{{datetime .At}}</td>
+    <td>{{if .Actor}}{{.Actor}}{{else}}<span class="muted">{{t "events.system"}}</span>{{end}}{{if .BreakGlass}} <span class="badge warn">{{t "history.break_glass"}}</span>{{end}}</td>
+    <td><code>{{.Type}}</code>{{range .Pairs}} <span class="muted block">{{.}}</span>{{end}}</td>
+    <td><span class="badge{{if ne .Result "success"}} late{{end}}">{{t (printf "events.result.%s" .Result)}}</span></td></tr>{{end}}</tbody></table>
+  {{if $d.Next}}<p><a class="button secondary" href="/admin/eventos?category={{$d.Filter.Category}}&amp;result={{$d.Filter.Result}}&amp;before={{$d.Next}}">{{t "events.older"}}</a></p>{{end}}
+  {{else}}<p class="muted">{{t "events.none"}}</p>{{end}}
+</section>
+{{end}}

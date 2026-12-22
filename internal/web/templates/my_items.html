@@ -1,0 +1,18 @@
+{{define "content"}}
+<h1>{{t "menu.my_items"}}</h1>
+{{$today := .Data.Today}}
+{{range .Data.Groups}}
+<section class="card" id="{{.Key}}">
+  <h2>{{t (printf "mine.%s" .Key)}} <span class="badge{{if and .Items (eq .Key "late")}} late{{end}}">{{len .Items}}</span></h2>
+  {{if .Items}}<ul class="rows">{{range .Items}}
+    <li><div class="activity">
+      <a class="item" href="/projetos/{{.ProjectID}}#etapas">{{.Title}}</a>
+      <span class="muted">{{.ProjectTitle}} · {{t "activity.due"}}: {{date .Due}}</span>
+      <span><span class="badge{{if eq .Status "blocked"}} warn{{end}}">{{t (printf "activity.status.%s" .Status)}}</span>
+        {{if .Late $today}}<span class="badge late">{{t "activity.late"}}</span>{{end}}
+        {{if ne .ProjectStatus "in_progress"}}<span class="badge warn">{{t "mine.project"}}: {{t (printf "status.%s" .ProjectStatus)}}</span>{{end}}</span>
+    </div></li>{{end}}
+  </ul>{{else}}<p class="muted">{{t (printf "mine.none_%s" .Key)}}</p>{{end}}
+</section>
+{{end}}
+{{end}}

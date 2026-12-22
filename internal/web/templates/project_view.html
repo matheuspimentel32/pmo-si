@@ -1,0 +1,200 @@
+{{define "content"}}
+{{$p := .Data.Project}}{{$d := .Data}}
+<h1>{{$p.Title}}</h1>
+{{with $d.Notice}}<div class="alert {{.Class}}" role="status">{{t .Key}}</div>{{end}}
+<section class="card">
+  <p><strong class="badge st-{{$p.Status}}">{{t (printf "status.%s" $p.Status)}}</strong>{{if $p.Archived}} <span class="badge warn">{{t "project.archived"}}</span>{{end}}</p>
+  {{with $d.Health}}{{if .Level}}<div class="health">
+    <p>{{t "health.title"}}: {{template "health" .}}</p>
+    {{if .Reasons}}<ul>{{range .Reasons}}<li>{{template "health_reason" .}}</li>{{end}}</ul>{{end}}
+    {{if .HasPlan}}<p class="muted">{{t "health.done"}}: {{.Done}}% · {{t "health.planned"}}: {{.Planned}}%</p>{{end}}
+  </div>{{end}}{{end}}
+  <dl class="summary">
+    <dt>{{t "project.objective"}}</dt><dd class="text">{{$p.Objective}}</dd>
+    <dt>{{t "project.requester"}}</dt><dd>{{$p.RequesterName}}</dd>
+    <dt>{{t "project.owner"}}</dt><dd>{{$p.OwnerName}}</dd>
+    <dt>{{t "project.approver"}}</dt><dd>{{$p.ApproverName}}</dd>
+    <dt>{{t "project.due"}}</dt><dd>{{date $p.Due}}</dd>
+    {{with $p.Baseline}}<dt>{{t "project.baseline"}}</dt><dd>{{date .}}</dd>
+    <dt>{{t "project.slip"}}</dt><dd>{{$s := $p.Slip}}{{if gt $s 0}}<strong>+{{$s}} {{t "project.slip.days"}}</strong>{{else if lt $s 0}}{{$s}} {{t "project.slip.days"}}{{else}}{{t "project.slip.on_time"}}{{end}}</dd>{{end}}
+    {{if $p.JiraKey}}<dt>{{t "jira.key"}}</dt><dd>{{template "jira" (jira $d.JiraBase $p.JiraKey)}}</dd>{{end}}
+  </dl>
+</section>
+{{if $d.CanEdit}}
+<section class="card form">
+  <h2>{{t "project.draft_actions"}}</h2>
+  <div class="actions">
+    <a class="button" href="/projetos/{{$p.ID}}/editar">{{t "project.edit"}}</a>
+    <form method="post" action="/projetos/{{$p.ID}}/enviar">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <button type="submit">{{t "project.submit"}}</button>
+    </form>
+  </div>
+  <form method="post" action="/projetos/{{$p.ID}}/cancelar-rascunho">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label class="field">{{t "project.cancel_reason"}}
+      <textarea name="reason" maxlength="1000" rows="2" required>{{$d.Reason}}</textarea>
+    </label>
+    <button type="submit" class="danger">{{t "project.cancel_draft"}}</button>
+  </form>
+</section>
+{{end}}
+{{if and $d.Plan.Show (ne $d.Chart.Kind "none")}}{{$c := $d.Chart}}
+<section class="card" id="andamento">
+  <h2>{{t "chart.title"}}</h2>
+  <p class="actions">{{if eq $c.Kind "burnup"}}<strong class="button secondary">{{t "chart.burnup"}}</strong><a class="button secondary" href="?grafico=burndown#andamento">{{t "chart.burndown"}}</a>
+    {{else}}<a class="button secondary" href="?grafico=burnup#andamento">{{t "chart.burnup"}}</a><strong class="button secondary">{{t "chart.burndown"}}</strong>{{end}}</p>
+  <ul class="legend">{{range $c.Lines}}<li><svg viewBox="0 0 24 8" width="24" height="8" aria-hidden="true"><path class="line line-{{.Key}}" d="M0 4L24 4"/></svg> {{t (printf "chart.%s" .Key)}}: <strong>{{.Last}}</strong></li>{{end}}</ul>
+  <svg class="chart" viewBox="0 0 {{$c.Width}} {{$c.Height}}" role="img" aria-label="{{t "chart.title"}}">
+    {{range $c.Grid}}<path class="gridline" d="M{{$c.Left}} {{.Y}}L{{$c.Right}} {{.Y}}"/><text class="tick" x="{{$c.Left}}" y="{{.Y}}" dx="-6" dy="4" text-anchor="end">{{.Label}}</text>{{end}}
+    <text class="tick" x="{{$c.Left}}" y="{{$c.Height}}" dy="-8">{{date $c.First}}</text>
+    {{if not ($c.First.Equal $c.End)}}<text class="tick" x="{{$c.Right}}" y="{{$c.Height}}" dy="-8" text-anchor="end">{{date $c.End}}</text>{{end}}
+    {{range $c.Lines}}{{$l := .}}<path class="line line-{{.Key}}" d="{{.Path}}"/>
+    {{range .Dots}}<g class="dot dot-{{$l.Key}}"><title>{{date .Day}} · {{t (printf "chart.%s" $l.Key)}}: {{.Value}}</title><circle class="hit" cx="{{.X}}" cy="{{.Y}}" r="9"/><circle cx="{{.X}}" cy="{{.Y}}" r="3"/></g>{{end}}{{end}}
+  </svg>
+  <p class="muted">{{t "chart.unit"}}</p>
+  <details><summary class="button secondary">{{t "chart.table"}}</summary>
+    <div class="table-wrap"><table><thead><tr><th scope="col">{{t "chart.day"}}</th><th scope="col">{{t "chart.total"}}</th><th scope="col">{{t "chart.planned"}}</th><th scope="col">{{t "chart.done"}}</th></tr></thead>
+    <tbody>{{range $c.Rows}}<tr><td>{{date .Day}}</td><td>{{.Total}}</td><td>{{.Planned}}</td><td>{{.Done}}</td></tr>{{end}}</tbody></table></div>
+  </details>
+</section>
+{{end}}
+{{if $d.Plan.Show}}{{$pl := $d.Plan}}
+<section class="card" id="etapas">
+  <h2>{{t "plan.title"}}</h2>
+  {{if $pl.Total}}<p><strong>{{$pl.Done}}/{{$pl.Total}}</strong> {{t "plan.done"}}</p>{{end}}
+  {{range $pl.Stages}}{{$st := .}}
+  <details class="stage" open>
+    <summary>{{.Name}} <span class="muted">{{.Done}}/{{len .Items}}</span></summary>
+    {{if .Items}}<ul class="rows activities">{{range .Items}}
+      <li>
+        <div class="activity">
+          <strong>{{.Title}}</strong>
+          <span><span class="badge{{if eq .Activity.Status "blocked"}} warn{{end}}">{{t (printf "activity.status.%s" .Activity.Status)}}</span>
+            {{if .Late}}<span class="badge late">{{t "activity.late"}}</span>{{end}}
+            {{if .AfterDue}}<span class="badge warn">{{t "activity.after_due"}}</span>{{end}}</span>
+          <span class="muted">{{.AssigneeName}} · {{date .Due}}{{if gt .Weight 1}} · {{t "activity.weight"}}: {{.Weight}}{{end}}{{if .JiraKey}} · {{template "jira" (jira $d.JiraBase .JiraKey)}}{{end}}</span>
+          {{range .Waiting}}<span><span class="badge warn">{{t "deps.waiting_for"}}</span> {{.Target}} · {{t "deps.ball"}}: {{if eq .State "orphan"}}{{t "deps.state.orphan"}}{{else}}{{.Ball}}{{end}}</span>{{end}}
+        </div>
+        {{if or .CanStatus $pl.CanEdit .HasDeps}}<div class="activity-actions">
+          {{if .CanStatus}}{{$a := .}}<details{{if .Failed}} open{{end}}>
+            <summary class="button secondary">{{t "activity.change_status"}}</summary>
+            <form method="post" action="/projetos/{{$p.ID}}/atividades/{{.ID}}/status">
+              <input type="hidden" name="csrf" value="{{$.CSRF}}">
+              <input type="hidden" name="version" value="{{.Version}}">
+              <label class="field">{{t "activity.new_status"}}
+                <select name="status">{{range .Next}}<option value="{{.}}"{{if eq . $a.Status}} selected{{end}}>{{t (printf "activity.status.%s" .)}}</option>{{end}}</select>
+              </label>
+              <label class="field">{{t "project.op_reason"}}
+                <span class="hint">{{t "activity.note_hint"}}</span>
+                <textarea name="note" maxlength="1000" rows="2">{{.Note}}</textarea>
+              </label>
+              <button type="submit">{{t "plan.save"}}</button>
+            </form>
+          </details>{{end}}
+          {{if $pl.CanEdit}}<a class="button secondary" href="/projetos/{{$p.ID}}/atividades/{{.ID}}/editar">{{t "plan.edit"}}</a>{{end}}
+          {{if or $pl.CanEdit .HasDeps}}<a class="button secondary" href="/projetos/{{$p.ID}}/atividades/{{.ID}}/dependencias">{{t "deps.title"}}</a>{{end}}
+        </div>{{end}}
+      </li>{{end}}
+    </ul>{{else}}<p class="muted">{{t "stage.empty"}}</p>{{end}}
+    {{if $pl.CanEdit}}<div class="actions">
+      <a class="button" href="/projetos/{{$p.ID}}/atividades/nova?etapa={{.ID}}">{{t "activity.new"}}</a>
+      <a class="button secondary" href="/projetos/{{$p.ID}}/etapas/{{.ID}}/editar">{{t "stage.edit"}}</a>
+      {{if not (and .First .Last)}}<form method="post" action="/projetos/{{$p.ID}}/etapas/{{.ID}}/mover">
+        <input type="hidden" name="csrf" value="{{$.CSRF}}">
+        <input type="hidden" name="version" value="{{.Version}}">
+        {{if not .First}}<button type="submit" name="dir" value="up" class="secondary">{{t "stage.up"}}</button>{{end}}
+        {{if not .Last}}<button type="submit" name="dir" value="down" class="secondary">{{t "stage.down"}}</button>{{end}}
+      </form>{{end}}
+    </div>{{end}}
+  </details>{{else}}<p class="muted">{{t "plan.none"}}</p>
+  {{if and $pl.CanEdit $d.Templates}}<form class="inline-add" method="post" action="/projetos/{{$p.ID}}/modelo">
+    <input type="hidden" name="csrf" value="{{$.CSRF}}">
+    <label class="field">{{t "template.use"}}
+      <select name="template_id" required><option value="">{{t "project.choose"}}</option>{{range $d.Templates}}<option value="{{.ID}}">{{.Name}} ({{len .Stages}})</option>{{end}}</select></label>
+    <button type="submit">{{t "template.apply"}}</button>
+  </form>{{end}}{{end}}
+  {{if $pl.CanEdit}}<form class="inline-add" method="post" action="/projetos/{{$p.ID}}/etapas">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label class="field">{{t "stage.new"}}
+      <input type="text" name="name" value="{{$pl.Name}}" required maxlength="100" autocomplete="off">
+    </label>
+    <button type="submit">{{t "stage.add"}}</button>
+  </form>{{end}}
+</section>
+{{end}}
+{{if $d.Buttons}}
+<section class="card form">
+  <h2>{{t "project.manage"}}</h2>
+  {{if and (index $d.Ops "complete") $d.Plan.Open}}<p class="alert warn">{{t "plan.open"}}: <strong>{{$d.Plan.Open}}</strong>. {{t "plan.open_hint"}}</p>{{end}}
+  <form method="post" action="/projetos/{{$p.ID}}/acao">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input type="hidden" name="seen" value="{{$p.Status}}">
+    <label class="field">{{t "project.op_reason"}}
+      <span class="hint">{{t "project.op_reason_hint"}}</span>
+      <textarea name="reason" maxlength="1000" rows="2">{{$d.Reason}}</textarea>
+    </label>
+    <div class="actions">{{range $d.Buttons}}
+      <button type="submit" name="op" value="{{.}}"{{if eq (printf "%s" .) "cancel"}} class="danger"{{else if or (eq (printf "%s" .) "pause") (eq (printf "%s" .) "block")}} class="secondary"{{end}}>{{t (printf "project.op.%s" .)}}</button>{{end}}
+    </div>
+  </form>
+</section>
+{{end}}
+{{if $d.CanDue}}
+<section class="card form">
+  <h2>{{t "project.change_due"}}</h2>
+  <form method="post" action="/projetos/{{$p.ID}}/prazo">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input type="hidden" name="seen" value="{{$p.Status}}">
+    <input type="hidden" name="seen_due" value="{{$p.Due.Format "2006-01-02"}}">
+    <label class="field">{{t "project.new_due"}}
+      <input type="date" name="due" min="{{$d.MinDue}}" max="{{$d.MaxDue}}" value="{{$d.Due}}" required>
+    </label>
+    <label class="field">{{t "project.due_reason"}}
+      <textarea name="reason" maxlength="1000" rows="2" required>{{$d.Reason}}</textarea>
+    </label>
+    <button type="submit">{{t "project.change_due"}}</button>
+  </form>
+</section>
+{{end}}
+{{if $d.CanOwner}}
+<section class="card form" id="responsavel">
+  <h2>{{t "owner.change"}}</h2>
+  <form method="post" action="/projetos/{{$p.ID}}/responsavel">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input type="hidden" name="seen" value="{{$p.Status}}">
+    <input type="hidden" name="seen_owner" value="{{$p.OwnerID}}">
+    <label class="field">{{t "owner.new"}}
+      <select name="owner_id" required><option value="">{{t "project.choose"}}</option>{{range $d.NewOwners}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>
+    <label class="field">{{t "history.reason"}}<textarea name="reason" maxlength="1000" rows="2" required></textarea></label>
+    <button type="submit">{{t "owner.change"}}</button>
+  </form>
+</section>
+{{end}}
+{{if $d.Plan.CanEdit}}
+<section class="card form" id="jira">
+  <h2>{{t "jira.key"}}</h2>
+  <form method="post" action="/projetos/{{$p.ID}}/jira">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label class="field">{{t "jira.project_key"}}<input type="text" name="key" value="{{$p.JiraKey}}" maxlength="31" autocomplete="off" placeholder="SEC-123"><span class="hint">{{t "jira.key_hint"}}</span></label>
+    <button type="submit">{{t "plan.save"}}</button>
+  </form>
+</section>
+{{end}}
+<section class="card">
+  <h2>{{t "project.history"}}</h2>
+  <ul class="rows history">{{range $d.History}}
+    <li><span><strong>{{t (printf "history.%s" .Action)}}</strong>
+      {{if and .From .To (ne .From .To)}} · {{t (printf "status.%s" .From)}} → {{t (printf "status.%s" .To)}}{{end}}
+      {{with .Item}} · {{.}}{{end}}
+      {{if .ItemTo}} · {{t (printf "activity.status.%s" .ItemFrom)}} → {{t (printf "activity.status.%s" .ItemTo)}}{{end}}
+      {{if not .DueTo.IsZero}} · {{if not .DueFrom.IsZero}}{{date .DueFrom}} → {{end}}{{date .DueTo}}{{end}}
+      {{range .Changes}} · {{t (printf "history.field.%s" .Field)}}: {{with .From}}{{.}} → {{end}}{{.To}}{{end}}
+      {{with .OpenAtDone}} · {{t "plan.open"}}: {{.}}{{end}}
+      {{if .Substitute}} <span class="badge">{{t "history.as_substitute"}}</span>{{end}}
+      {{if .BreakGlass}} <span class="badge warn">{{t "history.break_glass"}}</span>{{end}}
+      {{with .Reason}}<span class="text block">{{t "history.reason"}}: {{.}}</span>{{end}}</span>
+      <span class="muted">{{.ActorName}} · {{datetime .At}}</span></li>{{else}}<li class="muted">{{t "me.none"}}</li>{{end}}
+  </ul>
+</section>
+{{end}}

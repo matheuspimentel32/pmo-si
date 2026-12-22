@@ -1,0 +1,9 @@
+{{define "content"}}
+<p class="crumbs"><a href="/admin">{{t "admin.title"}}</a></p>
+<h1>{{t "siem.queue"}}</h1>
+<p class="alert warn">{{t "siem.simulated"}}</p>
+<section class="card">
+  {{if .Data}}<ul class="rows">{{range .Data}}<li><code class="payload">{{.Payload}}</code><span class="muted">{{datetime .At}}</span></li>{{end}}</ul>
+  {{else}}<p class="muted">{{t "siem.none"}}</p>{{end}}
+</section>
+{{end}}

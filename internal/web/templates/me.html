@@ -1,0 +1,19 @@
+{{define "content"}}
+<h1>{{t "me.title"}}</h1>
+<p><a class="button secondary" href="/alertas">{{t "notify.mine"}}</a></p>
+<p>{{t "me.intro"}}</p>
+{{if .P.BreakGlass}}<div class="alert warn">{{t "me.break_glass"}}</div>{{end}}
+<section class="card">
+  <h2>{{t "me.groups"}}</h2>
+  {{if .Data.Groups}}
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">{{t "me.group"}}</th><th scope="col">{{t "me.roles"}}</th></tr></thead>
+    <tbody>{{range .Data.Groups}}<tr><td>{{.Group}}</td><td><ul class="tags">{{range .Roles}}<li>{{t (printf "role.%s" .)}}</li>{{end}}</ul></td></tr>{{end}}</tbody>
+  </table></div>
+  {{else}}<p class="muted">{{t "me.none"}}</p>{{end}}
+</section>
+<section class="card">
+  <h2>{{t "me.permissions"}}</h2>
+  <ul class="tags">{{range .Data.Perms}}<li>{{t (printf "perm.%s" .)}}</li>{{end}}</ul>
+</section>
+{{end}}

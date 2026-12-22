@@ -1,0 +1,71 @@
+{{define "content"}}
+<p class="crumbs"><a href="/admin">{{t "admin.title"}}</a></p>
+<h1>{{t "ssocfg.title"}}</h1>
+{{with .Data.Notice}}<div class="alert {{.Class}}" role="status">{{t .Key}}</div>{{end}}
+{{with .Data.Status}}
+{{if and .SecretSetAt (not .HasSecret)}}<div class="alert error" role="status">{{t "ssocfg.secret_lost"}}</div>{{end}}
+{{if .Expiring}}<div class="alert warn" role="status">{{t "ssocfg.expiring"}} {{date .ExpiresOn}}.</div>{{end}}
+<section class="card">
+  <h2>{{t "ssocfg.status"}}</h2>
+  <dl class="summary">
+    <dt>{{t "ssocfg.login"}}</dt><dd>{{if .Active}}<strong>{{t "ssocfg.is_on"}}</strong>{{else}}{{t "ssocfg.is_off"}}{{end}}</dd>
+    <dt>{{t "ssocfg.last_test"}}</dt><dd>{{with .TestedAt}}{{datetime .}}{{else}}{{t "ssocfg.no_test"}}{{end}}</dd>
+    <dt>{{t "ssocfg.secret"}}</dt><dd>{{if .HasSecret}}{{t "ssocfg.secret_ok"}} {{date .ExpiresOn}}{{else}}{{t "ssocfg.secret_none"}}{{end}}</dd>
+    <dt>{{t "ssocfg.redirect"}}</dt><dd>{{if .RedirectURL}}<code>{{.RedirectURL}}</code>{{else}}{{t "ssocfg.redirect_none"}}{{end}}</dd>
+  </dl>
+  {{if .Ready}}
+  <p class="muted">{{t "ssocfg.test_hint"}}</p>
+  <div class="actions">
+    <a class="button{{if .TestedAt}} secondary{{end}}" href="/admin/login-microsoft/testar">{{t "ssocfg.test"}}</a>
+    {{if or .TestedAt .Enabled}}
+    <form method="post" action="/admin/login-microsoft/ligar">
+      <input type="hidden" name="csrf" value="{{$.CSRF}}">
+      <input type="hidden" name="enabled" value="{{if .Enabled}}0{{else}}1{{end}}">
+      <button type="submit"{{if .Enabled}} class="danger"{{end}}>{{if .Enabled}}{{t "ssocfg.turn_off"}}{{else}}{{t "ssocfg.turn_on"}}{{end}}</button>
+    </form>
+    {{end}}
+  </div>
+  {{end}}
+</section>
+{{end}}
+<section class="card form">
+  <h2>{{t "ssocfg.data"}}</h2>
+  <p class="muted">{{t "ssocfg.data_hint"}}</p>
+  {{if not .Data.Root}}<p class="muted">{{t "ssocfg.not_root"}}</p>{{end}}
+  <form method="post" action="/admin/login-microsoft" novalidate>
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label class="field">{{t "ssocfg.public_url"}}
+      <input type="url" name="public_url" value="{{.Data.Form.PublicURL}}" required maxlength="300" autocomplete="off" placeholder="https://pmo.example.com">
+      {{with index .Data.Errors "public_url"}}<span class="field-error">{{t .}}</span>{{end}}
+    </label>
+    <label class="field">{{t "ssocfg.tenant"}}
+      <input type="text" name="tenant_id" value="{{.Data.Form.TenantID}}" required maxlength="36" autocomplete="off">
+      {{with index .Data.Errors "tenant_id"}}<span class="field-error">{{t .}}</span>{{end}}
+    </label>
+    <label class="field">{{t "ssocfg.client"}}
+      <input type="text" name="client_id" value="{{.Data.Form.ClientID}}" required maxlength="36" autocomplete="off">
+      {{with index .Data.Errors "client_id"}}<span class="field-error">{{t .}}</span>{{end}}
+    </label>
+    <label class="field">{{t "ssocfg.secret"}}
+      <input type="password" name="client_secret" maxlength="499" autocomplete="new-password"{{if not .Data.Status.HasSecret}} required{{end}}>
+      <span class="hint">{{if .Data.Status.HasSecret}}{{t "ssocfg.secret_keep"}}{{else}}{{t "ssocfg.secret_hint"}}{{end}}</span>
+      {{with index .Data.Errors "client_secret"}}<span class="field-error">{{t .}}</span>{{end}}
+    </label>
+    <label class="field">{{t "ssocfg.expires"}}
+      <input type="date" name="expires_on" value="{{.Data.Form.ExpiresOn}}" required>
+      {{with index .Data.Errors "expires_on"}}<span class="field-error">{{t .}}</span>{{end}}
+    </label>
+    <button type="submit">{{t "plan.save"}}</button>
+  </form>
+</section>
+<section class="card">
+  <h2>{{t "ssocfg.steps"}}</h2>
+  <ol>
+    <li>{{t "ssocfg.step1"}}</li>
+    <li>{{t "ssocfg.step2"}}</li>
+    <li>{{t "ssocfg.step3"}}</li>
+    <li>{{t "ssocfg.step4"}}</li>
+    <li>{{t "ssocfg.step5"}}</li>
+  </ol>
+</section>
+{{end}}

@@ -1,0 +1,52 @@
+{{define "content"}}
+{{if not .Data.New}}<p class="crumbs"><a href="/projetos/{{.Data.ID}}">{{.Data.In.Title}}</a></p>{{end}}
+<h1>{{if .Data.New}}{{t "project.new"}}{{else}}{{t "project.edit"}}{{end}}</h1>
+{{with .Data.Notice}}<div class="alert {{.Class}}" role="status">{{t .Key}}</div>{{end}}
+{{if and .Data.New .Data.Drafts}}
+<section class="card">
+  <h2>{{t "project.drafts"}}</h2>
+  <ul class="rows">{{range .Data.Drafts}}
+    <li><span><a href="/projetos/{{.ID}}">{{.Title}}</a></span><span class="muted">{{t "project.due"}}: {{date .Due}}</span></li>{{end}}
+  </ul>
+</section>
+{{end}}
+{{$in := .Data.In}}
+<section class="card form">
+  <p class="muted">{{t "project.required_hint"}}</p>
+  <form method="post" action="{{if .Data.New}}/projetos/novo{{else}}/projetos/{{.Data.ID}}/editar{{end}}" novalidate>
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label class="field">{{t "project.title_field"}}
+      <input type="text" name="title" value="{{$in.Title}}" required maxlength="200" autocomplete="off">
+      {{with index .Data.Errors "title"}}<span class="field-error">{{t .}}</span>{{end}}
+    </label>
+    <label class="field">{{t "project.objective"}}
+      <textarea name="objective" required maxlength="4000" rows="4">{{$in.Objective}}</textarea>
+      {{with index .Data.Errors "objective"}}<span class="field-error">{{t .}}</span>{{end}}
+    </label>
+    <label class="field">{{t "project.owner"}}
+      <select name="owner_id" required>
+        <option value="">{{t "project.choose"}}</option>
+        {{range .Data.Owners}}<option value="{{.ID}}"{{if eq .ID $in.OwnerID}} selected{{end}}>{{.Name}}</option>{{end}}
+      </select>
+      <span class="hint">{{t "project.owner_hint"}}</span>
+      {{with index .Data.Errors "owner_id"}}<span class="field-error">{{t .}}</span>{{end}}
+    </label>
+    <label class="field">{{t "project.approver"}}
+      <select name="approver_id" required>
+        <option value="">{{t "project.choose"}}</option>
+        {{range .Data.Approvers}}<option value="{{.ID}}"{{if eq .ID $in.ApproverID}} selected{{end}}>{{.Name}}</option>{{end}}
+      </select>
+      <span class="hint">{{t "project.approver_hint"}}</span>
+      {{with index .Data.Errors "approver_id"}}<span class="field-error">{{t .}}</span>{{end}}
+    </label>
+    <label class="field">{{t "project.due"}}
+      <input type="date" name="due" value="{{$in.Due}}" min="{{.Data.MinDue}}" max="{{.Data.MaxDue}}" required>
+      {{with index .Data.Errors "due"}}<span class="field-error">{{t .}}</span>{{end}}
+    </label>
+    <div class="actions">
+      <button type="submit" name="action" value="submit">{{t "project.submit"}}</button>
+      <button type="submit" name="action" value="draft" class="secondary">{{t "project.save_draft"}}</button>
+    </div>
+  </form>
+</section>
+{{end}}

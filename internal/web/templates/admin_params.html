@@ -1,0 +1,50 @@
+{{define "content"}}{{$perms := .P.Perms}}
+<p class="crumbs"><a href="/admin">{{t "admin.title"}}</a></p>
+<h1>{{t "params.title"}}</h1>
+{{with .Data.Notice}}<div class="alert {{.Class}}" role="status">{{t .Key}}</div>{{end}}
+{{if $perms.Has "admin.params.manage"}}
+<section class="card form" id="saude">
+  <h2>{{t "params.health"}}</h2>
+  <p class="muted">{{t "params.health.text"}}</p>
+  <form method="post" action="/admin/parametros/saude">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label class="field">{{t "params.stalled_days"}}<input type="number" name="stalled_days" min="1" max="90" value="{{.Data.Health.StalledDays}}" required></label>
+    <label class="field">{{t "params.tolerance"}}<input type="number" name="tolerance" min="0" max="100" value="{{.Data.Health.Tolerance}}" required></label>
+    <label class="field">{{t "params.soon_days"}}<input type="number" name="soon_days" min="0" max="30" value="{{.Data.Health.SoonDays}}" required></label>
+    <button type="submit">{{t "plan.save"}}</button>
+  </form>
+</section>
+<section class="card form" id="teams">
+  <h2>{{t "teams.title"}}</h2>
+  <p class="muted">{{t "teams.text"}}</p>
+  <form method="post" action="/admin/parametros/teams">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label class="choice"><input type="checkbox" name="enabled" value="1"{{if .Data.Teams}} checked{{end}}> {{t "teams.enabled"}}</label>
+    <button type="submit">{{t "plan.save"}}</button>
+  </form>
+</section>
+<section class="card form" id="jira">
+  <h2>{{t "jira.title"}}</h2>
+  <p class="muted">{{t "jira.text"}}</p>
+  <form method="post" action="/admin/parametros/jira">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label class="field">{{t "jira.base"}}<input type="url" name="base_url" maxlength="200" value="{{.Data.Jira}}" placeholder="https://jira.example.com"></label>
+    <button type="submit">{{t "plan.save"}}</button>
+  </form>
+</section>
+{{end}}
+{{if $perms.Has "admin.siem.manage"}}
+<section class="card form" id="siem">
+  <h2>{{t "siem.title"}}</h2>
+  <p class="muted">{{t "siem.simulated"}} <a href="/admin/siem">{{t "siem.queue"}}</a></p>
+  <form method="post" action="/admin/parametros/siem">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label class="choice"><input type="checkbox" name="enabled" value="1"{{if .Data.SIEM.Enabled}} checked{{end}}> {{t "siem.enabled"}}</label>
+    <label class="field">{{t "siem.format"}}<select name="format"><option value="json"{{if eq .Data.SIEM.Format "json"}} selected{{end}}>JSON</option><option value="syslog"{{if eq .Data.SIEM.Format "syslog"}} selected{{end}}>Syslog (RFC 5424)</option></select></label>
+    <fieldset class="choices"><legend>{{t "siem.categories"}}</legend>{{range .Data.Categories}}
+      <label class="choice"><input type="checkbox" name="category" value="{{.}}"{{if $.Data.SIEM.Has .}} checked{{end}}> {{t (printf "events.cat.%s" .)}}</label>{{end}}</fieldset>
+    <button type="submit">{{t "plan.save"}}</button>
+  </form>
+</section>
+{{end}}
+{{end}}

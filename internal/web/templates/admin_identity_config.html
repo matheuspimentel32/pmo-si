@@ -1,0 +1,20 @@
+{{define "content"}}
+<p class="crumbs"><a href="/admin">{{t "admin.title"}}</a></p>
+<h1>{{t "identity.config.title"}}</h1>
+{{with .Data.Notice}}<div class="alert {{.Class}}" role="status">{{t .Key}}</div>{{end}}
+<section class="card form">
+  <h2>{{t "identity.config.self_assign"}}</h2>
+  <p class="muted">{{t "identity.config.self_assign.text"}}</p>
+  <p>{{t "identity.config.current"}} <strong class="badge">{{if .Data.Settings.AllowSelfAssign}}{{t "identity.config.on"}}{{else}}{{t "identity.config.off"}}{{end}}</strong></p>
+  <form method="post" action="/admin/identidade/config">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    {{if .Data.Settings.AllowSelfAssign}}
+    <input type="hidden" name="allow_self_assign" value="0">
+    <button type="submit">{{t "identity.config.turn_off"}}</button>
+    {{else}}
+    <input type="hidden" name="allow_self_assign" value="1">
+    <button type="submit" class="danger">{{t "identity.config.turn_on"}}</button>
+    {{end}}
+  </form>
+</section>
+{{end}}

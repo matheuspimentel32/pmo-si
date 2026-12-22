@@ -1,0 +1,12 @@
+DROP TABLE pmo.security_events;
+DROP TABLE pmo.sessions;
+DROP TABLE pmo.role_permissions;
+DROP TABLE pmo.permissions;
+DROP TABLE pmo.group_roles;
+DROP TABLE pmo.roles;
+DROP TABLE pmo.user_groups;
+DROP TABLE pmo.groups;
+DROP TABLE pmo.users;
+DROP FUNCTION pmo.guard_admin_no_approve();
+DROP FUNCTION pmo.protect_break_glass();
+DROP FUNCTION pmo.refuse_change();

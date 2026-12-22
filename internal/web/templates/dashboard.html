@@ -1,0 +1,33 @@
+{{define "dash_rows"}}{{$tv := .TV}}<ul class="rows">{{range .Rows}}
+  <li><div class="activity">
+    {{if $tv}}<strong>{{.Title}}</strong>{{else}}<a class="item" href="/projetos/{{.ID}}">{{.Title}}</a>{{end}}
+    <span class="muted">{{.OwnerName}} · {{date .Due}}</span>
+    {{if not $tv}}{{range .Health.Reasons}}<span class="muted">{{template "health_reason" .}}</span>{{end}}{{end}}
+  </div>
+  <span>{{if .Health.Level}}{{template "health" .Health}}{{else}}<span class="badge st-{{.Status}}">{{t (printf "status.%s" .Status)}}</span>{{end}}</span></li>{{end}}
+</ul>{{end}}
+{{define "content"}}{{$d := .Data}}
+<h1>{{t "menu.dashboard"}}</h1>
+<p class="dash-bar"><span class="muted">{{t "dash.updated"}}: {{datetime $d.UpdatedAt}}</span>
+  {{if $d.TV}}<a class="button secondary" href="/painel">{{t "dash.exit_tv"}}</a>
+  {{else}}<form method="post" action="/painel/tv"><input type="hidden" name="csrf" value="{{.CSRF}}"><button type="submit">{{t "dash.tv"}}</button></form>
+  {{if .P.Perms.Has "project.view"}}<a class="button secondary" href="/travando">{{t "deps.blocked_title"}}</a>
+  <a class="button secondary" href="/relatorios/projetos.csv">{{t "report.projects"}}</a>
+  <a class="button secondary" href="/relatorios/atividades.csv">{{t "report.activities"}}</a>{{end}}{{end}}</p>
+<ul class="tiles">{{range $d.Tiles}}
+  <li class="card tile"><strong>{{.Count}}</strong>
+    {{if eq .Kind "health"}}{{template "health_key" .Key}}{{else}}<span class="badge st-{{.Key}}">{{t (printf "status.%s" .Key)}}</span>{{end}}
+    {{if and .Count (not $d.TV)}}<a class="more" href="/projetos?{{.Kind}}={{.Key}}">{{t "dash.see"}}</a>{{end}}</li>{{end}}
+</ul>
+<div class="grid home">
+  <section class="card" id="atencao"><h2>{{t "dash.attention"}}</h2>
+    {{if $d.Attention}}{{template "dash_rows" (rows $d.Attention $d.TV)}}{{if $d.MoreAtt}}<p class="muted">+{{$d.MoreAtt}} {{t "dash.more"}}</p>{{end}}
+    {{else}}<p class="muted">{{t "dash.none_attention"}}</p>{{end}}
+  </section>
+  <section class="card" id="prazos"><h2>{{t "dash.soon"}}</h2>
+    {{if $d.Soon}}{{template "dash_rows" (rows $d.Soon $d.TV)}}{{if $d.MoreSoon}}<p class="muted">+{{$d.MoreSoon}} {{t "dash.more"}}</p>{{end}}
+    {{else}}<p class="muted">{{t "dash.none_soon"}}</p>{{end}}
+  </section>
+</div>
+{{if $d.Limit}}<p class="muted">{{t "dash.limit"}}</p>{{end}}
+{{end}}

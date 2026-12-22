@@ -1,0 +1,31 @@
+{{define "content"}}
+<h1>{{t "approvals.title"}}</h1>
+{{with .Data.Notice}}<div class="alert {{.Class}}" role="status">{{t .Key}}</div>{{end}}
+<p class="muted">{{t "approvals.hint"}}</p>
+{{$csrf := .CSRF}}{{$errID := .Data.ErrorID}}{{$reason := .Data.Reason}}
+{{range .Data.Items}}
+<section class="card form" id="p{{.ID}}">
+  <h2><a href="/projetos/{{.ID}}">{{.Title}}</a></h2>
+  {{if .AsSubstitute}}<p><span class="badge">{{t "approvals.as_substitute"}}</span> {{.ApproverName}}</p>{{end}}
+  <dl class="summary">
+    <dt>{{t "project.objective"}}</dt><dd class="text">{{.Objective}}</dd>
+    <dt>{{t "project.requester"}}</dt><dd>{{.RequesterName}}</dd>
+    <dt>{{t "project.owner"}}</dt><dd>{{.OwnerName}}</dd>
+    <dt>{{t "project.due"}}</dt><dd>{{date .Due}}</dd>
+  </dl>
+  <form method="post" action="/aprovacoes/{{.ID}}">
+    <input type="hidden" name="csrf" value="{{$csrf}}">
+    <label class="field">{{t "approvals.reason"}}
+      <textarea name="reason" maxlength="1000" rows="2" required>{{if eq .ID $errID}}{{$reason}}{{end}}</textarea>
+    </label>
+    <div class="actions">
+      <button type="submit" name="decision" value="approve">{{t "approvals.approve"}}</button>
+      <button type="submit" name="decision" value="reject" class="secondary">{{t "approvals.reject"}}</button>
+      <button type="submit" name="decision" value="cancel" class="danger">{{t "approvals.cancel"}}</button>
+    </div>
+  </form>
+</section>
+{{else}}
+<section class="card"><p class="muted">{{t "approvals.none"}}</p></section>
+{{end}}
+{{end}}

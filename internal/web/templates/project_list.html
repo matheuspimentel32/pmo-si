@@ -1,0 +1,50 @@
+{{define "slip"}}{{if .Baseline}}{{$s := .Slip}}{{if gt $s 0}}<strong>+{{$s}} {{t "project.slip.days"}}</strong>{{else if lt $s 0}}{{$s}} {{t "project.slip.days"}}{{else}}{{t "project.slip.on_time"}}{{end}}{{else}}<span class="muted">—</span>{{end}}{{end}}
+{{define "content"}}
+{{$d := .Data}}
+<h1>{{.Title}}</h1>
+<form class="card filters" method="get" action="{{$d.Action}}">
+  <label class="field">{{t "list.status"}}
+    <select name="status">
+      <option value="">{{t "list.all"}}</option>
+      {{range $d.Statuses}}<option value="{{.}}"{{if eq . $d.Status}} selected{{end}}>{{t (printf "status.%s" .)}}</option>{{end}}
+    </select>
+  </label>
+  <label class="field">{{t "project.owner"}}
+    <select name="owner">
+      <option value="">{{t "list.all"}}</option>
+      {{range $d.Owners}}<option value="{{.ID}}"{{if eq .ID $d.OwnerID}} selected{{end}}>{{.Name}}</option>{{end}}
+    </select>
+  </label>
+  {{if not $d.Archived}}<label class="field">{{t "health.title"}}
+    <select name="health">
+      <option value="">{{t "list.all_f"}}</option>
+      {{range $d.Healths}}<option value="{{.}}"{{if eq . $d.Health}} selected{{end}}>{{t (printf "health.%s" .)}}</option>{{end}}
+    </select>
+  </label>{{end}}
+  <button type="submit">{{t "list.filter"}}</button>
+</form>
+<section class="card">
+  {{if $d.Items}}
+  <table class="stack">
+    <thead><tr>
+      <th scope="col">{{t "project.title_field"}}</th>
+      <th scope="col">{{t "list.status"}}</th>
+      {{if not $d.Archived}}<th scope="col">{{t "health.title"}}</th>{{end}}
+      <th scope="col">{{t "project.owner"}}</th>
+      <th scope="col">{{t "project.due"}}</th>
+      <th scope="col">{{t "project.slip"}}</th>
+    </tr></thead>
+    <tbody>{{range $d.Items}}<tr>
+      <td><a href="/projetos/{{.ID}}">{{.Title}}</a></td>
+      <td><span class="label">{{t "list.status"}}: </span><span class="badge st-{{.Status}}">{{t (printf "status.%s" .Status)}}</span></td>
+      {{if not $d.Archived}}<td><span class="label">{{t "health.title"}}: </span>{{if .Health.Level}}{{template "health" .Health}}{{else}}<span class="muted">—</span>{{end}}</td>{{end}}
+      <td><span class="label">{{t "project.owner"}}: </span>{{.OwnerName}}</td>
+      <td><span class="label">{{t "project.due"}}: </span>{{date .Due}}</td>
+      <td><span class="label">{{t "project.slip"}}: </span>{{template "slip" .}}</td>
+    </tr>{{end}}</tbody>
+  </table>
+  <p><a class="button secondary" href="{{$d.CSV}}">{{t "report.download"}}</a></p>
+  {{if $d.Limit}}<p class="muted">{{t "list.limit"}}</p>{{end}}
+  {{else}}<p class="muted">{{if $d.Archived}}{{t "list.none_archived"}}{{else}}{{t "list.none"}}{{end}}</p>{{end}}
+</section>
+{{end}}
