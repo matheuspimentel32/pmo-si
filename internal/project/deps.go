@@ -215,6 +215,9 @@ func (s Store) AddDependency(ctx context.Context, a Actor, projectID, activityID
 		return ErrInvalid
 	}
 	return s.changePlan(ctx, a, projectID, EvDepAdd, func(tx pgx.Tx, h planHistory) error {
+		if h.status == StatusDraft {
+			return ErrStatus // dependência só depois da aprovação
+		}
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, depLock); err != nil {
 			return err
 		}

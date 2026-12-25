@@ -12,3 +12,4 @@ Levantado em 2026-12-21. Nada desta lista foi feito: tudo depende de decisão, c
 - [ ] Validar com o responsável pela privacidade: nome, e-mail e login corporativos são dados pessoais (LGPD); logs mantidos sem prazo; tempo de vida das cópias de segurança, que guardam o nome de quem foi excluído
 - [ ] Conferir as telas num celular e numa TV reais
 - [ ] Repositório remoto e proteção do ramo principal
+- [ ] Evidências (F6): definir antivírus para os arquivos enviados; decidir o que fazer com pedido de exclusão de dado pessoal numa evidência, que hoje não se apaga; medir o crescimento do banco e do backup

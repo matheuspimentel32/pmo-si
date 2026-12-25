@@ -53,7 +53,8 @@ func (m *memProjects) UpdateActivity(_ context.Context, a project.Actor, pid, id
 func (m *memProjects) RemoveActivity(_ context.Context, a project.Actor, pid, id int64, v int, reason string) error {
 	return m.record(projCall{Op: "act_remove", Actor: a, ID: pid, Arg: fmt.Sprint(id, "|", v, "|", reason)})
 }
-func (m *memProjects) SetActivityStatus(_ context.Context, a project.Actor, pid, id int64, v int, status, reason string) error {
+func (m *memProjects) SetActivityStatus(_ context.Context, a project.Actor, pid, id int64, v int, status, reason string, f *project.File) error {
+	m.file = f
 	return m.record(projCall{Op: "act_status", Actor: a, ID: pid, Arg: fmt.Sprint(id, "|", v, "|", status, "|", reason)})
 }
 
@@ -94,11 +95,12 @@ func TestPlanSectionByRole(t *testing.T) {
 	}
 }
 
-func TestPlanHiddenBeforeApprovalAndReadOnlyWhenPaused(t *testing.T) {
+func TestPlanReadOnlyWhileAwaitingApproval(t *testing.T) {
 	e, c, _ := planEnv(t, "carla.nunes@example.com")
 	e.proj.status = project.StatusPending
-	if _, body := get(t, c, e.srv.URL+"/projetos/5"); strings.Contains(body, `id="etapas"`) {
-		t.Error("etapas só depois da aprovação (D1 = A)")
+	if _, body := get(t, c, e.srv.URL+"/projetos/5"); !strings.Contains(body, `id="etapas"`) ||
+		strings.Contains(body, `action="/projetos/5/etapas"`) || strings.Contains(body, "/atividades/nova") {
+		t.Error("aguardando aprovação, o plano aparece sem ações (F6, D1 = A)")
 	}
 	if code, _ := get(t, c, e.srv.URL+"/projetos/5/atividades/nova"); code != http.StatusForbidden {
 		t.Errorf("nova atividade antes da aprovação: %d", code)

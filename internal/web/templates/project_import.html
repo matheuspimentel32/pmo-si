@@ -1,0 +1,63 @@
+{{define "content"}}
+{{$d := .Data}}
+<p class="crumbs"><a href="/projetos/novo">{{t "project.new"}}</a></p>
+<h1>{{.Title}}</h1>
+{{with $d.Notice}}<div class="alert {{.Class}}" role="status">{{t .Key}}</div>{{end}}
+{{if $d.Errors}}
+<section class="card" id="erros">
+  <ul class="rows">{{range $d.Errors}}
+    <li><span><strong>{{if .Line}}{{t "import.line"}} {{.Line}}{{else}}{{t "import.whole_file"}}{{end}}</strong>{{with .Column}} · {{t (printf "import.col.%s" .)}}{{end}}: {{t .Key}}</span></li>{{end}}
+  </ul>
+  {{if $d.Limit}}<p class="muted">{{t "import.err.more"}}</p>{{end}}
+</section>
+{{end}}
+{{if $d.Im}}{{$im := $d.Im}}
+<section class="card">
+  <p class="alert ok">{{t "import.check_ok"}}</p>
+  <dl class="summary">
+    <dt>{{t "project.title_field"}}</dt><dd>{{$im.Title}}</dd>
+    <dt>{{t "project.objective"}}</dt><dd class="text">{{$im.Objective}}</dd>
+    <dt>{{t "project.owner"}}</dt><dd>{{$im.Owner}}</dd>
+    <dt>{{t "project.approver"}}</dt><dd>{{$im.Approver}}</dd>
+    <dt>{{t "project.due"}}</dt><dd>{{isodate $im.Due}}</dd>
+    {{with $im.Jira}}<dt>{{t "jira.key"}}</dt><dd>{{.}}</dd>{{end}}
+  </dl>
+  <h2>{{t "details.title"}}</h2>
+  {{template "details_list" $im.Details}}
+  <h2>{{t "plan.title"}} ({{$d.Tasks}})</h2>
+  {{range $im.Stages}}<h3>{{.Name}}</h3>
+  <ul class="rows">{{range .Activities}}
+    <li><span>{{.Title}}</span><span class="muted">{{.Person}} · {{isodate .Due}} · {{t "activity.weight"}}: {{.Weight}}{{with .Jira}} · {{.}}{{end}}</span></li>{{else}}<li class="muted">{{t "stage.empty"}}</li>{{end}}
+  </ul>{{else}}<p class="muted">{{t "plan.none"}}</p>{{end}}
+  <form class="actions" method="post" enctype="multipart/form-data" action="/projetos/importar">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input type="hidden" name="csv" value="{{$d.CSV}}">
+    <button type="submit" name="action" value="save">{{t "import.confirm"}}</button>
+    <a class="button secondary" href="/projetos/importar">{{t "import.other"}}</a>
+  </form>
+</section>
+{{else}}
+<section class="card form">
+  <p>{{t "import.text"}}</p>
+  <p><a class="button secondary" href="/projetos/importar/modelo.csv">{{t "import.sample"}}</a></p>
+  <form method="post" enctype="multipart/form-data" action="/projetos/importar">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label class="field">{{t "import.file"}}
+      <input type="file" name="file" accept=".csv,text/csv" required>
+      <span class="hint">{{t "import.file_hint"}}</span>
+    </label>
+    <button type="submit" name="action" value="check">{{t "import.check"}}</button>
+  </form>
+</section>
+<section class="card">
+  <h2>{{t "import.format"}}</h2>
+  <ul>
+    <li>{{t "import.format.types"}}</li>
+    <li>{{t "import.format.details"}}</li>
+    <li>{{t "import.format.people"}}</li>
+    <li>{{t "import.format.dates"}}</li>
+    <li>{{t "import.format.draft"}}</li>
+  </ul>
+</section>
+{{end}}
+{{end}}

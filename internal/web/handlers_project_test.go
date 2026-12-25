@@ -30,6 +30,8 @@ type memProjects struct {
 	status  string // status do projeto 5 em Get ("" = rascunho)
 	// lastFilter é o último filtro recebido por List.
 	lastFilter project.ListFilter
+	file       *project.File // último arquivo recebido por SetActivityStatus (6.3)
+	details    project.Details
 	mineUsers  []int64 // usuários consultados por MyActivities (1.5)
 }
 
@@ -138,7 +140,8 @@ func (m *memProjects) RemoveSubstitute(_ context.Context, a project.Actor, appro
 
 func projectForm(tok, action string) url.Values {
 	return url.Values{"csrf": {tok}, "title": {"Revisão de acessos"}, "objective": {"Revisar acessos privilegiados"},
-		"owner_id": {"3"}, "approver_id": {"1"}, "due": {"2027-01-31"}, "action": {action}}
+		"owner_id": {"3"}, "approver_id": {"1"}, "due": {"2027-01-31"}, "action": {action}, "na_scope": {"1"}, "na_architecture": {"1"}, "na_suppliers": {"1"}, "na_data": {"1"},
+		"na_authentication": {"1"}, "na_audit": {"1"}, "na_backup": {"1"}, "na_continuity": {"1"}, "na_risks": {"1"}}
 }
 
 // --- cadastro ----------------------------------------------------------------------
@@ -507,10 +510,12 @@ func (m *memProjects) ListOwners(context.Context, bool) ([]project.Person, error
 func (m *memProjects) Allowed(_ context.Context, a project.Actor, p project.Project) (map[string]bool, error) {
 	out := map[string]bool{}
 	if p.Status != project.StatusInProgress {
+		out[project.AllowDecide] = p.Status == project.StatusPending && a.ID == p.ApproverID
 		return out, nil
 	}
 	if a.ID == 3 || a.BreakGlass {
 		out["pause"], out["block"], out["complete"], out["change_due"] = true, true, true, true
+		out["edit"] = true
 	}
 	if a.ID == 1 || a.BreakGlass {
 		out["cancel"] = true

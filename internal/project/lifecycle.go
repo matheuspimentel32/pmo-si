@@ -80,6 +80,9 @@ func (s Store) ListOwners(ctx context.Context, archived bool) ([]Person, error) 
 	})
 }
 
+// AllowDecide é a chave de Allowed para aprovar, reprovar ou cancelar o pedido.
+const AllowDecide = "decide"
+
 // Allowed diz quais ações o ator pode fazer agora no projeto. Serve só para a tela mostrar
 // os botões; a gravação confere de novo na transação.
 func (s Store) Allowed(ctx context.Context, a Actor, p Project) (map[string]bool, error) {
@@ -92,6 +95,11 @@ func (s Store) Allowed(ctx context.Context, a Actor, p Project) (map[string]bool
 		if checkOp(op, m, p.state()) == nil {
 			out[string(op)] = true
 		}
+	}
+	// Decisão na ficha (6.1): a mesma regra da tela Aprovações (SD2).
+	who := decider{actor: a, hasApprove: m.hasApprove, isSubstitute: m.isSubstitute}
+	if checkDecision(who, p.state().people, p.Status) == nil {
+		out[AllowDecide] = true
 	}
 	return out, nil
 }

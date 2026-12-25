@@ -18,7 +18,7 @@ var templateFS embed.FS
 
 var pages = []string{"login", "sso_callback", "admin_sso", "reauth", "password", "home", "construction", "me", "admin", "error",
 	"admin_users", "admin_user_form", "admin_groups", "admin_group_form", "admin_identity_config",
-	"project_form", "project_view", "approvals", "admin_substitutes", "project_list",
+	"project_form", "project_view", "project_edit", "project_export", "project_import", "approvals", "admin_substitutes", "project_list",
 	"stage_form", "activity_form", "my_items", "dashboard", "admin_params", "dependencies", "blocked", "alerts", "outbox", "admin_templates", "events", "siem_queue"}
 
 // MenuItem é uma aba do menu lateral. Perm vazio = qualquer pessoa logada.
@@ -82,7 +82,7 @@ type Renderer struct {
 func NewRenderer(d Dicts) (*Renderer, error) {
 	r := &Renderer{dicts: d, sets: map[string]*template.Template{}}
 	stub := template.FuncMap{"t": func(string) string { return "" },
-		"date": func(time.Time) string { return "" }, "datetime": func(time.Time) string { return "" }, "rows": newRowsView, "jira": newJiraView, "join": strings.Join, "tform": newTemplateForm,
+		"date": func(time.Time) string { return "" }, "isodate": func(string) string { return "" }, "datetime": func(time.Time) string { return "" }, "rows": newRowsView, "jira": newJiraView, "join": strings.Join, "tform": newTemplateForm, "dfields": newDetailFields, "textfield": textField, "evidence": newEvidenceView, "evprint": newEvidencePrint, "histview": newHistoryView,
 		"tl": func(string, string) string { return "" }}
 	for _, name := range pages {
 		t, err := template.New(name).Funcs(stub).ParseFS(templateFS, "templates/layout.html", "templates/"+name+".html")
@@ -107,7 +107,8 @@ func (r *Renderer) Render(w http.ResponseWriter, status int, name string, p Page
 		return
 	}
 	t.Funcs(template.FuncMap{"tl": r.dicts.T, "t": func(k string) string { return r.dicts.T(p.Lang, k) },
-		"date": func(d time.Time) string { return formatDate(p.Lang, d) }, "datetime": func(d time.Time) string { return formatDateTime(p.Lang, d) }})
+		"date":    func(d time.Time) string { return formatDate(p.Lang, d) },
+		"isodate": func(v string) string { d, _ := project.ParseDue(v); return formatDate(p.Lang, d) }, "datetime": func(d time.Time) string { return formatDateTime(p.Lang, d) }})
 	var buf bytes.Buffer
 	if err := t.ExecuteTemplate(&buf, "layout", p); err != nil {
 		http.Error(w, "template", http.StatusInternalServerError)
@@ -116,6 +117,16 @@ func (r *Renderer) Render(w http.ResponseWriter, status int, name string, p Page
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
 	_, _ = buf.WriteTo(w)
+}
+
+// historyView é o histórico; Open mostra os textos antes e depois já abertos (exportação).
+type historyView struct {
+	Items []project.HistoryEntry
+	Open  bool
+}
+
+func newHistoryView(items []project.HistoryEntry, open bool) historyView {
+	return historyView{items, open}
 }
 
 // rowsView é o que o bloco de linhas do painel recebe.

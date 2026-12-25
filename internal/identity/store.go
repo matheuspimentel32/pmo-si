@@ -261,7 +261,7 @@ const openDuties = `SELECT
 		 OR p.approver_user_id = $1 AND p.status = 'pending_approval')) +
 	(SELECT count(*) FROM pmo.activities a JOIN pmo.projects p ON p.id = a.project_id
 		WHERE a.assignee_user_id = $1 AND a.removed_at IS NULL AND a.status <> 'done' AND NOT p.archived
-		AND p.status IN ('in_progress', 'paused', 'blocked'))`
+		AND p.status IN ('pending_approval', 'in_progress', 'paused', 'blocked'))`
 
 // DeleteUser apaga nome, e-mail, login e senha e tira todo acesso, na hora e sem volta. A linha fica só com
 // o número, porque os logs e o histórico, que não são alterados, apontam para ela (plano F4.2).

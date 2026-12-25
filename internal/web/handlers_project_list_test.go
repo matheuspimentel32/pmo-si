@@ -54,7 +54,7 @@ func TestProjectViewManageButtonsByRole(t *testing.T) {
 	e.login(t, c, "carla.nunes@example.com")
 	_, body := get(t, c, e.srv.URL+"/projetos/5")
 	for _, want := range []string{`action="/projetos/5/acao"`, `value="pause"`, `value="complete"`,
-		`action="/projetos/5/prazo"`, `name="seen" value="in_progress"`, `name="seen_due" value="20`, "no prazo"} {
+		`name="seen" value="in_progress"`, `href="/projetos/5/editar"`, "no prazo"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("ficha do responsável sem %q", want)
 		}

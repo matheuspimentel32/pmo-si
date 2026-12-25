@@ -417,10 +417,14 @@ func (s Store) RemoveActivity(ctx context.Context, a Actor, projectID, id int64,
 }
 
 // SetActivityStatus muda o status: responsável pela atividade ou pelo projeto, ou o root (S3).
-func (s Store) SetActivityStatus(ctx context.Context, a Actor, projectID, id int64, version int, status, reason string) error {
+// Concluir exige evidência (6.3): o comentário (reason), um arquivo ou os dois.
+func (s Store) SetActivityStatus(ctx context.Context, a Actor, projectID, id int64, version int, status, reason string, file *File) error {
 	reason = CleanReason(reason)
 	if !contains(ActivityStatuses, status) || !ActivityReasonOK(status, reason) {
 		return ErrInvalid
+	}
+	if err := checkEvidence(status, reason, file); err != nil {
+		return err
 	}
 	d := map[string]string{"project_id": idText(projectID), "activity_id": idText(id)}
 	return s.run(ctx, a, EvActivityStatus, d, func(tx pgx.Tx) error {
@@ -445,13 +449,24 @@ func (s Store) SetActivityStatus(ctx context.Context, a Actor, projectID, id int
 		if act.Status == status {
 			return ErrNoChange
 		}
+		detail := map[string]string{"activity_id": idText(id), "item": act.Title,
+			"from_activity_status": act.Status, "to_activity_status": status}
+		if status == ActivityDone {
+			e, err := s.addEvidence(ctx, tx, a, projectID, act, reason, file)
+			if err != nil {
+				return err
+			}
+			detail["evidence_id"] = idText(e.ID)
+			if e.FileName != "" {
+				detail["to_evidence"] = e.FileName
+			}
+		}
 		if _, err := tx.Exec(ctx, `UPDATE pmo.activities SET status = $2, version = version + 1, updated_at = now()
 			WHERE id = $1`, id, status); err != nil {
 			return err
 		}
 		h := planHistory{a, projectID, cur.status, historyAction(EvActivityStatus)}
-		return h.add(ctx, tx, reason, map[string]string{"activity_id": idText(id), "item": act.Title,
-			"from_activity_status": act.Status, "to_activity_status": status})
+		return h.add(ctx, tx, reason, detail)
 	})
 }
 

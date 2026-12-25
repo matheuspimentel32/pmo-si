@@ -177,9 +177,16 @@ func ActivityReasonOK(status, reason string) bool {
 	return ValidReason(reason)
 }
 
-// checkPlan: quem monta etapas e atividades é o responsável pelo projeto (ou o root), só depois
-// da aprovação e antes de encerrar (D1 = A).
+// checkPlan: quem monta etapas e atividades. No rascunho, quem cadastrou o projeto; aguardando
+// aprovação, ninguém, para o aprovador decidir sobre o que leu; depois, o responsável (F6, D1 = A).
+// O root pode nos dois casos em que alguém pode.
 func checkPlan(m manager, s state) error {
+	if s.status == StatusDraft && !s.archived {
+		if !m.actor.BreakGlass && !m.hasCreate {
+			return ErrNotRequester
+		}
+		return draftAccess(m.actor, s.requester, s.status)
+	}
 	if s.archived || !contains(active, s.status) {
 		return ErrStatus
 	}
@@ -204,17 +211,19 @@ func checkActivityStatus(m manager, s state, assignee int64) error {
 // PlanRights diz o que a tela mostra ao ator. A gravação confere de novo na transação.
 type PlanRights struct {
 	Edit bool // montar etapas e atividades
+	Deps bool // cadastrar dependências: só depois da aprovação
 	m    manager
 	s    state
 }
 
 // NewPlanRights monta os direitos direto; usado pelos testes da web.
 func NewPlanRights(a Actor, p Project, manage, updateOwn bool) PlanRights {
-	return planRights(manager{actor: a, hasManage: manage, hasUpdateOwn: updateOwn}, p.state())
+	return planRights(manager{actor: a, hasManage: manage, hasCreate: manage, hasUpdateOwn: updateOwn}, p.state())
 }
 
 func planRights(m manager, s state) PlanRights {
-	return PlanRights{Edit: checkPlan(m, s) == nil, m: m, s: s}
+	edit := checkPlan(m, s) == nil
+	return PlanRights{Edit: edit, Deps: edit && s.status != StatusDraft, m: m, s: s}
 }
 
 // CanStatus diz se o ator pode mudar o status da atividade.

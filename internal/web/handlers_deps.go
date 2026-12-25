@@ -65,7 +65,7 @@ func (s *Server) loadDeps(w http.ResponseWriter, r *http.Request) (depsData, boo
 		s.internal(w, r, err)
 		return d, false
 	}
-	return depsData{Project: p, Activity: a, CanEdit: rights.Edit, CanResolve: rights.CanResolve(a)}, true
+	return depsData{Project: p, Activity: a, CanEdit: rights.Deps, CanResolve: rights.CanResolve(a)}, true
 }
 
 func (s *Server) renderDeps(w http.ResponseWriter, r *http.Request, status int, d depsData) {
@@ -100,8 +100,7 @@ func (s *Server) depChoices(r *http.Request, d *depsData) error {
 		return err
 	}
 	for _, p := range projects {
-		running := p.Status == project.StatusInProgress || p.Status == project.StatusPaused || p.Status == project.StatusBlocked
-		if running && p.ID != d.Project.ID {
+		if project.IsActive(p.Status) && p.ID != d.Project.ID {
 			d.Projects = append(d.Projects, p)
 		}
 	}

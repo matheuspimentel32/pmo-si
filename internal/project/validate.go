@@ -34,13 +34,14 @@ func mustZone(name string) *time.Location {
 	return z
 }
 
-// Input é o formulário de projeto: os 5 campos obrigatórios (spec §1).
+// Input é o formulário de projeto: os 5 campos obrigatórios (spec §1) e os detalhes (6.2).
 type Input struct {
 	Title      string
 	Objective  string
 	OwnerID    int64
 	ApproverID int64
 	Due        string // AAAA-MM-DD, vindo do <input type="date">
+	Details    Details
 }
 
 // FieldErrors liga o campo à chave de mensagem do dicionário.
@@ -51,6 +52,7 @@ func (in Input) Clean() Input {
 	in.Title = strings.TrimSpace(in.Title)
 	in.Objective = strings.TrimSpace(in.Objective)
 	in.Due = strings.TrimSpace(in.Due)
+	in.Details = in.Details.clean()
 	return in
 }
 
@@ -84,6 +86,7 @@ func Validate(in Input, now time.Time) FieldErrors {
 	if !validDue(in.Due, now) {
 		errs["due"] = "project.err.due"
 	}
+	in.Details.validate(errs)
 	return errs
 }
 

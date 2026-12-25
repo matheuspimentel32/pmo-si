@@ -46,6 +46,13 @@ type Projects interface {
 	Snapshots(ctx context.Context, projectID int64) ([]project.Snapshot, error)
 	// ActivityReport lista as atividades dos projetos ativos para o CSV (3.3).
 	ActivityReport(ctx context.Context) ([]project.MyActivity, error)
+	// Fase 6: detalhes, edição, evidência e importação.
+	Details(ctx context.Context, projectID int64) (project.Details, error)
+	Edit(ctx context.Context, a project.Actor, id int64, seen string, in project.EditInput, reason string) error
+	Evidences(ctx context.Context, projectID int64) (map[int64][]project.Evidence, error)
+	EvidenceFile(ctx context.Context, a project.Actor, projectID, id int64) (project.Evidence, []byte, error)
+	PreviewImport(ctx context.Context, a project.Actor, data []byte) (project.Import, []project.ImportError, error)
+	ImportProject(ctx context.Context, a project.Actor, data []byte) (int64, []project.ImportError, error)
 }
 
 // projectRoutes registra as telas. Sem armazenamento, as abas continuam "em construção".
@@ -63,7 +70,14 @@ func (s *Server) projectRoutes() {
 	}
 	h("GET /projetos/novo", rbac.ProjectCreate, s.projectNewForm)
 	h("POST /projetos/novo", rbac.ProjectCreate, s.projectCreate)
+	h("GET "+importPath, rbac.ProjectCreate, s.importForm)
+	h("POST "+importPath, rbac.ProjectCreate, s.projectImport)
+	h("GET "+importPath+"/modelo.csv", rbac.ProjectCreate, s.importSample)
 	h("GET /projetos", rbac.ProjectView, s.projectList)
+	h("GET /projetos/{id}/exportar", rbac.ProjectView, s.projectExport)
+	h("GET /projetos/{id}/exportar.csv", rbac.ProjectView, s.projectExportCSV)
+	h("GET /projetos/{id}/evidencias/{item}", rbac.ProjectView, s.evidenceDownload)
+	h("POST /projetos/{id}/dados", rbac.ProjectManage, s.projectSaveText)
 	h("GET /arquivados", rbac.ProjectView, s.archivedList)
 	h("GET /projetos/{id}", rbac.ProjectView, s.projectView)
 	// Quem pode cada ação é conferido no store, na transação (D1–D3).
@@ -119,6 +133,8 @@ var projectNotices = map[string]notice{
 	"owner":            {"ok", "owner.ok"},
 	"jira":             {"ok", "jira.ok"},
 	"template":         {"ok", "template.ok.applied"},
+	"edited":           {"ok", "project.ok.edited"},
+	"imported":         {"ok", "import.ok"},
 	"dep_added":        {"ok", "deps.ok.added"},
 	"dep_removed":      {"ok", "deps.ok.removed"},
 	"dep_resolved":     {"ok", "deps.ok.resolved"},
@@ -149,6 +165,10 @@ func ruleError(err error) (field string, n notice, status int, ok bool) {
 		return "", notice{"error", "project.err.status"}, http.StatusConflict, true
 	case errors.Is(err, project.ErrDueChanged):
 		return "", notice{"error", "project.err.due_changed"}, http.StatusConflict, true
+	case errors.Is(err, project.ErrTextChanged):
+		return "", notice{"error", "project.err.text_changed"}, http.StatusConflict, true
+	case errors.Is(err, project.ErrDetailsMissing):
+		return "", notice{"error", "details.err.submit"}, http.StatusBadRequest, true
 	case errors.Is(err, project.ErrOwnerChanged):
 		return "", notice{"error", "owner.err.changed"}, http.StatusConflict, true
 	case errors.Is(err, project.ErrSubstitute):
@@ -188,18 +208,39 @@ func projectInput(r *http.Request) project.Input {
 	owner, _ := parseID(r.PostFormValue("owner_id"))
 	approver, _ := parseID(r.PostFormValue("approver_id"))
 	return project.Input{Title: r.PostFormValue("title"), Objective: r.PostFormValue("objective"),
-		OwnerID: owner, ApproverID: approver, Due: r.PostFormValue("due")}.Clean()
+		OwnerID: owner, ApproverID: approver, Due: r.PostFormValue("due"), Details: detailsInput(r)}.Clean()
 }
 
-// formAction lê o botão escolhido (D4 = A): "draft" ou "submit".
+// formAction lê o botão escolhido (D4 = A): "draft", "plan" (rascunho e ir às atividades) ou "submit".
 func formAction(r *http.Request) (submit, ok bool) {
 	switch r.PostFormValue("action") {
-	case "draft":
+	case "draft", "plan":
 		return false, true
 	case "submit":
 		return true, true
 	}
 	return false, false
+}
+
+// checkForm valida o formulário; para enviar à aprovação, os detalhes precisam estar completos.
+func (s *Server) checkForm(f *projectFormData, submit bool) bool {
+	f.Errors = project.Validate(f.In, s.d.Now())
+	if submit {
+		for k, v := range f.In.Details.Missing() {
+			f.Errors[k] = v
+			f.Notice = &notice{"error", "details.err.submit"}
+		}
+	}
+	return len(f.Errors) == 0
+}
+
+// savedURL é a ficha com o aviso; "plan" vai direto às etapas.
+func savedURL(r *http.Request, id int64, submit bool) string {
+	u := projectPath(id) + "?m=" + savedKey(submit)
+	if r.PostFormValue("action") == "plan" {
+		u += "#etapas"
+	}
+	return u
 }
 
 // fillForm carrega as listas de pessoas e os limites do prazo.
@@ -244,7 +285,7 @@ func (s *Server) projectCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f := projectFormData{New: true, In: projectInput(r)}
-	if f.Errors = project.Validate(f.In, s.d.Now()); len(f.Errors) > 0 {
+	if !s.checkForm(&f, submit) {
 		s.renderProjectForm(w, r, http.StatusBadRequest, f)
 		return
 	}
@@ -253,7 +294,7 @@ func (s *Server) projectCreate(w http.ResponseWriter, r *http.Request) {
 		s.projectFormError(w, r, f, err)
 		return
 	}
-	http.Redirect(w, r, projectPath(id)+"?m="+savedKey(submit), http.StatusSeeOther)
+	http.Redirect(w, r, savedURL(r, id, submit), http.StatusSeeOther)
 }
 
 func (s *Server) projectFormError(w http.ResponseWriter, r *http.Request, f projectFormData, err error) {
@@ -309,10 +350,15 @@ func (s *Server) projectEditForm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !canEditDraft(r, p) {
-		s.projectView(w, r)
+		s.renderProjectView(w, r, http.StatusOK, p, projectViewData{Editing: true})
 		return
 	}
-	in := project.Input{Title: p.Title, Objective: p.Objective, OwnerID: p.OwnerID, ApproverID: p.ApproverID,
+	details, err := s.d.Projects.Details(r.Context(), p.ID)
+	if err != nil {
+		s.internal(w, r, err)
+		return
+	}
+	in := project.Input{Details: details, Title: p.Title, Objective: p.Objective, OwnerID: p.OwnerID, ApproverID: p.ApproverID,
 		Due: p.Due.Format("2006-01-02")}
 	s.renderProjectForm(w, r, http.StatusOK, projectFormData{ID: p.ID, In: in})
 }
@@ -329,7 +375,7 @@ func (s *Server) projectUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f := projectFormData{ID: id, In: projectInput(r)}
-	if f.Errors = project.Validate(f.In, s.d.Now()); len(f.Errors) > 0 {
+	if !s.checkForm(&f, submit) {
 		s.renderProjectForm(w, r, http.StatusBadRequest, f)
 		return
 	}
@@ -342,7 +388,7 @@ func (s *Server) projectUpdate(w http.ResponseWriter, r *http.Request) {
 		s.projectFormError(w, r, f, err)
 		return
 	}
-	http.Redirect(w, r, projectPath(id)+"?m="+savedKey(submit), http.StatusSeeOther)
+	http.Redirect(w, r, savedURL(r, id, submit), http.StatusSeeOther)
 }
 
 // --- resumo do projeto -------------------------------------------------------------
@@ -355,6 +401,13 @@ type projectViewData struct {
 	extrasView
 	History []project.HistoryEntry
 	CanEdit bool
+	Editing bool               // tela Editar projeto, em vez da ficha (6.1)
+	In      *project.EditInput // texto na tela de edição: o digitado ou o gravado
+	Errors  project.FieldErrors
+	Tag     string // conteúdo gravado agora, para recusar edição por cima de outra
+	Details project.Details
+	Decide  bool // aprovar, reprovar ou cancelar na ficha (6.1)
+	Pencil  bool // há algo que a pessoa pode editar
 	Reason  string
 	Due     string          // novo prazo digitado, devolvido no erro
 	Ops     map[string]bool // ações da 1.3 que o usuário pode fazer agora
@@ -386,6 +439,16 @@ func (s *Server) renderProjectView(w http.ResponseWriter, r *http.Request, statu
 		return
 	}
 	d.Project, d.History, d.CanEdit, d.Ops, d.CanDue = p, hist, canEditDraft(r, p), ops, ops[string(project.OpChangeDue)]
+	d.Decide = ops[project.AllowDecide]
+	d.Pencil = d.CanEdit || ops[string(project.OpEdit)] || d.CanDue || ops[string(project.OpChangeOwner)]
+	if d.Details, err = s.d.Projects.Details(r.Context(), p.ID); err != nil {
+		s.internal(w, r, err)
+		return
+	}
+	saved := project.EditInput{Title: p.Title, Objective: p.Objective, Details: d.Details}
+	if d.Tag = saved.Tag(); d.In == nil {
+		d.In = &saved
+	}
 	if d.Plan, err = s.buildPlan(r, p, d.planErr); err != nil {
 		s.internal(w, r, err)
 		return
@@ -417,6 +480,10 @@ func (s *Server) renderProjectView(w http.ResponseWriter, r *http.Request, statu
 	}
 	today := project.Today(s.d.Now())
 	d.MinDue, d.MaxDue = today.Format("2006-01-02"), today.AddDate(5, 0, 0).Format("2006-01-02")
+	if d.Editing && (d.Pencil || d.Notice != nil) {
+		s.render(w, r, status, "project_edit", "project.edit_active", d)
+		return
+	}
 	s.render(w, r, status, "project_view", "project.view", d)
 }
 
@@ -449,6 +516,7 @@ var inputNotices = map[error]string{
 	project.ErrNoChange: "project.err.same_due",
 
 	project.ErrOpenActivities: "plan.err.open",
+	errSameText:               "project.err.same_text",
 }
 
 func (s *Server) projectAct(w http.ResponseWriter, r *http.Request) {
@@ -495,7 +563,10 @@ func (s *Server) projectAction(w http.ResponseWriter, r *http.Request, okKey str
 		s.notFound(w, r)
 		return
 	}
-	d := projectViewData{Reason: r.PostFormValue("reason"), Due: r.PostFormValue("due")}
+	d := projectViewData{Reason: r.PostFormValue("reason"), Due: r.PostFormValue("due"), Editing: editActions[okKey]}
+	if okKey == "edited" {
+		d.In = &project.EditInput{Title: r.PostFormValue("title"), Objective: r.PostFormValue("objective"), Details: detailsInput(r)}
+	}
 	var status int
 	if key, isInput := inputNotices[err]; isInput {
 		d.Notice, status = &notice{"error", key}, http.StatusBadRequest
@@ -545,9 +616,17 @@ func (s *Server) approvalDecide(w http.ResponseWriter, r *http.Request) {
 	}
 	reason := project.CleanReason(r.PostFormValue("reason"))
 	d := approvalsData{ErrorID: id, Reason: reason}
+	onView := r.PostFormValue("from") == "ficha" // decisão feita na ficha do projeto (6.1)
+	fail := func(status int, n notice) {
+		if !onView {
+			d.Notice = &n
+			s.renderApprovals(w, r, status, d)
+		} else if p, ok := s.loadProject(w, r); ok {
+			s.renderProjectView(w, r, status, p, projectViewData{Notice: &n, Reason: reason})
+		}
+	}
 	if !project.ValidReason(reason) {
-		d.Notice = &notice{"error", "project.err.reason"}
-		s.renderApprovals(w, r, http.StatusBadRequest, d)
+		fail(http.StatusBadRequest, notice{"error", "project.err.reason"})
 		return
 	}
 	err := s.d.Projects.Decide(r.Context(), projectActor(r), id, project.Decision(dec), reason)
@@ -561,8 +640,11 @@ func (s *Server) approvalDecide(w http.ResponseWriter, r *http.Request) {
 			s.internal(w, r, err)
 			return
 		}
-		d.Notice = &n
-		s.renderApprovals(w, r, status, d)
+		fail(status, n)
+		return
+	}
+	if onView {
+		http.Redirect(w, r, projectPath(id)+"?m="+dec, http.StatusSeeOther)
 		return
 	}
 	http.Redirect(w, r, "/aprovacoes?m="+dec, http.StatusSeeOther)

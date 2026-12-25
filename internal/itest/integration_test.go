@@ -242,6 +242,7 @@ func TestIntegration(t *testing.T) {
 	t.Run("alertas (2.3 e 3.2)", func(t *testing.T) { notifyFlow(t, p, users) })
 	t.Run("modelos, Jira e responsável (2.4 e 3.4)", func(t *testing.T) { extrasFlow(t, p, users) })
 	t.Run("SIEM, eventos, TV e exclusão (4.1 e 4.2)", func(t *testing.T) { deleteFlow(t, p, users) })
+	t.Run("ficha, evidência e importação (F6)", func(t *testing.T) { phase6Flow(t, p, users) })
 }
 
 // identityFlow cobre o plano F1.1b §6: mudança e evento juntos, regras P1, P3, P4 e o aviso da D4.

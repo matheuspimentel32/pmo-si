@@ -54,8 +54,8 @@ func (s *Server) loadExtras(r *http.Request, d *projectViewData) error {
 func (s *Server) extrasRoutes(h func(string, rbac.Permission, http.HandlerFunc)) {
 	// Quem pode é conferido no store, na transação.
 	h("POST /projetos/{id}/responsavel", rbac.ProjectView, s.ownerChange)
-	h("POST /projetos/{id}/jira", rbac.ProjectManage, s.jiraKeyUpdate)
-	h("POST /projetos/{id}/modelo", rbac.ProjectManage, s.templateApply)
+	h("POST /projetos/{id}/jira", rbac.ProjectCreate, s.jiraKeyUpdate)
+	h("POST /projetos/{id}/modelo", rbac.ProjectCreate, s.templateApply)
 }
 
 func (s *Server) ownerChange(w http.ResponseWriter, r *http.Request) {

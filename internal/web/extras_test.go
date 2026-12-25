@@ -46,7 +46,7 @@ func (m *memProjects) ChangeOwner(_ context.Context, a project.Actor, pid int64,
 func TestOwnerJiraAndTemplateActions(t *testing.T) {
 	e, c, tok := planEnv(t, "carla.nunes@example.com")
 	base := e.srv.URL + "/projetos/5"
-	_, body := get(t, c, base)
+	_, body := get(t, c, base+"/editar")
 	wantAll(t, body, `action="/projetos/5/jira"`)
 	post(t, c, base+"/responsavel", url.Values{"csrf": {tok}, "seen": {"in_progress"}, "seen_owner": {"3"}, "owner_id": {"4"}, "reason": {"Férias"}})
 	if last, _ := e.proj.last(); last.Op != "owner" || last.Arg != "in_progress|3|4|Férias" {

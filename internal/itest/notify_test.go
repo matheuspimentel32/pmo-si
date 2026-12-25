@@ -31,7 +31,7 @@ func notifyFlow(t *testing.T, p pools, users auth.PgUsers) {
 		return count(t, p.app, `SELECT count(*) FROM pmo.outbox WHERE `+sql, args...)
 	}
 
-	pend, err := w.st.Create(ctx, as(w.carla), project.Input{Title: "Alerta: pedido", Objective: "Objetivo", OwnerID: w.carla, ApproverID: w.ana, Due: w.due}, true)
+	pend, err := w.st.Create(ctx, as(w.carla), project.Input{Details: project.NotApplicable(), Title: "Alerta: pedido", Objective: "Objetivo", OwnerID: w.carla, ApproverID: w.ana, Due: w.due}, true)
 	w.ok(err)
 	pid, acts := w.project("Alerta: projeto", "Espera", "Antes")
 	w.ok(w.st.AddDependency(ctx, as(w.carla), pid, acts["Espera"].ID, project.DepInput{Kind: project.DepActivity, TargetID: acts["Antes"].ID}))
@@ -45,7 +45,7 @@ func notifyFlow(t *testing.T, p pools, users auth.PgUsers) {
 	if n(`kind = 'unblocked' AND `+forProject, pid) != 0 || n(`kind IN ('daily','weekly','team')`) != 0 {
 		t.Error("nada liberado ainda e nenhum resumo antes das 7h")
 	}
-	w.ok(w.st.SetActivityStatus(ctx, as(w.diego), pid, acts["Antes"].ID, acts["Antes"].Version, project.ActivityDone, ""))
+	w.ok(w.st.SetActivityStatus(ctx, as(w.diego), pid, acts["Antes"].ID, acts["Antes"].Version, project.ActivityDone, "Evidência do teste", nil))
 
 	// Bruno desliga o resumo semanal.
 	w.ok(early.SetPrefs(ctx, w.bruno, notify.Prefs{Immediate: true, Daily: true, Lang: "en-US"}))
@@ -121,7 +121,7 @@ func stuckApproval(t *testing.T, p pools, w world, at func(days, hour int) func(
 	ctx := context.Background()
 	create := func(title string, approver int64) int64 {
 		t.Helper()
-		id, err := w.st.Create(ctx, as(w.carla), project.Input{Title: title, Objective: "Objetivo", OwnerID: w.carla, ApproverID: approver, Due: w.due}, true)
+		id, err := w.st.Create(ctx, as(w.carla), project.Input{Details: project.NotApplicable(), Title: title, Objective: "Objetivo", OwnerID: w.carla, ApproverID: approver, Due: w.due}, true)
 		w.ok(err)
 		return id
 	}

@@ -22,7 +22,7 @@ func TestCheckPlanOnlyOwnerAfterApproval(t *testing.T) {
 			}
 		}
 	}
-	for _, status := range []string{StatusDraft, StatusPending, StatusDone, StatusRejected, StatusCancelled} {
+	for _, status := range []string{StatusPending, StatusDone, StatusRejected, StatusCancelled} {
 		if err := checkPlan(rootM, st(status, false, true)); !errors.Is(err, ErrStatus) {
 			t.Errorf("D1 = A, %s: %v", status, err)
 		}

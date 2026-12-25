@@ -173,6 +173,7 @@ const (
 	OpUnarchive   Op = "unarchive"
 	OpChangeDue   Op = "change_due"
 	OpChangeOwner Op = "change_owner" // só entra por ChangeOwner
+	OpEdit        Op = "edit"         // só entra por Edit (6.1)
 )
 
 // who diz quem pode fazer a ação.
@@ -200,6 +201,9 @@ var active = []string{StatusInProgress, StatusPaused, StatusBlocked}
 // ActiveStatuses são os status de projeto em execução.
 var ActiveStatuses = active
 
+// IsActive diz se o projeto está em execução.
+func IsActive(status string) bool { return contains(active, status) }
+
 var closed = []string{StatusDone, StatusRejected, StatusCancelled}
 
 var opRules = map[Op]opRule{
@@ -212,6 +216,7 @@ var opRules = map[Op]opRule{
 	OpUnarchive:   {from: closed, by: byCloser, archive: true, archived: false},
 	OpChangeDue:   {from: active, by: byOwner, needReason: true},
 	OpChangeOwner: {from: active, by: byOwnerOrApprover, needReason: true},
+	OpEdit:        {from: active, by: byOwner, needReason: true}, // D2 = A da F6
 }
 
 // StatusOps são as ações que a tela pode pedir em /projetos/{id}/acao, na ordem dos botões.
@@ -220,7 +225,7 @@ var StatusOps = []Op{OpPause, OpBlock, OpResume, OpComplete, OpCancel, OpArchive
 // ValidStatusOp diz se o texto é uma ação aceita por Act.
 func ValidStatusOp(s string) bool {
 	_, ok := opRules[Op(s)]
-	return ok && Op(s) != OpChangeDue && Op(s) != OpChangeOwner
+	return ok && Op(s) != OpChangeDue && Op(s) != OpChangeOwner && Op(s) != OpEdit
 }
 
 // ReasonOK confere o motivo da ação: obrigatório ou opcional (S3); se vier, vale a regra de tamanho.

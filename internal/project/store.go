@@ -117,8 +117,9 @@ type HistoryEntry struct {
 	Item       string // nome da etapa ou título da atividade no momento da mudança
 	ItemFrom   string // status da atividade: antes e depois
 	ItemTo     string
-	Changes    []Change // outros campos que mudaram
-	OpenAtDone string   // atividades abertas quando o projeto foi concluído ("" = nenhuma)
+	Changes    []Change     // outros campos que mudaram
+	Texts      []TextChange // textos antes e depois da edição (6.1)
+	OpenAtDone string       // atividades abertas quando o projeto foi concluído ("" = nenhuma)
 }
 
 // Change é um campo que mudou. Field é o final da chave do dicionário (history.field.*); From pode ser vazio.
@@ -266,7 +267,7 @@ func (s Store) History(ctx context.Context, projectID int64) ([]HistoryEntry, er
 	rows, err := s.Pool.Query(ctx, `SELECT h.occurred_at, u.display_name, h.break_glass, h.action,
 		coalesce(h.from_status, ''), coalesce(h.to_status, ''), coalesce(h.reason, ''),
 		coalesce(h.detail->>'as_substitute', '') = 'true',
-		h.detail, coalesce(uf.display_name, ''), coalesce(ut.display_name, '')
+		h.detail, coalesce(uf.display_name, ''), coalesce(ut.display_name, ''), h.id
 		FROM pmo.project_history h JOIN pmo.users u ON u.id = h.actor_user_id
 		LEFT JOIN pmo.users uf ON uf.id = (h.detail->>'from_assignee_id')::bigint
 		LEFT JOIN pmo.users ut ON ut.id = (h.detail->>'to_assignee_id')::bigint
@@ -274,15 +275,38 @@ func (s Store) History(ctx context.Context, projectID int64) ([]HistoryEntry, er
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (HistoryEntry, error) {
+	index := map[int64]int{}
+	n := 0
+	hist, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (HistoryEntry, error) {
 		var h HistoryEntry
+		var id int64
 		var detail map[string]string
 		var fromPerson, toPerson string
 		err := row.Scan(&h.At, &h.ActorName, &h.BreakGlass, &h.Action, &h.From, &h.To, &h.Reason, &h.Substitute,
-			&detail, &fromPerson, &toPerson)
+			&detail, &fromPerson, &toPerson, &id)
 		h.fill(detail, fromPerson, toPerson)
+		index[id] = n
+		n++
 		return h, err
 	})
+	if err != nil {
+		return nil, err
+	}
+	rows, err = s.Pool.Query(ctx, `SELECT c.history_id, c.field, c.old_text, c.new_text, c.old_na, c.new_na
+		FROM pmo.project_text_changes c JOIN pmo.project_history h ON h.id = c.history_id
+		WHERE h.project_id = $1 ORDER BY c.history_id, c.field`, projectID)
+	if err != nil {
+		return nil, err
+	}
+	var id int64
+	var c TextChange
+	_, err = pgx.ForEachRow(rows, []any{&id, &c.Field, &c.Old, &c.New, &c.OldNA, &c.NewNA}, func() error {
+		if i, ok := index[id]; ok {
+			hist[i].Texts = append(hist[i].Texts, c)
+		}
+		return nil
+	})
+	return hist, err
 }
 
 // fill lê o detalhe do histórico. Os nomes das pessoas vêm do cadastro atual, não do histórico.
@@ -298,6 +322,7 @@ func (h *HistoryEntry) fill(d map[string]string, fromPerson, toPerson string) {
 		{"weight", d["from_weight"], d["to_weight"]},
 		{"dependency", "", d["to_dependency"]},
 		{"jira", d["from_jira"], d["to_jira"]},
+		{"evidence", "", d["to_evidence"]},
 	} {
 		if c.To == "" && c.From != "" {
 			c.To = "—" // valor retirado
@@ -347,6 +372,9 @@ func (s Store) Create(ctx context.Context, a Actor, in Input, submit bool) (int6
 	if len(Validate(in, s.now())) > 0 {
 		return 0, ErrInvalid
 	}
+	if submit && len(in.Details.Missing()) > 0 {
+		return 0, ErrDetailsMissing
+	}
 	due, _ := ParseDue(in.Due)
 	status := StatusDraft
 	if submit {
@@ -366,6 +394,9 @@ func (s Store) Create(ctx context.Context, a Actor, in Input, submit bool) (int6
 			return err
 		}
 		d["project_id"] = strconv.FormatInt(id, 10)
+		if err := saveDetails(ctx, tx, id, in.Details); err != nil {
+			return err
+		}
 		if err := addHistory(ctx, tx, a, id, ActCreate, "", StatusDraft, "", nil); err != nil {
 			return err
 		}
@@ -401,10 +432,16 @@ func (s Store) UpdateDraft(ctx context.Context, a Actor, id int64, in Input, sub
 			id, in.Title, in.Objective, in.OwnerID, in.ApproverID, due); err != nil {
 			return err
 		}
+		if err := saveDetails(ctx, tx, id, in.Details); err != nil {
+			return err
+		}
 		if err := addHistory(ctx, tx, a, id, ActUpdate, StatusDraft, StatusDraft, "", nil); err != nil {
 			return err
 		}
 		if submit {
+			if err := readyToSubmit(ctx, tx, id); err != nil {
+				return err
+			}
 			return setStatus(ctx, tx, a, id, StatusDraft, StatusPending, ActSubmit, "", nil)
 		}
 		return nil
@@ -423,6 +460,9 @@ func (s Store) Submit(ctx context.Context, a Actor, id int64) error {
 			return err
 		}
 		if err := checkChosen(ctx, tx, cur.people); err != nil {
+			return err
+		}
+		if err := readyToSubmit(ctx, tx, id); err != nil {
 			return err
 		}
 		return setStatus(ctx, tx, a, id, StatusDraft, StatusPending, ActSubmit, "", nil)

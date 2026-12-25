@@ -12,6 +12,7 @@
 {{end}}
 {{$in := .Data.In}}
 <section class="card form">
+  {{if .Data.New}}<p><a class="button secondary" href="/projetos/importar">{{t "import.button"}}</a></p>{{end}}
   <p class="muted">{{t "project.required_hint"}}</p>
   <form method="post" action="{{if .Data.New}}/projetos/novo{{else}}/projetos/{{.Data.ID}}/editar{{end}}" novalidate>
     <input type="hidden" name="csrf" value="{{.CSRF}}">
@@ -43,9 +44,14 @@
       <input type="date" name="due" value="{{$in.Due}}" min="{{.Data.MinDue}}" max="{{.Data.MaxDue}}" required>
       {{with index .Data.Errors "due"}}<span class="field-error">{{t .}}</span>{{end}}
     </label>
+    <h2>{{t "details.title"}}</h2>
+    <p class="muted">{{t "details.hint"}}</p>
+    {{template "details_fields" (dfields $in.Details .Data.Errors)}}
+    <p class="muted">{{t "project.plan_hint"}}</p>
     <div class="actions">
-      <button type="submit" name="action" value="submit">{{t "project.submit"}}</button>
+      <button type="submit" name="action" value="plan">{{t "project.save_plan"}}</button>
       <button type="submit" name="action" value="draft" class="secondary">{{t "project.save_draft"}}</button>
+      <button type="submit" name="action" value="submit" class="secondary">{{t "project.submit"}}</button>
     </div>
   </form>
 </section>

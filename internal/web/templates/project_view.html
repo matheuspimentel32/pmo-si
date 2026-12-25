@@ -1,7 +1,28 @@
 {{define "content"}}
 {{$p := .Data.Project}}{{$d := .Data}}
-<h1>{{$p.Title}}</h1>
+<div class="title-bar"><h1>{{$p.Title}}</h1>
+  <div class="actions">{{if $d.Pencil}}<a class="button" href="/projetos/{{$p.ID}}/editar">{{template "pencil"}}{{t "project.edit_button"}}</a>{{end}}
+    <a class="button secondary" href="/projetos/{{$p.ID}}/exportar">{{t "export.button"}}</a></div>
+</div>
 {{with $d.Notice}}<div class="alert {{.Class}}" role="status">{{t .Key}}</div>{{end}}
+{{if $d.Decide}}
+<section class="card form" id="decisao">
+  <h2>{{t "project.decide"}}</h2>
+  <p class="muted">{{t "project.decide_hint"}}</p>
+  <form method="post" action="/aprovacoes/{{$p.ID}}">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input type="hidden" name="from" value="ficha">
+    <label class="field">{{t "approvals.reason"}}
+      <textarea name="reason" maxlength="1000" rows="2" required>{{$d.Reason}}</textarea>
+    </label>
+    <div class="actions">
+      <button type="submit" name="decision" value="approve">{{t "approvals.approve"}}</button>
+      <button type="submit" name="decision" value="reject" class="secondary">{{t "approvals.reject"}}</button>
+      <button type="submit" name="decision" value="cancel" class="danger">{{t "approvals.cancel"}}</button>
+    </div>
+  </form>
+</section>
+{{end}}
 <section class="card">
   <p><strong class="badge st-{{$p.Status}}">{{t (printf "status.%s" $p.Status)}}</strong>{{if $p.Archived}} <span class="badge warn">{{t "project.archived"}}</span>{{end}}</p>
   {{with $d.Health}}{{if .Level}}<div class="health">
@@ -20,25 +41,10 @@
     {{if $p.JiraKey}}<dt>{{t "jira.key"}}</dt><dd>{{template "jira" (jira $d.JiraBase $p.JiraKey)}}</dd>{{end}}
   </dl>
 </section>
-{{if $d.CanEdit}}
-<section class="card form">
-  <h2>{{t "project.draft_actions"}}</h2>
-  <div class="actions">
-    <a class="button" href="/projetos/{{$p.ID}}/editar">{{t "project.edit"}}</a>
-    <form method="post" action="/projetos/{{$p.ID}}/enviar">
-      <input type="hidden" name="csrf" value="{{.CSRF}}">
-      <button type="submit">{{t "project.submit"}}</button>
-    </form>
-  </div>
-  <form method="post" action="/projetos/{{$p.ID}}/cancelar-rascunho">
-    <input type="hidden" name="csrf" value="{{.CSRF}}">
-    <label class="field">{{t "project.cancel_reason"}}
-      <textarea name="reason" maxlength="1000" rows="2" required>{{$d.Reason}}</textarea>
-    </label>
-    <button type="submit" class="danger">{{t "project.cancel_draft"}}</button>
-  </form>
+<section class="card" id="detalhes">
+  <h2>{{t "details.title"}}</h2>
+  {{template "details_list" $d.Details}}
 </section>
-{{end}}
 {{if and $d.Plan.Show (ne $d.Chart.Kind "none")}}{{$c := $d.Chart}}
 <section class="card" id="andamento">
   <h2>{{t "chart.title"}}</h2>
@@ -75,11 +81,12 @@
             {{if .AfterDue}}<span class="badge warn">{{t "activity.after_due"}}</span>{{end}}</span>
           <span class="muted">{{.AssigneeName}} · {{date .Due}}{{if gt .Weight 1}} · {{t "activity.weight"}}: {{.Weight}}{{end}}{{if .JiraKey}} · {{template "jira" (jira $d.JiraBase .JiraKey)}}{{end}}</span>
           {{range .Waiting}}<span><span class="badge warn">{{t "deps.waiting_for"}}</span> {{.Target}} · {{t "deps.ball"}}: {{if eq .State "orphan"}}{{t "deps.state.orphan"}}{{else}}{{.Ball}}{{end}}</span>{{end}}
+          {{range .Evidence}}{{template "evidence" (evidence $p.ID .)}}{{else}}{{if eq .Activity.Status "done"}}<span class="muted">{{t "evidence.none"}}</span>{{end}}{{end}}
         </div>
         {{if or .CanStatus $pl.CanEdit .HasDeps}}<div class="activity-actions">
           {{if .CanStatus}}{{$a := .}}<details{{if .Failed}} open{{end}}>
             <summary class="button secondary">{{t "activity.change_status"}}</summary>
-            <form method="post" action="/projetos/{{$p.ID}}/atividades/{{.ID}}/status">
+            <form method="post" enctype="multipart/form-data" action="/projetos/{{$p.ID}}/atividades/{{.ID}}/status">
               <input type="hidden" name="csrf" value="{{$.CSRF}}">
               <input type="hidden" name="version" value="{{.Version}}">
               <label class="field">{{t "activity.new_status"}}
@@ -89,17 +96,21 @@
                 <span class="hint">{{t "activity.note_hint"}}</span>
                 <textarea name="note" maxlength="1000" rows="2">{{.Note}}</textarea>
               </label>
+              {{if ne .Activity.Status "done"}}<label class="field">{{t "evidence.file"}}
+                <span class="hint">{{t "evidence.hint"}}</span>
+                <input type="file" name="file" accept=".pdf,.zip,application/pdf,application/zip">
+              </label>{{end}}
               <button type="submit">{{t "plan.save"}}</button>
             </form>
           </details>{{end}}
-          {{if $pl.CanEdit}}<a class="button secondary" href="/projetos/{{$p.ID}}/atividades/{{.ID}}/editar">{{t "plan.edit"}}</a>{{end}}
-          {{if or $pl.CanEdit .HasDeps}}<a class="button secondary" href="/projetos/{{$p.ID}}/atividades/{{.ID}}/dependencias">{{t "deps.title"}}</a>{{end}}
+          {{if $pl.CanEdit}}<a class="button secondary" href="/projetos/{{$p.ID}}/atividades/{{.ID}}/editar">{{template "pencil"}}{{t "plan.edit"}}</a>{{end}}
+          {{if or $pl.CanDeps .HasDeps}}<a class="button secondary" href="/projetos/{{$p.ID}}/atividades/{{.ID}}/dependencias">{{t "deps.title"}}</a>{{end}}
         </div>{{end}}
       </li>{{end}}
     </ul>{{else}}<p class="muted">{{t "stage.empty"}}</p>{{end}}
     {{if $pl.CanEdit}}<div class="actions">
       <a class="button" href="/projetos/{{$p.ID}}/atividades/nova?etapa={{.ID}}">{{t "activity.new"}}</a>
-      <a class="button secondary" href="/projetos/{{$p.ID}}/etapas/{{.ID}}/editar">{{t "stage.edit"}}</a>
+      <a class="button secondary" href="/projetos/{{$p.ID}}/etapas/{{.ID}}/editar">{{template "pencil"}}{{t "stage.edit"}}</a>
       {{if not (and .First .Last)}}<form method="post" action="/projetos/{{$p.ID}}/etapas/{{.ID}}/mover">
         <input type="hidden" name="csrf" value="{{$.CSRF}}">
         <input type="hidden" name="version" value="{{.Version}}">
@@ -123,6 +134,36 @@
   </form>{{end}}
 </section>
 {{end}}
+{{if and $d.Plan.CanEdit $d.CanEdit}}
+<section class="card form" id="jira">
+  <h2>{{t "jira.key"}}</h2>
+  <form method="post" action="/projetos/{{$p.ID}}/jira">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label class="field">{{t "jira.project_key"}}<input type="text" name="key" value="{{$p.JiraKey}}" maxlength="31" autocomplete="off" placeholder="SEC-123"><span class="hint">{{t "jira.key_hint"}}</span></label>
+    <button type="submit">{{t "plan.save"}}</button>
+  </form>
+</section>
+{{end}}
+{{if $d.CanEdit}}
+<section class="card form">
+  <h2>{{t "project.draft_actions"}}</h2>
+  <p class="muted">{{t "project.draft_hint"}}</p>
+  <div class="actions">
+    <a class="button secondary" href="/projetos/{{$p.ID}}/editar">{{template "pencil"}}{{t "project.edit"}}</a>
+    <form method="post" action="/projetos/{{$p.ID}}/enviar">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <button type="submit">{{t "project.submit"}}</button>
+    </form>
+  </div>
+  <form method="post" action="/projetos/{{$p.ID}}/cancelar-rascunho">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label class="field">{{t "project.cancel_reason"}}
+      <textarea name="reason" maxlength="1000" rows="2" required>{{$d.Reason}}</textarea>
+    </label>
+    <button type="submit" class="danger">{{t "project.cancel_draft"}}</button>
+  </form>
+</section>
+{{end}}
 {{if $d.Buttons}}
 <section class="card form">
   <h2>{{t "project.manage"}}</h2>
@@ -140,61 +181,8 @@
   </form>
 </section>
 {{end}}
-{{if $d.CanDue}}
-<section class="card form">
-  <h2>{{t "project.change_due"}}</h2>
-  <form method="post" action="/projetos/{{$p.ID}}/prazo">
-    <input type="hidden" name="csrf" value="{{.CSRF}}">
-    <input type="hidden" name="seen" value="{{$p.Status}}">
-    <input type="hidden" name="seen_due" value="{{$p.Due.Format "2006-01-02"}}">
-    <label class="field">{{t "project.new_due"}}
-      <input type="date" name="due" min="{{$d.MinDue}}" max="{{$d.MaxDue}}" value="{{$d.Due}}" required>
-    </label>
-    <label class="field">{{t "project.due_reason"}}
-      <textarea name="reason" maxlength="1000" rows="2" required>{{$d.Reason}}</textarea>
-    </label>
-    <button type="submit">{{t "project.change_due"}}</button>
-  </form>
-</section>
-{{end}}
-{{if $d.CanOwner}}
-<section class="card form" id="responsavel">
-  <h2>{{t "owner.change"}}</h2>
-  <form method="post" action="/projetos/{{$p.ID}}/responsavel">
-    <input type="hidden" name="csrf" value="{{.CSRF}}">
-    <input type="hidden" name="seen" value="{{$p.Status}}">
-    <input type="hidden" name="seen_owner" value="{{$p.OwnerID}}">
-    <label class="field">{{t "owner.new"}}
-      <select name="owner_id" required><option value="">{{t "project.choose"}}</option>{{range $d.NewOwners}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>
-    <label class="field">{{t "history.reason"}}<textarea name="reason" maxlength="1000" rows="2" required></textarea></label>
-    <button type="submit">{{t "owner.change"}}</button>
-  </form>
-</section>
-{{end}}
-{{if $d.Plan.CanEdit}}
-<section class="card form" id="jira">
-  <h2>{{t "jira.key"}}</h2>
-  <form method="post" action="/projetos/{{$p.ID}}/jira">
-    <input type="hidden" name="csrf" value="{{.CSRF}}">
-    <label class="field">{{t "jira.project_key"}}<input type="text" name="key" value="{{$p.JiraKey}}" maxlength="31" autocomplete="off" placeholder="SEC-123"><span class="hint">{{t "jira.key_hint"}}</span></label>
-    <button type="submit">{{t "plan.save"}}</button>
-  </form>
-</section>
-{{end}}
 <section class="card">
   <h2>{{t "project.history"}}</h2>
-  <ul class="rows history">{{range $d.History}}
-    <li><span><strong>{{t (printf "history.%s" .Action)}}</strong>
-      {{if and .From .To (ne .From .To)}} · {{t (printf "status.%s" .From)}} → {{t (printf "status.%s" .To)}}{{end}}
-      {{with .Item}} · {{.}}{{end}}
-      {{if .ItemTo}} · {{t (printf "activity.status.%s" .ItemFrom)}} → {{t (printf "activity.status.%s" .ItemTo)}}{{end}}
-      {{if not .DueTo.IsZero}} · {{if not .DueFrom.IsZero}}{{date .DueFrom}} → {{end}}{{date .DueTo}}{{end}}
-      {{range .Changes}} · {{t (printf "history.field.%s" .Field)}}: {{with .From}}{{.}} → {{end}}{{.To}}{{end}}
-      {{with .OpenAtDone}} · {{t "plan.open"}}: {{.}}{{end}}
-      {{if .Substitute}} <span class="badge">{{t "history.as_substitute"}}</span>{{end}}
-      {{if .BreakGlass}} <span class="badge warn">{{t "history.break_glass"}}</span>{{end}}
-      {{with .Reason}}<span class="text block">{{t "history.reason"}}: {{.}}</span>{{end}}</span>
-      <span class="muted">{{.ActorName}} · {{datetime .At}}</span></li>{{else}}<li class="muted">{{t "me.none"}}</li>{{end}}
-  </ul>
+  {{template "history" (histview $d.History false)}}
 </section>
 {{end}}

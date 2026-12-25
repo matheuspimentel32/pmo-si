@@ -43,3 +43,36 @@
 {{define "message"}}{{$l := .Lang}}<strong>{{tl $l (printf "notify.kind.%s" .Kind)}}</strong>
 <ul class="lines">{{range .Items}}<li>{{tl $l (printf "notify.event.%s" .Event)}}{{if .Count}}: {{.Count}}{{end}}{{if .ProjectID}}: {{if .ActivityID}}<a href="/projetos/{{.ProjectID}}#etapas">{{.Activity}}</a> ({{.Project}}){{else}}<a href="/projetos/{{.ProjectID}}">{{.Project}}</a>{{end}}{{end}}</li>{{end}}</ul>{{end}}
 {{define "jira"}}{{if .URL}}<a href="{{.URL}}" rel="noopener noreferrer" target="_blank">{{.Key}}</a>{{else}}{{.Key}}{{end}}{{end}}
+{{define "pencil"}}<svg class="icon" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" focusable="false"><path d="M3 17l1-4L13.5 3.5a1.4 1.4 0 0 1 2 0l1 1a1.4 1.4 0 0 1 0 2L7 16l-4 1zM12 5l3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>{{end}}
+{{define "history"}}<ul class="rows history">{{$open := .Open}}{{range .Items}}
+    <li><span><strong>{{t (printf "history.%s" .Action)}}</strong>
+      {{if and .From .To (ne .From .To)}} · {{t (printf "status.%s" .From)}} → {{t (printf "status.%s" .To)}}{{end}}
+      {{with .Item}} · {{.}}{{end}}
+      {{if .ItemTo}} · {{t (printf "activity.status.%s" .ItemFrom)}} → {{t (printf "activity.status.%s" .ItemTo)}}{{end}}
+      {{if not .DueTo.IsZero}} · {{if not .DueFrom.IsZero}}{{date .DueFrom}} → {{end}}{{date .DueTo}}{{end}}
+      {{range .Changes}} · {{t (printf "history.field.%s" .Field)}}: {{with .From}}{{.}} → {{end}}{{.To}}{{end}}
+      {{with .OpenAtDone}} · {{t "plan.open"}}: {{.}}{{end}}
+      {{if .Substitute}} <span class="badge">{{t "history.as_substitute"}}</span>{{end}}
+      {{if .BreakGlass}} <span class="badge warn">{{t "history.break_glass"}}</span>{{end}}
+      {{with .Reason}}<span class="text block">{{t "history.reason"}}: {{.}}</span>{{end}}
+      {{if .Texts}}<details class="changes"{{if $open}} open{{end}}><summary>{{t "history.see_changes"}}</summary>{{range .Texts}}
+        <p><strong>{{t (textfield .Field)}}</strong></p>
+        <p class="text"><span class="muted">{{t "history.before"}}:</span> {{if .OldNA}}{{t "details.na"}}{{else if .Old}}{{.Old}}{{else}}{{t "details.empty"}}{{end}}</p>
+        <p class="text"><span class="muted">{{t "history.after"}}:</span> {{if .NewNA}}{{t "details.na"}}{{else if .New}}{{.New}}{{else}}{{t "details.empty"}}{{end}}</p>{{end}}
+      </details>{{end}}</span>
+      <span class="muted">{{.ActorName}} · {{datetime .At}}</span></li>{{else}}<li class="muted">{{t "me.none"}}</li>{{end}}
+  </ul>{{end}}
+{{define "details_list"}}<dl class="summary details">{{range dfields . nil}}
+    <dt>{{t (printf "details.%s" .Section)}}</dt><dd class="text">{{if .NA}}<span class="muted">{{t "details.na"}}</span>{{else if .Text}}{{.Text}}{{else}}<span class="muted">{{t "details.empty"}}</span>{{end}}</dd>{{end}}
+  </dl>{{end}}
+{{define "details_fields"}}{{range .}}<fieldset class="detail">
+      <legend>{{t (printf "details.%s" .Section)}}</legend>
+      <label class="field"><span class="hint">{{t (printf "details.%s.hint" .Section)}}</span>
+        <textarea name="detail_{{.Section}}" maxlength="4000" rows="3" aria-label="{{t (printf "details.%s" .Section)}}">{{.Text}}</textarea></label>
+      <label class="choice"><input type="checkbox" name="na_{{.Section}}" value="1"{{if .NA}} checked{{end}}> {{t "details.na"}}</label>
+      {{with .Err}}<span class="field-error">{{t .}}</span>{{end}}
+    </fieldset>
+    {{end}}{{end}}
+{{define "evidence"}}<span class="evidence"><strong>{{t "evidence.title"}}:</strong> {{with .E.Comment}}<span class="text">{{.}}</span>{{end}}
+            {{if .E.FileName}}{{if .Link}}<a href="/projetos/{{.ProjectID}}/evidencias/{{.E.ID}}">{{.E.FileName}}</a>{{else}}{{.E.FileName}}{{end}} ({{.E.KB}} KB){{end}}
+            <span class="muted">{{.E.By}} · {{datetime .E.At}}</span>{{if not .Link}}{{with .E.SHA256}}<code class="block">SHA-256 {{.}}</code>{{end}}{{end}}</span>{{end}}

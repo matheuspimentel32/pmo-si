@@ -40,6 +40,10 @@ func (s *Server) authed(next http.Handler) http.Handler {
 		p := &rbac.Principal{UserID: user.ID, DisplayName: user.DisplayName, BreakGlass: user.BreakGlass, MustChange: user.MustChange, Perms: perms}
 		ctx := context.WithValue(rbac.WithPrincipal(r.Context(), p), sessKey{}, sess)
 		r = r.WithContext(ctx)
+		if r.Method == http.MethodPost && !readForm(w, r) {
+			s.renderError(w, r, http.StatusRequestEntityTooLarge, "toolarge")
+			return
+		}
 		if r.Method == http.MethodPost && !auth.CheckCSRF(sess.CSRF, r.PostFormValue("csrf")) {
 			s.renderError(w, r, http.StatusForbidden, "forbidden")
 			return

@@ -165,3 +165,13 @@ Siga o baseline §7.1. Resumo do que é exigido:
 - Ao fechar cada funcionalidade, gravar a passagem de bastão no gate-log e sugerir /clear.
 - Em sessão nova, ler só o CLAUDE.md, o gate-log e o plano da funcionalidade.
 - Sugerir o modelo adequado a cada gate; a troca de modelo fica com o dono.
+
+## Adendo do dono: ficha, evidência, exportação e importação (2026-12-25)
+Depois de ver a prévia das telas. Plano: F6.
+- "Dentro de um projeto em andamento, quero que tenha um lápis para eu poder editar as atividades, responsáveis e etc"
+- "Eu não vi o botão de aprovar projeto"
+- "Falta mais detalhes além do objetivo, como Detalhes de arquitetura, Detalhes de autenticação, Detalhes de continuidade de negócios, Detalhes de backup, Detalhes de trilha de auditoria, etc. tudo isso em ordem condizente para preenchimento. Pode ser N/A se for o caso"
+- "Deve ser possível exportar o status de cada projeto com todas as informações dele"
+- "A conclusão de cada atividade precisa ter uma evidência, seja ela um PDF ou um zip ou um comentário. O arquivo de evidência não é obrigatório"
+- "Eu não identifiquei dentro de novo projeto como faz para cadastrar as atividades dele. Poderia ter uma opção para importar um projeto, sendo import de arquivo CSV estruturado"
+- Decisões do mesmo dia (D1 a D5 = A): as seções de detalhes são obrigatórias para enviar à aprovação, com texto ou "Não se aplica" (**muda a §1**, que pedia só 5 campos; eles continuam bastando para o rascunho); quem cadastra monta as atividades no rascunho (**muda a §6**); concluir atividade exige evidência.

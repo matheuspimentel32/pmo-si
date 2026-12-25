@@ -1,0 +1,71 @@
+{{define "content"}}
+{{$p := .Data.Project}}{{$d := .Data}}
+<p class="crumbs"><a href="/projetos/{{$p.ID}}">{{$p.Title}}</a></p>
+<h1>{{t "project.edit_active"}}</h1>
+{{with $d.Notice}}<div class="alert {{.Class}}" role="status">{{t .Key}}</div>{{end}}
+<p class="muted">{{t "project.edit_plan_hint"}} <a href="/projetos/{{$p.ID}}#etapas">{{t "plan.title"}}</a></p>
+{{if $d.CanOwner}}
+<section class="card form" id="responsavel">
+  <h2>{{t "owner.change"}}</h2>
+  <form method="post" action="/projetos/{{$p.ID}}/responsavel">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input type="hidden" name="seen" value="{{$p.Status}}">
+    <input type="hidden" name="seen_owner" value="{{$p.OwnerID}}">
+    <label class="field">{{t "owner.new"}}
+      <select name="owner_id" required><option value="">{{t "project.choose"}}</option>{{range $d.NewOwners}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>
+    <label class="field">{{t "history.reason"}}<textarea name="reason" maxlength="1000" rows="2" required></textarea></label>
+    <button type="submit">{{t "owner.change"}}</button>
+  </form>
+</section>
+{{end}}
+{{if $d.CanDue}}
+<section class="card form" id="prazo">
+  <h2>{{t "project.change_due"}}</h2>
+  <form method="post" action="/projetos/{{$p.ID}}/prazo">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input type="hidden" name="seen" value="{{$p.Status}}">
+    <input type="hidden" name="seen_due" value="{{$p.Due.Format "2006-01-02"}}">
+    <label class="field">{{t "project.new_due"}}
+      <input type="date" name="due" min="{{$d.MinDue}}" max="{{$d.MaxDue}}" value="{{$d.Due}}" required>
+    </label>
+    <label class="field">{{t "project.due_reason"}}
+      <textarea name="reason" maxlength="1000" rows="2" required>{{$d.Reason}}</textarea>
+    </label>
+    <button type="submit">{{t "project.change_due"}}</button>
+  </form>
+</section>
+{{end}}
+{{if $d.Plan.CanEdit}}
+<section class="card form" id="jira">
+  <h2>{{t "jira.key"}}</h2>
+  <form method="post" action="/projetos/{{$p.ID}}/jira">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label class="field">{{t "jira.project_key"}}<input type="text" name="key" value="{{$p.JiraKey}}" maxlength="31" autocomplete="off" placeholder="SEC-123"><span class="hint">{{t "jira.key_hint"}}</span></label>
+    <button type="submit">{{t "plan.save"}}</button>
+  </form>
+</section>
+{{end}}
+{{if index $d.Ops "edit"}}
+<section class="card form" id="dados">
+  <h2>{{t "project.edit_text"}}</h2>
+  <p class="muted">{{t "details.edit_hint"}}</p>
+  <form method="post" action="/projetos/{{$p.ID}}/dados" novalidate>
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input type="hidden" name="seen" value="{{$d.Tag}}">
+    <label class="field">{{t "project.title_field"}}
+      <input type="text" name="title" value="{{$d.In.Title}}" required maxlength="200" autocomplete="off">
+      {{with index $d.Errors "title"}}<span class="field-error">{{t .}}</span>{{end}}
+    </label>
+    <label class="field">{{t "project.objective"}}
+      <textarea name="objective" required maxlength="4000" rows="4">{{$d.In.Objective}}</textarea>
+      {{with index $d.Errors "objective"}}<span class="field-error">{{t .}}</span>{{end}}
+    </label>
+    {{template "details_fields" (dfields $d.In.Details $d.Errors)}}
+    <label class="field">{{t "history.reason"}}
+      <textarea name="reason" maxlength="1000" rows="2" required>{{$d.Reason}}</textarea>
+    </label>
+    <button type="submit">{{t "plan.save"}}</button>
+  </form>
+</section>
+{{end}}
+{{end}}

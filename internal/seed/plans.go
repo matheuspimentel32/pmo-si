@@ -103,9 +103,17 @@ func insertStage(ctx context.Context, tx pgx.Tx, ids map[string]int64, projectID
 		return err
 	}
 	for _, a := range st.Activities {
-		if _, err := tx.Exec(ctx, `INSERT INTO pmo.activities
-			(project_id, stage_id, title, assignee_user_id, due_date, status, weight) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-			projectID, stageID, a.Title, ids[a.Assignee], today.AddDate(0, 0, a.DueInDays), a.Status, a.Weight); err != nil {
+		var id int64
+		if err := tx.QueryRow(ctx, `INSERT INTO pmo.activities
+			(project_id, stage_id, title, assignee_user_id, due_date, status, weight) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+			projectID, stageID, a.Title, ids[a.Assignee], today.AddDate(0, 0, a.DueInDays), a.Status, a.Weight).Scan(&id); err != nil {
+			return err
+		}
+		if a.Status != project.ActivityDone {
+			continue
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO pmo.activity_evidence (activity_id, activity_version, comment, created_by)
+			VALUES ($1, 1, 'Conferido com a equipe (exemplo).', $2)`, id, ids[a.Assignee]); err != nil {
 			return err
 		}
 	}

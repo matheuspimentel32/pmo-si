@@ -53,7 +53,7 @@ func (w world) want(name string, got, want error) {
 func (w world) project(title string, acts ...string) (int64, map[string]project.Activity) {
 	w.t.Helper()
 	ctx := context.Background()
-	id, err := w.st.Create(ctx, as(w.carla), project.Input{Title: title, Objective: "Objetivo sintético", OwnerID: w.carla, ApproverID: w.ana, Due: w.due}, true)
+	id, err := w.st.Create(ctx, as(w.carla), project.Input{Details: project.NotApplicable(), Title: title, Objective: "Objetivo sintético", OwnerID: w.carla, ApproverID: w.ana, Due: w.due}, true)
 	w.ok(err)
 	w.ok(w.st.Decide(ctx, as(w.ana), id, project.Approve, "Aprovado no teste"))
 	w.ok(w.st.CreateStage(ctx, as(w.carla), id, "Etapa"))
@@ -140,7 +140,7 @@ func depsFlow(t *testing.T, p pools, users auth.PgUsers) {
 	w.want("versão antiga", w.st.ResolveDependency(ctx, as(w.diego), p1, a1["A"].ID, ext.ID, ext.Version), project.ErrItemChanged)
 	b := deps("A")["B"]
 	w.want("atividade não se resolve à mão", w.st.ResolveDependency(ctx, as(w.carla), p1, a1["A"].ID, b.ID, b.Version), project.ErrInvalid)
-	w.ok(w.st.SetActivityStatus(ctx, as(w.diego), p1, a1["B"].ID, a1["B"].Version, project.ActivityDone, ""))
+	w.ok(w.st.SetActivityStatus(ctx, as(w.diego), p1, a1["B"].ID, a1["B"].Version, project.ActivityDone, "Evidência do teste", nil))
 	if d := deps("A"); d["B"].State != project.DepReady || d["Fornecedor X"].State != project.DepReady {
 		t.Errorf("deveriam estar resolvidas: %+v", d)
 	}

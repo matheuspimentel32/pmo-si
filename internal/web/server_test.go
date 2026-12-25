@@ -545,7 +545,11 @@ func TestEveryTemplateRendersInBothLanguages(t *testing.T) {
 		"admin_identity_config": settingsData{Settings: identity.Settings{AllowSelfAssign: true}},
 		"project_form": projectFormData{New: true, In: project.Input{OwnerID: 3}, Owners: samplePeople(), Approvers: samplePeople(),
 			Drafts: []project.Project{sampleProject(project.StatusDraft)}, Errors: project.FieldErrors{"due": "project.err.due"}},
-		"project_view": projectViewData{Project: sampleProject(project.StatusInProgress), History: sampleHistory(), CanEdit: true, Health: sampleHealth(),
+		"project_edit": projectViewData{Project: sampleProject(project.StatusInProgress), In: &project.EditInput{Title: "T"}, CanDue: true,
+			Ops: map[string]bool{"edit": true}, Errors: project.FieldErrors{"detail_risks": "details.err.both"}, extrasView: extrasView{CanOwner: true}, Plan: samplePlanView()},
+		"project_export": exportData{Project: sampleProject(project.StatusInProgress), History: sampleEdits(), Stages: []exportStage{{"E", []exportActivity{{Activity: project.Activity{Title: "A", Status: "done"}, Evidence: sampleEvidence()}}}}},
+		"project_import": importData{Errors: []project.ImportError{{Line: 2, Column: "due", Key: "project.err.due"}, {Key: "import.err.empty"}}, Limit: true},
+		"project_view": projectViewData{Decide: true, Pencil: true, Project: sampleProject(project.StatusInProgress), History: sampleHistory(), CanEdit: true, Health: sampleHealth(),
 			Chart: buildChart(sampleSnapshots(), burnup), extrasView: extrasView{CanOwner: true, NewOwners: samplePeople()},
 			Notice: &notice{"ok", "project.ok.submitted"}, Plan: samplePlanView()},
 		"project_list": projectListData{Items: healthRows([]project.Project{sampleProject(project.StatusInProgress), sampleProject(project.StatusPaused)},
@@ -566,7 +570,7 @@ func TestEveryTemplateRendersInBothLanguages(t *testing.T) {
 			if w.Code != 200 || !strings.Contains(body, `rel="icon"`) {
 				t.Fatalf("%s/%s não renderizou", lang, name)
 			}
-			if regexp.MustCompile(`>(menu|login|password|bg|sso|home|me|admin|error|role|construction|identity|project|approvals|status|history|subst|plan|stage|activity|mine|list|health|dash|report|params|chart|deps|notify|template|jira|events|siem|teams|ssocfg)\.[a-z_.]+<`).MatchString(body) {
+			if regexp.MustCompile(`>(menu|login|password|bg|sso|home|me|admin|error|role|construction|identity|project|approvals|status|history|subst|plan|stage|activity|mine|list|health|dash|report|params|chart|deps|notify|template|jira|events|siem|teams|ssocfg|details|evidence|export|import)\.[a-z_.]+<`).MatchString(body) {
 				t.Fatalf("%s/%s mostra chave sem tradução", lang, name)
 			}
 		}

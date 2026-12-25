@@ -24,21 +24,22 @@ type Plans interface {
 	CreateActivity(ctx context.Context, a project.Actor, projectID int64, in project.ActivityInput) error
 	UpdateActivity(ctx context.Context, a project.Actor, projectID, id int64, version int, in project.ActivityInput) error
 	RemoveActivity(ctx context.Context, a project.Actor, projectID, id int64, version int, reason string) error
-	SetActivityStatus(ctx context.Context, a project.Actor, projectID, id int64, version int, status, reason string) error
+	SetActivityStatus(ctx context.Context, a project.Actor, projectID, id int64, version int, status, reason string, file *project.File) error
 }
 
 func (s *Server) planRoutes(h func(pattern string, perm rbac.Permission, fn http.HandlerFunc)) {
 	// Quem monta e quem atualiza é conferido no store, na transação (checkPlan, checkActivityStatus).
-	h("POST /projetos/{id}/etapas", rbac.ProjectManage, s.stageCreate)
-	h("GET /projetos/{id}/etapas/{item}/editar", rbac.ProjectManage, s.stageEditForm)
-	h("POST /projetos/{id}/etapas/{item}/editar", rbac.ProjectManage, s.stageRename)
-	h("POST /projetos/{id}/etapas/{item}/mover", rbac.ProjectManage, s.stageMove)
-	h("POST /projetos/{id}/etapas/{item}/remover", rbac.ProjectManage, s.stageRemove)
-	h("GET /projetos/{id}/atividades/nova", rbac.ProjectManage, s.activityNewForm)
-	h("POST /projetos/{id}/atividades/nova", rbac.ProjectManage, s.activityCreate)
-	h("GET /projetos/{id}/atividades/{item}/editar", rbac.ProjectManage, s.activityEditForm)
-	h("POST /projetos/{id}/atividades/{item}/editar", rbac.ProjectManage, s.activityUpdate)
-	h("POST /projetos/{id}/atividades/{item}/remover", rbac.ProjectManage, s.activityRemove)
+	// No rascunho monta quem cadastrou, que pode não ter project.manage (F6, D1 = A).
+	h("POST /projetos/{id}/etapas", rbac.ProjectCreate, s.stageCreate)
+	h("GET /projetos/{id}/etapas/{item}/editar", rbac.ProjectCreate, s.stageEditForm)
+	h("POST /projetos/{id}/etapas/{item}/editar", rbac.ProjectCreate, s.stageRename)
+	h("POST /projetos/{id}/etapas/{item}/mover", rbac.ProjectCreate, s.stageMove)
+	h("POST /projetos/{id}/etapas/{item}/remover", rbac.ProjectCreate, s.stageRemove)
+	h("GET /projetos/{id}/atividades/nova", rbac.ProjectCreate, s.activityNewForm)
+	h("POST /projetos/{id}/atividades/nova", rbac.ProjectCreate, s.activityCreate)
+	h("GET /projetos/{id}/atividades/{item}/editar", rbac.ProjectCreate, s.activityEditForm)
+	h("POST /projetos/{id}/atividades/{item}/editar", rbac.ProjectCreate, s.activityUpdate)
+	h("POST /projetos/{id}/atividades/{item}/remover", rbac.ProjectCreate, s.activityRemove)
 	h("POST /projetos/{id}/atividades/{item}/status", rbac.ProjectView, s.activityStatus)
 }
 
@@ -51,7 +52,8 @@ type activityView struct {
 	CanStatus bool
 	Waiting   []project.Dependency // o que ainda trava a atividade (2.2)
 	HasDeps   bool
-	Next      []string // status para onde pode ir
+	Next      []string           // status para onde pode ir
+	Evidence  []project.Evidence // evidências das conclusões (6.3)
 	// Devolvidos depois de um erro.
 	Failed bool
 	Status string // status escolhido
@@ -65,8 +67,9 @@ type stageView struct {
 }
 
 type planView struct {
-	Show    bool // o projeto já foi aprovado
+	Show    bool // já aprovado, com etapas ou com quem pode montar
 	CanEdit bool
+	CanDeps bool
 	Stages  []stageView
 	Total   int
 	Done    int
@@ -82,10 +85,7 @@ type planError struct {
 }
 
 func (s *Server) buildPlan(r *http.Request, p project.Project, e planError) (planView, error) {
-	v := planView{Show: p.Baseline != nil, Name: e.StageName}
-	if !v.Show {
-		return v, nil
-	}
+	v := planView{Name: e.StageName}
 	plan, err := s.d.Projects.Plan(r.Context(), p.ID)
 	if err != nil {
 		return v, err
@@ -94,7 +94,14 @@ func (s *Server) buildPlan(r *http.Request, p project.Project, e planError) (pla
 	if err != nil {
 		return v, err
 	}
-	v.CanEdit = rights.Edit
+	v.CanEdit, v.CanDeps = rights.Edit, rights.Deps
+	if v.Show = p.Baseline != nil || rights.Edit || len(plan) > 0; !v.Show {
+		return v, nil
+	}
+	evs, err := s.d.Projects.Evidences(r.Context(), p.ID)
+	if err != nil {
+		return v, err
+	}
 	deps, err := s.d.Projects.Dependencies(r.Context(), p.ID)
 	if err != nil {
 		return v, err
@@ -102,12 +109,12 @@ func (s *Server) buildPlan(r *http.Request, p project.Project, e planError) (pla
 	v.Total, v.Done = plan.Count()
 	v.Open = v.Total - v.Done
 	today := project.Today(s.d.Now())
-	running := p.Status == project.StatusInProgress || p.Status == project.StatusPaused || p.Status == project.StatusBlocked
+	running := project.IsActive(p.Status)
 	for i, st := range plan {
 		sv := stageView{Stage: st, First: i == 0, Last: i == len(plan)-1}
 		for _, a := range st.Activities {
 			av := activityView{Activity: a, Late: running && a.Late(today), AfterDue: a.Due.After(p.Due),
-				CanStatus: rights.CanStatus(a), Next: otherStatuses(a.Status)}
+				CanStatus: rights.CanStatus(a), Next: otherStatuses(a.Status), Evidence: evs[a.ID]}
 			av.HasDeps = len(deps[a.ID]) > 0
 			for _, d := range deps[a.ID] {
 				if d.State != project.DepReady && a.Status != project.ActivityDone {
@@ -156,6 +163,8 @@ func planNotice(err error) (notice, int, bool) {
 		project.ErrLimit:         "activity.err.limit",
 		project.ErrHasStages:     "template.err.has_stages",
 		errJiraKey:               "jira.err.key",
+		project.ErrEvidence:      "evidence.err.missing",
+		project.ErrEvidenceFile:  "evidence.err.file",
 	} {
 		if errors.Is(err, target) {
 			return notice{"error", key}, http.StatusBadRequest, true
@@ -182,7 +191,7 @@ func (s *Server) planAction(w http.ResponseWriter, r *http.Request, okKey string
 		s.internal(w, r, err)
 		return
 	}
-	s.renderProjectView(w, r, status, p, projectViewData{Notice: &n, planErr: e})
+	s.renderProjectView(w, r, status, p, projectViewData{Notice: &n, planErr: e, Editing: editActions[okKey]})
 }
 
 // planDone trata o que não volta para o formulário: sucesso, nada a mudar e item que não existe.
@@ -472,11 +481,16 @@ func (s *Server) activityStatus(w http.ResponseWriter, r *http.Request) {
 		s.renderError(w, r, http.StatusBadRequest, "badrequest")
 		return
 	}
+	file, err := formFile(r, "file")
+	if err != nil {
+		s.internal(w, r, err)
+		return
+	}
 	s.planAction(w, r, "activity_status", planError{Activity: item, Status: status, Note: note}, func(a project.Actor, id int64) error {
 		if !project.ActivityReasonOK(status, note) {
 			return errReasonMissing
 		}
-		return s.d.Projects.SetActivityStatus(r.Context(), a, id, item, formVersion(r), status, note)
+		return s.d.Projects.SetActivityStatus(r.Context(), a, id, item, formVersion(r), status, note, file)
 	})
 }
 
