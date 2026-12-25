@@ -170,6 +170,7 @@ func lifecycleFlow(t *testing.T, p pools, users auth.PgUsers) {
 			inList(true, project.ListFilter{OwnerID: diego}) || inList(true, project.ListFilter{Status: project.StatusCancelled}) {
 			t.Error("filtros de status e responsável")
 		}
+		searchFlow(t, p, func(text string) bool { return inList(true, project.ListFilter{Text: text}) }, id)
 		if err := st.Act(ctx, as(carla), id, project.OpUnarchive, "done", "Reabrir consulta"); err != nil {
 			t.Fatalf("desarquivar: %v", err)
 		}

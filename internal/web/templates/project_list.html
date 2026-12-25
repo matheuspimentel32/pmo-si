@@ -2,7 +2,10 @@
 {{define "content"}}
 {{$d := .Data}}
 <h1>{{.Title}}</h1>
-<form class="card filters" method="get" action="{{$d.Action}}">
+<form class="card filters" method="get" action="{{$d.Action}}" role="search">
+  <label class="field search">{{t "list.search"}}
+    <input type="search" name="q" value="{{$d.Text}}" maxlength="100" autocomplete="off" enterkeyhint="search">
+  </label>
   <label class="field">{{t "list.status"}}
     <select name="status">
       <option value="">{{t "list.all"}}</option>

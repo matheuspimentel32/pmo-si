@@ -33,11 +33,30 @@ func withAction(d map[string]string, ev string) map[string]string {
 // MaxList limita as listas (S2).
 const MaxList = 500
 
-// ListFilter são os filtros das listas. Status vazio e OwnerID 0 = todos.
+// ListFilter são os filtros das listas. Status e Text vazios e OwnerID 0 = todos.
 type ListFilter struct {
 	Archived bool
 	Status   string
 	OwnerID  int64
+	Text     string // busca (7.1); passe por CleanSearch
+}
+
+// MaxSearch é o tamanho máximo do texto da busca (7.1, S5).
+const MaxSearch = 100
+
+// foldFrom e foldTo tiram os acentos na busca. Os sinais combinantes do fim não têm par: o translate os apaga.
+const (
+	foldFrom = "áàâãäéèêëíìîïóòôõöúùûüçñÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇÑ\u0300\u0301\u0302\u0303\u0308\u0327"
+	foldTo   = "aaaaaeeeeiiiiooooouuuucnaaaaaeeeeiiiiooooouuuucn"
+)
+
+// CleanSearch tira os espaços das pontas; texto inválido ou longo demais vira "" (sem busca).
+func CleanSearch(s string) string {
+	s = strings.TrimSpace(s)
+	if !validText(s, 1, MaxSearch, false) {
+		return ""
+	}
+	return s
 }
 
 // ListStatuses são os status que aparecem nas listas (S1: tudo que não é rascunho).
@@ -57,7 +76,11 @@ func (s Store) List(ctx context.Context, f ListFilter) ([]Project, error) {
 	}
 	rows, err := s.Pool.Query(ctx, projectSelect+`WHERE p.archived = $1 AND p.status <> 'draft'
 		AND ($2::text = '' OR p.status = $2::text) AND ($3::bigint = 0 OR p.owner_user_id = $3::bigint)
-		ORDER BY p.due_date, p.id LIMIT `+strconv.Itoa(MaxList), f.Archived, f.Status, f.OwnerID)
+		AND NOT EXISTS (SELECT 1 FROM unnest($4::text[]) AS word
+			WHERE strpos(translate(lower(concat_ws(' ', p.title, p.objective, p.jira_key)), $5, $6),
+				translate(lower(word), $5, $6)) = 0)
+		ORDER BY p.due_date, p.id LIMIT `+strconv.Itoa(MaxList),
+		f.Archived, f.Status, f.OwnerID, strings.Fields(f.Text), foldFrom, foldTo)
 	if err != nil {
 		return nil, err
 	}

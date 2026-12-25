@@ -113,6 +113,9 @@ func csvLink(d projectListData) string {
 	if d.Archived {
 		q.Set("archived", "1")
 	}
+	if d.Text != "" {
+		q.Set("q", d.Text)
+	}
 	if d.Status != "" {
 		q.Set("status", d.Status)
 	}

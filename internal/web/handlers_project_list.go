@@ -17,6 +17,7 @@ type projectListData struct {
 	Statuses []string
 	Status   string
 	OwnerID  int64
+	Text     string   // busca (7.1)
 	Healths  []string // opções do filtro de saúde (1.6)
 	Health   string
 	Limit    bool // a lista chegou ao limite (S2)
@@ -56,6 +57,7 @@ func listFilter(r *http.Request, archived bool) project.ListFilter {
 	if id, ok := parseID(r.URL.Query().Get("owner")); ok {
 		f.OwnerID = id
 	}
+	f.Text = project.CleanSearch(r.URL.Query().Get("q"))
 	return f
 }
 
@@ -93,6 +95,6 @@ func (s *Server) projectListData(r *http.Request, archived bool) (projectListDat
 		statuses = project.ClosedStatuses
 	}
 	return projectListData{Archived: archived, Items: healthRows(items, healths, level), Owners: owners,
-		Statuses: statuses, Status: f.Status, OwnerID: f.OwnerID,
+		Statuses: statuses, Status: f.Status, OwnerID: f.OwnerID, Text: f.Text,
 		Healths: project.HealthLevels, Health: level, Limit: len(items) >= project.MaxList}, nil
 }

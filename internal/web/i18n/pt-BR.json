@@ -302,6 +302,7 @@
   "subst.choose": "Escolher substituto",
   "subst.no_approvers": "Nenhum usuário ativo com o papel Aprovador.",
   "subst.err.invalid": "Substituto inválido: precisa ser outra pessoa, ativa e com o papel Aprovador.",
+  "list.search": "Buscar no título, objetivo ou ticket",
   "list.status": "Status",
   "list.all": "Todos",
   "list.all_f": "Todas",

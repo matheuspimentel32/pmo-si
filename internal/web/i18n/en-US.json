@@ -302,6 +302,7 @@
   "subst.choose": "Choose substitute",
   "subst.no_approvers": "No active user with the Approver role.",
   "subst.err.invalid": "Invalid substitute: must be another person, active and with the Approver role.",
+  "list.search": "Search title, objective or ticket",
   "list.status": "Status",
   "list.all": "All",
   "list.all_f": "All",

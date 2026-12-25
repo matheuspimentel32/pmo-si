@@ -95,7 +95,7 @@ th, td { text-align: left; padding: .5rem; border-bottom: 1px solid var(--borda)
 .links { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; padding: 0; margin: 0; }
 .button { display: inline-flex; align-items: center; text-decoration: none; }
 .card.form { max-width: 40rem; }
-input[type=text], input[type=number], input[type=url], select { display: block; width: 100%; margin-top: .3rem; padding: .6rem .7rem;
+input[type=text], input[type=search], input[type=number], input[type=url], select { display: block; width: 100%; margin-top: .3rem; padding: .6rem .7rem;
   font: inherit; border: 1px solid #9aa5b4; border-radius: .35rem; background: #fff; min-height: var(--toque); }
 .hint { display: block; font-weight: 400; font-size: .85rem; color: #5a6573; margin-top: .25rem; }
 .field-error { display: block; font-weight: 600; color: #a4262c; margin-top: .25rem; }
@@ -126,6 +126,7 @@ textarea { resize: vertical; }
 /* Listas de projetos (1.3): filtros em linha e tabela que vira cartões no celular, sem rolagem horizontal */
 .filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem; }
 .filters .field { flex: 1 1 12rem; margin-bottom: 0; min-width: 0; }
+.filters .search { flex-basis: 100%; }
 table.stack td { overflow-wrap: anywhere; }
 table.stack .label { display: none; }
 @media (max-width: 699px) {
