@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -109,6 +110,20 @@ func (m *memProjects) Drafts(context.Context, int64) ([]project.Project, error) 
 }
 func (m *memProjects) Pending(context.Context, project.Actor) ([]project.Pending, error) {
 	return []project.Pending{{Project: sampleProject(project.StatusPending)}}, nil
+}
+func (m *memProjects) Comments(context.Context, int64, int) ([]project.Comment, error) {
+	at := time.Date(2026, 12, 20, 15, 0, 0, 0, time.UTC)
+	return []project.Comment{{ID: 31, AuthorID: 3, Author: "Carla Nunes", Body: "Falta o <b>fornecedor", At: at},
+		{ID: 32, AuthorID: 1, Author: "Ana Prado", Body: "Ok", At: at}, {ID: 33, AuthorID: 3, Author: "Carla Nunes", At: at, RemovedAt: &at}}, nil
+}
+func (m *memProjects) CanComment(_ context.Context, a project.Actor, p project.Project) (bool, error) {
+	return a.ID == 3 && !p.Archived, nil
+}
+func (m *memProjects) AddComment(_ context.Context, a project.Actor, id int64, body string) error {
+	return m.record(projCall{Op: "comment", Actor: a, ID: id, Arg: body})
+}
+func (m *memProjects) RemoveComment(_ context.Context, a project.Actor, id, item int64) error {
+	return m.record(projCall{Op: "comment_remove", Actor: a, ID: id, Arg: strconv.FormatInt(item, 10)})
 }
 func (m *memProjects) History(context.Context, int64) ([]project.HistoryEntry, error) {
 	return sampleHistory(), nil

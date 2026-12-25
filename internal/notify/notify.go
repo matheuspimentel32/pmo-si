@@ -167,7 +167,12 @@ items AS (
 	SELECT pe.id, 5, 'stalled', p.id, 0
 	FROM people pe JOIN pmo.projects p ON p.owner_user_id = pe.id AND p.status = 'in_progress' AND NOT p.archived
 	WHERE (SELECT max(h.occurred_at) FROM pmo.project_history h WHERE h.project_id = p.id)
-	      <= $2::timestamptz - make_interval(days => (SELECT stalled_days FROM pmo.health_settings)))
+	      <= $2::timestamptz - make_interval(days => (SELECT stalled_days FROM pmo.health_settings))
+	UNION ALL
+	SELECT DISTINCT pe.id, 6, 'comment', p.id, 0::bigint
+	FROM people pe JOIN pmo.projects p ON pe.id IN (p.owner_user_id, p.requester_user_id)
+	JOIN pmo.project_comments c ON c.project_id = p.id AND c.removed_at IS NULL AND c.author_id <> pe.id
+	WHERE c.created_at > pe.since)
 INSERT INTO pmo.outbox (channel, user_id, kind, lang, items, dedupe_key, created_at)
 SELECT 'email', pe.id, 'daily', pe.lang,
        jsonb_agg(jsonb_build_object('event', i.event, 'project_id', i.project_id, 'activity_id', i.activity_id) ORDER BY i.ord, i.project_id, i.activity_id),

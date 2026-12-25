@@ -52,6 +52,7 @@ type Projects interface {
 	Evidences(ctx context.Context, projectID int64) (map[int64][]project.Evidence, error)
 	EvidenceFile(ctx context.Context, a project.Actor, projectID, id int64) (project.Evidence, []byte, error)
 	PreviewImport(ctx context.Context, a project.Actor, data []byte) (project.Import, []project.ImportError, error)
+	Comments // comentários (7.2)
 	ImportProject(ctx context.Context, a project.Actor, data []byte) (int64, []project.ImportError, error)
 }
 
@@ -93,6 +94,7 @@ func (s *Server) projectRoutes() {
 	s.dashboardRoutes(h)
 	s.depsRoutes(h)
 	s.extrasRoutes(h)
+	s.commentRoutes(h)
 	// Substitutos mudam quem pode aprovar: alteração crítica, pede a senha de novo (D2, S12).
 	s.mux.Handle("GET /admin/substitutos", s.authed(s.require(rbac.AdminIdentityManage,
 		s.RequireReauth(http.HandlerFunc(s.substitutesForm)))))
@@ -138,6 +140,8 @@ var projectNotices = map[string]notice{
 	"dep_added":        {"ok", "deps.ok.added"},
 	"dep_removed":      {"ok", "deps.ok.removed"},
 	"dep_resolved":     {"ok", "deps.ok.resolved"},
+	"comment_added":    {"ok", "comments.ok.added"},
+	"comment_removed":  {"ok", "comments.ok.removed"},
 }
 
 func projectNotice(r *http.Request) *notice {
@@ -399,6 +403,7 @@ type projectViewData struct {
 	Health  project.Health // vazia fora de Em andamento (1.6)
 	Chart   chartData      // andamento (2.1)
 	extrasView
+	commentsView
 	History []project.HistoryEntry
 	CanEdit bool
 	Editing bool               // tela Editar projeto, em vez da ficha (6.1)
@@ -470,6 +475,10 @@ func (s *Server) renderProjectView(w http.ResponseWriter, r *http.Request, statu
 	}
 	d.Chart = buildChart(snaps, kind)
 	if err := s.loadExtras(r, &d); err != nil {
+		s.internal(w, r, err)
+		return
+	}
+	if err := s.loadComments(r, p, &d.commentsView); err != nil {
 		s.internal(w, r, err)
 		return
 	}

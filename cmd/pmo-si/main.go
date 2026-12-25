@@ -93,7 +93,7 @@ func serve(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	deps := web.Deps{Provider: auth.SimulatedProvider{A: a}, Auth: a, Users: users,
 		Sessions: sessions, Perms: rbac.Resolver{Pool: pool}, Audit: rec, Logger: logger,
 		Identity: identity.Store{Pool: pool, Logger: logger},
-		Projects: projects, Notify: alerts, Settings: params}
+		Projects: projects, Notify: alerts, Settings: params, Ping: pool.Ping}
 	if oidcMode {
 		deps.Provider = auth.NoPasswordProvider{A: a}
 		deps.SSO = sso.New(params, cfg.SecretsDir, cfg.Env == config.EnvTest, logger)

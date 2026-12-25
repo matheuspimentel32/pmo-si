@@ -39,6 +39,11 @@
       {{range .Evidence}}{{template "evidence" (evprint .)}}{{else}}{{if eq .Activity.Status "done"}}<span class="muted">{{t "evidence.none"}}</span>{{end}}{{end}}</div></li>{{else}}<li class="muted">{{t "stage.empty"}}</li>{{end}}
   </ul>{{else}}<p class="muted">{{t "plan.none"}}</p>{{end}}
 </section>
+{{if $d.Comments}}<section class="card">
+  <h2>{{t "comments.title"}}</h2>
+  <ul class="rows">{{range $d.Comments}}<li><div class="activity"><span class="muted">{{.Author}} · {{datetime .At}}</span>
+    {{if .RemovedAt}}<span class="muted">{{t "comments.removed"}}</span>{{else}}<span class="text">{{.Body}}</span>{{end}}</div></li>{{end}}</ul>
+</section>{{end}}
 <section class="card">
   <h2>{{t "project.history"}}</h2>
   {{template "history" (histview $d.History true)}}

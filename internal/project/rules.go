@@ -89,6 +89,10 @@ func denyReason(err error) string {
 		return "substitute"
 	case errors.Is(err, ErrSelfAssign):
 		return "self_assign"
+	case errors.Is(err, ErrNotCommenter):
+		return "not_commenter"
+	case errors.Is(err, ErrNotAuthor):
+		return "not_author"
 	case errors.Is(err, ErrNotManager):
 		return "not_manager"
 	case errors.Is(err, ErrNotAssignee):

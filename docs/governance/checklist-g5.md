@@ -13,3 +13,5 @@ Levantado em 2026-12-21. Nada desta lista foi feito: tudo depende de decisão, c
 - [ ] Conferir as telas num celular e numa TV reais
 - [ ] Repositório remoto e proteção do ramo principal
 - [ ] Evidências (F6): definir antivírus para os arquivos enviados; decidir o que fazer com pedido de exclusão de dado pessoal numa evidência, que hoje não se apaga; medir o crescimento do banco e do backup
+- [ ] Segurança web (`owasp-web.md`): limitar tentativas de login por origem no proxy; restringir o login do root à rede interna; rodar testes e `govulncheck` a cada mudança
+- [ ] Monitoramento: apontar o balanceador para `/health` (`plans/F7.3-saude-servidor.md`) e avisar a equipe quando falhar

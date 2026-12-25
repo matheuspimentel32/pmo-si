@@ -31,6 +31,7 @@ type exportData struct {
 	Stages      []exportStage
 	Total, Done int
 	History     []project.HistoryEntry
+	Comments    []project.Comment
 	JiraBase    string
 	At          time.Time
 	By          string
@@ -60,6 +61,9 @@ func (s *Server) loadExport(r *http.Request, p project.Project) (exportData, err
 		return d, err
 	}
 	if d.History, err = s.d.Projects.History(ctx, p.ID); err != nil {
+		return d, err
+	}
+	if d.Comments, err = s.d.Projects.Comments(ctx, p.ID, 0); err != nil {
 		return d, err
 	}
 	if s.d.Settings != nil {
@@ -168,6 +172,13 @@ func exportRows(t func(string) string, lang string, d exportData) [][]string {
 		for _, a := range st.Activities {
 			exportActivityRows(t, lang, st.Name, a, add)
 		}
+	}
+	for _, c := range d.Comments {
+		text := c.Body
+		if c.RemovedAt != nil {
+			text = t("comments.removed")
+		}
+		add("comments.title", formatDateTime(lang, c.At)+" · "+c.Author, "comments.one", text)
 	}
 	for _, h := range d.History {
 		item := formatDateTime(lang, h.At) + " · " + h.ActorName

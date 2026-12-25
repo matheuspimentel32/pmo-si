@@ -181,6 +181,31 @@
   </form>
 </section>
 {{end}}
+<section class="card" id="comentarios">
+  <h2>{{t "comments.title"}}</h2>
+  {{if $d.CommentsFull}}<p class="muted">{{t "comments.limit"}}</p>{{end}}
+  {{if $d.Comments}}<ul class="rows">{{range $d.Comments}}
+    <li><div class="activity">
+      <span class="muted"><strong>{{.Author}}</strong> · {{datetime .At}}{{if .BreakGlass}} · {{t "history.break_glass"}}{{end}}</span>
+      {{if .RemovedAt}}<span class="muted">{{t "comments.removed"}} · {{datetime .RemovedAt}}</span>{{else}}<span class="text">{{.Body}}</span>{{end}}
+    </div>
+    {{if .CanRemove}}<details><summary class="button secondary">{{t "comments.remove"}}</summary>
+      <form method="post" action="/projetos/{{$p.ID}}/comentarios/{{.ID}}/remover">
+        <input type="hidden" name="csrf" value="{{$.CSRF}}">
+        <p class="muted">{{t "comments.remove_hint"}}</p>
+        <button type="submit" class="danger">{{t "comments.remove_confirm"}}</button>
+      </form>
+    </details>{{end}}</li>{{end}}
+  </ul>{{else}}<p class="muted">{{t "comments.none"}}</p>{{end}}
+  {{if $d.CanComment}}<form method="post" action="/projetos/{{$p.ID}}/comentarios">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label class="field">{{t "comments.new"}}
+      <span class="hint">{{t "comments.hint"}}</span>
+      <textarea name="body" maxlength="2000" rows="3" required>{{$d.CommentText}}</textarea>
+    </label>
+    <button type="submit">{{t "comments.add"}}</button>
+  </form>{{end}}
+</section>
 <section class="card">
   <h2>{{t "project.history"}}</h2>
   {{template "history" (histview $d.History false)}}

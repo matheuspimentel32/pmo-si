@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode"
 
 	"pmo-si/internal/audit"
 	"pmo-si/internal/auth"
@@ -57,10 +58,11 @@ type Deps struct {
 	Sessions Sessions
 	Perms    Perms
 	Audit    audit.Recorder
-	Identity Identity // edição de usuários e grupos (1.1b); nil desliga as telas
-	Projects Projects // cadastro e aprovação (1.2); nil deixa as abas "em construção"
-	Notify   Notify   // alertas simulados (2.3); nil desliga as telas
-	Settings Settings // parâmetros do sistema (2.1); nil desliga a tela
+	Identity Identity                    // edição de usuários e grupos (1.1b); nil desliga as telas
+	Projects Projects                    // cadastro e aprovação (1.2); nil deixa as abas "em construção"
+	Notify   Notify                      // alertas simulados (2.3); nil desliga as telas
+	Settings Settings                    // parâmetros do sistema (2.1); nil desliga a tela
+	Ping     func(context.Context) error // banco, para o /health (7.3); nil = não confere
 	Logger   *slog.Logger
 	Now      func() time.Time
 }
@@ -101,10 +103,11 @@ func New(d Deps) (*Server, error) {
 
 func (s *Server) routes() {
 	static, _ := fs.Sub(staticFS, "static")
-	files := http.FileServerFS(static)
+	files := noListing(http.FileServerFS(static))
 	s.mux.Handle("GET /static/", http.StripPrefix("/static/", files))
 	s.mux.Handle("GET /favicon.svg", files)
 
+	s.mux.HandleFunc("GET "+healthPath, s.health)
 	s.mux.HandleFunc("GET /login", s.loginForm)
 	s.mux.HandleFunc("POST /login", s.loginSubmit)
 	s.ssoRoutes()
@@ -126,6 +129,17 @@ func (s *Server) routes() {
 	s.mux.Handle("GET /meus-itens", s.authed(http.HandlerFunc(s.myItems)))
 
 	s.mux.HandleFunc("/", s.notFound)
+}
+
+// noListing recusa pasta: sem isso, /static/ mostraria a lista de arquivos.
+func noListing(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "" || strings.HasSuffix(r.URL.Path, "/") {
+			http.NotFound(w, r)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func (s *Server) construction(path, key string, perm rbac.Permission) {
@@ -150,6 +164,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h := w.Header()
 	h.Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
 	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Strict-Transport-Security", "max-age=31536000") // o navegador só considera quando a página veio por HTTPS
 	h.Set("X-Frame-Options", "DENY")
 	h.Set("Referrer-Policy", "no-referrer")
 	h.Set("Cross-Origin-Opener-Policy", "same-origin")
@@ -193,10 +208,11 @@ func (s *Server) internal(w http.ResponseWriter, r *http.Request, err error) {
 	s.renderError(w, r, http.StatusInternalServerError, "internal")
 }
 
-// safeNext aceita só caminho local, para não virar redirecionamento aberto.
+// safeNext aceita só caminho local, para não virar redirecionamento aberto. Caracteres de controle
+// são recusados: o navegador apaga tabulações, e "/<tab>/site" viraria "//site".
 func safeNext(next string) string {
 	if next == "" || !strings.HasPrefix(next, "/") || strings.HasPrefix(next, "//") ||
-		strings.ContainsAny(next, "\\\r\n") || len(next) > 200 {
+		strings.ContainsFunc(next, func(c rune) bool { return c == '\\' || unicode.IsControl(c) }) || len(next) > 200 {
 		return "/"
 	}
 	return next
