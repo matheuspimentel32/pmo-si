@@ -82,7 +82,7 @@ type Renderer struct {
 func NewRenderer(d Dicts) (*Renderer, error) {
 	r := &Renderer{dicts: d, sets: map[string]*template.Template{}}
 	stub := template.FuncMap{"t": func(string) string { return "" },
-		"date": func(time.Time) string { return "" }, "isodate": func(string) string { return "" }, "datetime": func(time.Time) string { return "" }, "rows": newRowsView, "jira": newJiraView, "join": strings.Join, "tform": newTemplateForm, "dfields": newDetailFields, "textfield": textField, "evidence": newEvidenceView, "evprint": newEvidencePrint, "histview": newHistoryView,
+		"date": func(time.Time) string { return "" }, "isodate": func(string) string { return "" }, "datetime": func(time.Time) string { return "" }, "rows": newRowsView, "jira": newJiraView, "join": strings.Join, "tform": newTemplateForm, "dfields": newDetailFields, "dopen": detailsOpen, "rfields": newRiskFields, "textfield": textField, "evidence": newEvidenceView, "evprint": newEvidencePrint, "histview": newHistoryView,
 		"tl": func(string, string) string { return "" }}
 	for _, name := range pages {
 		t, err := template.New(name).Funcs(stub).ParseFS(templateFS, "templates/layout.html", "templates/"+name+".html")

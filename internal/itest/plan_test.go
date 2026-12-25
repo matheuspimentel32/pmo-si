@@ -45,7 +45,7 @@ func planFlow(t *testing.T, p pools, users auth.PgUsers) {
 	// approved cria um projeto cadastrado e conduzido por Carla, aprovado por Ana.
 	approved := func(t *testing.T, title string) int64 {
 		t.Helper()
-		id, err := st.Create(ctx, as(carla), project.Input{Details: project.NotApplicable(), Title: title, Objective: "Objetivo sintético",
+		id, err := st.Create(ctx, as(carla), project.Input{Risk: project.NoRisk(), Details: project.NotApplicable(), Title: title, Objective: "Objetivo sintético",
 			OwnerID: carla, ApproverID: ana, Due: due}, true)
 		ok(t, "criar", err)
 		ok(t, "aprovar", st.Decide(ctx, as(ana), id, project.Approve, "Aprovado no teste"))

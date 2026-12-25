@@ -58,7 +58,7 @@ func (d Details) validate(errs FieldErrors) {
 	}
 }
 
-// Missing aponta as seções sem resposta: para enviar à aprovação, todas precisam de uma (D3 = A).
+// Missing aponta as seções sem resposta. Só impede o envio quando há risco (checkComplete, F7.4).
 func (d Details) Missing() FieldErrors {
 	errs := FieldErrors{}
 	for _, s := range Sections {
@@ -233,15 +233,19 @@ func (s Store) Edit(ctx context.Context, a Actor, id int64, seen string, in Edit
 	})
 }
 
-// readyToSubmit confere, no envio, se os detalhes estão completos (D3 = A) e se quem recebeu atividade
-// no rascunho ainda pode recebê-la.
+// readyToSubmit confere, no envio, as respostas de risco, os detalhes que elas exigem (F7.4) e se quem
+// recebeu atividade no rascunho ainda pode recebê-la.
 func readyToSubmit(ctx context.Context, tx pgx.Tx, projectID int64) error {
 	d, err := loadDetails(ctx, tx, projectID)
 	if err != nil {
 		return err
 	}
-	if len(d.Missing()) > 0 {
-		return ErrDetailsMissing
+	r, err := loadRisk(ctx, tx, projectID)
+	if err != nil {
+		return err
+	}
+	if err := checkComplete(r, d); err != nil {
+		return err
 	}
 	rows, err := tx.Query(ctx, `SELECT DISTINCT assignee_user_id FROM pmo.activities
 		WHERE project_id = $1 AND removed_at IS NULL ORDER BY 1`, projectID)

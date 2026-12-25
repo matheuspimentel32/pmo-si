@@ -62,6 +62,9 @@
       </details>{{end}}</span>
       <span class="muted">{{.ActorName}} · {{datetime .At}}</span></li>{{else}}<li class="muted">{{t "me.none"}}</li>{{end}}
   </ul>{{end}}
+{{define "risk_list"}}<dl class="summary details">{{range rfields . nil}}
+    <dt>{{t (printf "risk.%s" .Question)}}</dt><dd>{{if .Answer}}<span class="badge{{if eq .Answer "yes"}} warn{{end}}">{{t (printf "risk.answer.%s" .Answer)}}</span>{{else}}<span class="muted">{{t "details.empty"}}</span>{{end}}</dd>{{end}}
+  </dl>{{end}}
 {{define "details_list"}}<dl class="summary details">{{range dfields . nil}}
     <dt>{{t (printf "details.%s" .Section)}}</dt><dd class="text">{{if .NA}}<span class="muted">{{t "details.na"}}</span>{{else if .Text}}{{.Text}}{{else}}<span class="muted">{{t "details.empty"}}</span>{{end}}</dd>{{end}}
   </dl>{{end}}

@@ -19,7 +19,7 @@ func phase6Flow(t *testing.T, p pools, users auth.PgUsers) {
 	w := newWorld(t, p, users)
 	st := w.st
 	input := func(title string) project.Input {
-		return project.Input{Details: project.NotApplicable(), Title: title, Objective: "Objetivo", OwnerID: w.diego, ApproverID: w.ana, Due: w.due}
+		return project.Input{Risk: project.NoRisk(), Details: project.NotApplicable(), Title: title, Objective: "Objetivo", OwnerID: w.diego, ApproverID: w.ana, Due: w.due}
 	}
 	history := func(id int64) project.HistoryEntry {
 		h, err := st.History(ctx, id)
@@ -67,6 +67,7 @@ func phase6Flow(t *testing.T, p pools, users auth.PgUsers) {
 
 	t.Run("envio exige detalhes e pessoas com papel", func(t *testing.T) {
 		in := input("F6: incompleto")
+		in.Risk = project.Risk{"data": true, "vendor": false, "access": false}
 		in.Details = project.Details{"scope": {Text: "Só o escopo"}}
 		_, err := st.Create(ctx, as(w.carla), in, true)
 		w.want("criar e enviar", err, project.ErrDetailsMissing)
@@ -164,7 +165,7 @@ func phase6Flow(t *testing.T, p pools, users auth.PgUsers) {
 		file := func(owner, approver, person string) []byte {
 			return []byte("tipo;nome;descricao;etapa;responsavel;aprovador;prazo;peso;ticket\n" +
 				"projeto;F6: importado;Objetivo;;" + owner + ";" + approver + ";" + day + ";;SEC-9\n" +
-				"detalhe;backup;Diário\netapa;Primeira\n" +
+				"risco;dados;sim\nrisco;fornecedor;não\nrisco;acesso;não\ndetalhe;backup;Diário\netapa;Primeira\n" +
 				"atividade;A;;Primeira;" + person + ";;" + day + ";4;\natividade;B;;Segunda;" + person + ";;" + day + "\n")
 		}
 		projects := func() int {
@@ -196,7 +197,7 @@ func phase6Flow(t *testing.T, p pools, users auth.PgUsers) {
 		pr, _, err := st.Get(ctx, id)
 		w.ok(err)
 		acts := w.activities(id)
-		if pr.Status != project.StatusDraft || pr.RequesterID != w.carla || pr.JiraKey != "SEC-9" || len(acts) != 2 || acts["A"].Weight != 4 || history(id).Action != "import" {
+		if pr.Status != project.StatusDraft || pr.RequesterID != w.carla || pr.JiraKey != "SEC-9" || pr.Risk.Answer("data") != "yes" || pr.Risk.Answer("access") != "no" || len(acts) != 2 || acts["A"].Weight != 4 || history(id).Action != "import" {
 			t.Errorf("importado: %+v %+v", pr, acts)
 		}
 		w.want("não pula os detalhes", st.Submit(ctx, as(w.carla), id), project.ErrDetailsMissing)

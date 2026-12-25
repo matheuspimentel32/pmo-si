@@ -30,6 +30,35 @@ func newDetailFields(d project.Details, errs project.FieldErrors) []detailField 
 	return out
 }
 
+// riskField é uma pergunta de risco num formulário ou na leitura. Answer vazia = não informado.
+type riskField struct{ Question, Answer, Err string }
+
+func newRiskFields(r project.Risk, errs project.FieldErrors) []riskField {
+	out := make([]riskField, 0, len(project.RiskQuestions))
+	for _, q := range project.RiskQuestions {
+		out = append(out, riskField{q, r.Answer(q), errs["risk_"+q]})
+	}
+	return out
+}
+
+func riskInput(r *http.Request) project.Risk {
+	out := project.Risk{}
+	for _, q := range project.RiskQuestions {
+		out.Set(q, r.PostFormValue("risk_"+q))
+	}
+	return out
+}
+
+// detailsOpen diz se as seções começam abertas: ficam recolhidas quando tudo é "não" (S4), menos se há erro nelas.
+func detailsOpen(in project.Input, errs project.FieldErrors) bool {
+	for _, s := range project.Sections {
+		if errs["detail_"+s] != "" {
+			return true
+		}
+	}
+	return !in.Risk.Low()
+}
+
 func detailsInput(r *http.Request) project.Details {
 	d := project.Details{}
 	for _, s := range project.Sections {

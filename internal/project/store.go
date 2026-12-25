@@ -79,6 +79,7 @@ type Project struct {
 	Archived      bool
 	CreatedAt     time.Time
 	JiraKey       string // ticket opcional (3.4)
+	Risk          Risk   // respostas de risco (7.4); vazio = não informado
 }
 
 // Slip é quanto o prazo escorregou, em dias: prazo atual − linha de base (D4 = A).
@@ -203,16 +204,20 @@ func (s Store) Approvers(ctx context.Context) ([]Person, error) {
 
 const projectSelect = `SELECT p.id, p.title, p.objective, p.requester_user_id, rq.display_name,
 	p.owner_user_id, ow.display_name, p.approver_user_id, ap.display_name,
-	p.due_date, p.baseline_due_date, p.status, p.archived, p.created_at, coalesce(p.jira_key, '')
+	p.due_date, p.baseline_due_date, p.status, p.archived, p.created_at, coalesce(p.jira_key, ''),
+	p.risk_data, p.risk_vendor, p.risk_access
 	FROM pmo.projects p
 	JOIN pmo.users rq ON rq.id = p.requester_user_id
 	JOIN pmo.users ow ON ow.id = p.owner_user_id
 	JOIN pmo.users ap ON ap.id = p.approver_user_id `
 
 func scanProject(row pgx.Row, p *Project) error {
-	return row.Scan(&p.ID, &p.Title, &p.Objective, &p.RequesterID, &p.RequesterName,
+	var data, vendor, access *bool
+	err := row.Scan(&p.ID, &p.Title, &p.Objective, &p.RequesterID, &p.RequesterName,
 		&p.OwnerID, &p.OwnerName, &p.ApproverID, &p.ApproverName,
-		&p.Due, &p.Baseline, &p.Status, &p.Archived, &p.CreatedAt, &p.JiraKey)
+		&p.Due, &p.Baseline, &p.Status, &p.Archived, &p.CreatedAt, &p.JiraKey, &data, &vendor, &access)
+	p.Risk = riskFrom(data, vendor, access)
+	return err
 }
 
 func collectProject(row pgx.CollectableRow) (Project, error) {
@@ -372,8 +377,10 @@ func (s Store) Create(ctx context.Context, a Actor, in Input, submit bool) (int6
 	if len(Validate(in, s.now())) > 0 {
 		return 0, ErrInvalid
 	}
-	if submit && len(in.Details.Missing()) > 0 {
-		return 0, ErrDetailsMissing
+	if submit {
+		if err := checkComplete(in.Risk, in.Details); err != nil {
+			return 0, err
+		}
 	}
 	due, _ := ParseDue(in.Due)
 	status := StatusDraft
@@ -394,6 +401,9 @@ func (s Store) Create(ctx context.Context, a Actor, in Input, submit bool) (int6
 			return err
 		}
 		d["project_id"] = strconv.FormatInt(id, 10)
+		if err := saveRisk(ctx, tx, id, in.Risk); err != nil {
+			return err
+		}
 		if err := saveDetails(ctx, tx, id, in.Details); err != nil {
 			return err
 		}
@@ -430,6 +440,9 @@ func (s Store) UpdateDraft(ctx context.Context, a Actor, id int64, in Input, sub
 		if _, err := tx.Exec(ctx, `UPDATE pmo.projects SET title = $2, objective = $3, owner_user_id = $4,
 			approver_user_id = $5, due_date = $6, updated_at = now() WHERE id = $1`,
 			id, in.Title, in.Objective, in.OwnerID, in.ApproverID, due); err != nil {
+			return err
+		}
+		if err := saveRisk(ctx, tx, id, in.Risk); err != nil {
 			return err
 		}
 		if err := saveDetails(ctx, tx, id, in.Details); err != nil {

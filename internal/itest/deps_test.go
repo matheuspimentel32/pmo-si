@@ -53,7 +53,7 @@ func (w world) want(name string, got, want error) {
 func (w world) project(title string, acts ...string) (int64, map[string]project.Activity) {
 	w.t.Helper()
 	ctx := context.Background()
-	id, err := w.st.Create(ctx, as(w.carla), project.Input{Details: project.NotApplicable(), Title: title, Objective: "Objetivo sintético", OwnerID: w.carla, ApproverID: w.ana, Due: w.due}, true)
+	id, err := w.st.Create(ctx, as(w.carla), project.Input{Risk: project.NoRisk(), Details: project.NotApplicable(), Title: title, Objective: "Objetivo sintético", OwnerID: w.carla, ApproverID: w.ana, Due: w.due}, true)
 	w.ok(err)
 	w.ok(w.st.Decide(ctx, as(w.ana), id, project.Approve, "Aprovado no teste"))
 	w.ok(w.st.CreateStage(ctx, as(w.carla), id, "Etapa"))

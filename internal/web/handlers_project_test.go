@@ -33,7 +33,8 @@ type memProjects struct {
 	lastFilter project.ListFilter
 	file       *project.File // último arquivo recebido por SetActivityStatus (6.3)
 	details    project.Details
-	mineUsers  []int64 // usuários consultados por MyActivities (1.5)
+	risk       project.Risk // respostas do projeto 5
+	mineUsers  []int64      // usuários consultados por MyActivities (1.5)
 }
 
 func samplePeople() []project.Person {
@@ -103,13 +104,17 @@ func (m *memProjects) Get(_ context.Context, id int64) (project.Project, bool, e
 	if st == "" {
 		st = project.StatusDraft
 	}
-	return sampleProject(st), true, nil
+	p := sampleProject(st)
+	p.Risk = m.risk
+	return p, true, nil
 }
 func (m *memProjects) Drafts(context.Context, int64) ([]project.Project, error) {
 	return []project.Project{sampleProject(project.StatusDraft)}, nil
 }
 func (m *memProjects) Pending(context.Context, project.Actor) ([]project.Pending, error) {
-	return []project.Pending{{Project: sampleProject(project.StatusPending)}}, nil
+	p := sampleProject(project.StatusPending)
+	p.Risk = m.risk
+	return []project.Pending{{Project: p}}, nil
 }
 func (m *memProjects) Comments(context.Context, int64, int) ([]project.Comment, error) {
 	at := time.Date(2026, 12, 20, 15, 0, 0, 0, time.UTC)
@@ -155,7 +160,7 @@ func (m *memProjects) RemoveSubstitute(_ context.Context, a project.Actor, appro
 
 func projectForm(tok, action string) url.Values {
 	return url.Values{"csrf": {tok}, "title": {"Revisão de acessos"}, "objective": {"Revisar acessos privilegiados"},
-		"owner_id": {"3"}, "approver_id": {"1"}, "due": {"2027-01-31"}, "action": {action}, "na_scope": {"1"}, "na_architecture": {"1"}, "na_suppliers": {"1"}, "na_data": {"1"},
+		"owner_id": {"3"}, "approver_id": {"1"}, "due": {"2027-01-31"}, "action": {action}, "risk_data": {"no"}, "risk_vendor": {"yes"}, "risk_access": {"no"}, "na_scope": {"1"}, "na_architecture": {"1"}, "na_suppliers": {"1"}, "na_data": {"1"},
 		"na_authentication": {"1"}, "na_audit": {"1"}, "na_backup": {"1"}, "na_continuity": {"1"}, "na_risks": {"1"}}
 }
 

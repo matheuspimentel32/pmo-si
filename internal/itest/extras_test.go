@@ -28,7 +28,7 @@ func extrasFlow(t *testing.T, p pools, users auth.PgUsers) {
 	w.ok(set.SaveTemplate(ctx, admin, old))
 	w.want("versão antiga", set.SaveTemplate(ctx, admin, old), settings.ErrChanged)
 	w.want("não existe", set.SaveTemplate(ctx, admin, settings.Template{ID: 1 << 40, Name: "X", Stages: []string{"Y"}}), settings.ErrNotFound)
-	id, err := w.st.Create(ctx, as(w.carla), project.Input{Details: project.NotApplicable(), Title: "Com modelo", Objective: "Objetivo", OwnerID: w.carla, ApproverID: w.ana, Due: w.due}, true)
+	id, err := w.st.Create(ctx, as(w.carla), project.Input{Risk: project.NoRisk(), Details: project.NotApplicable(), Title: "Com modelo", Objective: "Objetivo", OwnerID: w.carla, ApproverID: w.ana, Due: w.due}, true)
 	w.ok(err)
 	tid := int64(count(t, p.app, `SELECT id FROM pmo.project_templates WHERE name = 'Teste'`))
 	w.want("antes da aprovação", w.st.ApplyTemplate(ctx, as(w.carla), id, tid), project.ErrStatus)

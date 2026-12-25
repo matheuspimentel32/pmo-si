@@ -41,6 +41,10 @@
     {{if $p.JiraKey}}<dt>{{t "jira.key"}}</dt><dd>{{template "jira" (jira $d.JiraBase $p.JiraKey)}}</dd>{{end}}
   </dl>
 </section>
+<section class="card" id="risco">
+  <h2>{{t "risk.title"}}</h2>
+  {{template "risk_list" $p.Risk}}
+</section>
 <section class="card" id="detalhes">
   <h2>{{t "details.title"}}</h2>
   {{template "details_list" $d.Details}}

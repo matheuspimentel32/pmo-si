@@ -175,3 +175,8 @@ Depois de ver a prévia das telas. Plano: F6.
 - "A conclusão de cada atividade precisa ter uma evidência, seja ela um PDF ou um zip ou um comentário. O arquivo de evidência não é obrigatório"
 - "Eu não identifiquei dentro de novo projeto como faz para cadastrar as atividades dele. Poderia ter uma opção para importar um projeto, sendo import de arquivo CSV estruturado"
 - Decisões do mesmo dia (D1 a D5 = A): as seções de detalhes são obrigatórias para enviar à aprovação, com texto ou "Não se aplica" (**muda a §1**, que pedia só 5 campos; eles continuam bastando para o rascunho); quem cadastra monta as atividades no rascunho (**muda a §6**); concluir atividade exige evidência.
+
+## Adendo do dono: rascunho restrito e detalhes conforme o risco (2026-12-25)
+Planos: F7.5 e F7.4.
+- Rascunho só abre para quem cadastrou, o responsável, o aprovador indicado e o root; o substituto só depois do envio.
+- Três perguntas de sim ou não. Tudo "não": as seções de detalhes são opcionais. Algum "sim": são obrigatórias no envio (**muda a D3 da F6**, que as exigia sempre).

@@ -42,7 +42,7 @@ var importColumns = []struct{ Key, PT, EN string }{
 
 // Tipos de linha.
 var importTypes = map[string]string{"projeto": "project", "project": "project", "detalhe": "detail", "detail": "detail",
-	"etapa": "stage", "stage": "stage", "atividade": "activity", "activity": "activity"}
+	"risco": "risk", "risk": "risk", "etapa": "stage", "stage": "stage", "atividade": "activity", "activity": "activity"}
 
 // SectionNames é o nome de cada seção no arquivo: português e inglês.
 var SectionNames = map[string][2]string{
@@ -50,6 +50,12 @@ var SectionNames = map[string][2]string{
 	"data": {"dados", "data"}, "authentication": {"autenticacao", "authentication"}, "audit": {"auditoria", "audit"},
 	"backup": {"backup", "backup"}, "continuity": {"continuidade", "continuity"}, "risks": {"riscos", "risks"},
 }
+
+// RiskNames é o nome de cada pergunta de risco no arquivo: português e inglês.
+var RiskNames = map[string][2]string{"data": {"dados", "data"}, "vendor": {"fornecedor", "vendor"}, "access": {"acesso", "access"}}
+
+// riskAnswers são as respostas aceitas, já sem acento e em minúsculas.
+var riskAnswers = map[string]string{"sim": RiskYes, "yes": RiskYes, "nao": RiskNo, "no": RiskNo}
 
 // ImportError é um erro do arquivo. Line 0 = o arquivo todo. Key é a chave do dicionário.
 type ImportError struct {
@@ -180,6 +186,10 @@ func ParseImport(data []byte, now time.Time) (Import, []ImportError) {
 	if r.im.line == 0 && len(r.errs) == 0 {
 		r.fail(0, "", "import.err.no_project")
 	}
+	partial := FieldErrors{}
+	if r.im.Risk.validate(partial); len(partial) > 0 && len(r.errs) == 0 {
+		r.fail(0, "", "import.err.risk_partial")
+	}
 	if len(r.im.Stages) > maxStages || r.im.Count() > maxActivities {
 		r.fail(0, "", "activity.err.limit")
 	}
@@ -212,6 +222,8 @@ func (r *importReader) row(line int, col func(string) string, rec []string) {
 		r.project(line, col)
 	case "detail":
 		r.detail(line, col)
+	case "risk":
+		r.risk(line, col)
 	case "stage":
 		name := col("name")
 		if _, dup := r.stages[name]; dup {
@@ -297,6 +309,31 @@ func (r *importReader) detail(line int, col func(string) string) {
 		r.im.Details = Details{}
 	}
 	r.im.Details[section] = d
+}
+
+// risk lê a resposta de uma pergunta: o nome dela e, na descrição, sim ou não.
+func (r *importReader) risk(line int, col func(string) string) {
+	name, question := fold(col("name")), ""
+	for key, names := range RiskNames {
+		if name == names[0] || name == names[1] {
+			question = key
+		}
+	}
+	answer := riskAnswers[fold(col("text"))]
+	_, dup := r.im.Risk[question]
+	switch {
+	case question == "":
+		r.fail(line, "name", "import.err.risk")
+	case dup:
+		r.fail(line, "name", "import.err.risk_dup")
+	case answer == "":
+		r.fail(line, "text", "import.err.risk_answer")
+	default:
+		if r.im.Risk == nil {
+			r.im.Risk = Risk{}
+		}
+		r.im.Risk.Set(question, answer)
+	}
 }
 
 // stage devolve a posição da etapa, criando na primeira vez em que o nome aparece.
@@ -416,6 +453,9 @@ func (s Store) ImportProject(ctx context.Context, a Actor, data []byte) (int64, 
 			return err
 		}
 		d["project_id"] = idText(id)
+		if err := saveRisk(ctx, tx, id, im.Risk); err != nil {
+			return err
+		}
 		if err := saveDetails(ctx, tx, id, im.Details); err != nil {
 			return err
 		}
@@ -472,6 +512,9 @@ func ImportSample(english bool, now time.Time) [][]string {
 	}
 	out = append(out, []string{pick("projeto", "project"), pick("Título do projeto", "Project title"),
 		pick("Objetivo do projeto", "Project objective"), "", "responsavel@example.com", "aprovador@example.com", day(90), "", ""})
+	for _, q := range RiskQuestions {
+		out = append(out, []string{pick("risco", "risk"), pick(RiskNames[q][0], RiskNames[q][1]), pick("não", "no"), "", "", "", "", "", ""})
+	}
 	for _, s := range Sections {
 		out = append(out, []string{pick("detalhe", "detail"), pick(SectionNames[s][0], SectionNames[s][1]), pick("Não se aplica", "Not applicable"), "", "", "", "", "", ""})
 	}

@@ -174,6 +174,8 @@ func ruleError(err error) (field string, n notice, status int, ok bool) {
 		return "", notice{"error", "project.err.text_changed"}, http.StatusConflict, true
 	case errors.Is(err, project.ErrDetailsMissing):
 		return "", notice{"error", "details.err.submit"}, http.StatusBadRequest, true
+	case errors.Is(err, project.ErrRiskMissing):
+		return "", notice{"error", "risk.err.submit"}, http.StatusBadRequest, true
 	case errors.Is(err, project.ErrOwnerChanged):
 		return "", notice{"error", "owner.err.changed"}, http.StatusConflict, true
 	case errors.Is(err, project.ErrSubstitute):
@@ -213,7 +215,7 @@ func projectInput(r *http.Request) project.Input {
 	owner, _ := parseID(r.PostFormValue("owner_id"))
 	approver, _ := parseID(r.PostFormValue("approver_id"))
 	return project.Input{Title: r.PostFormValue("title"), Objective: r.PostFormValue("objective"),
-		OwnerID: owner, ApproverID: approver, Due: r.PostFormValue("due"), Details: detailsInput(r)}.Clean()
+		OwnerID: owner, ApproverID: approver, Due: r.PostFormValue("due"), Risk: riskInput(r), Details: detailsInput(r)}.Clean()
 }
 
 // formAction lê o botão escolhido (D4 = A): "draft", "plan" (rascunho e ir às atividades) ou "submit".
@@ -227,13 +229,16 @@ func formAction(r *http.Request) (submit, ok bool) {
 	return false, false
 }
 
-// checkForm valida o formulário; para enviar à aprovação, os detalhes precisam estar completos.
+// checkForm valida o formulário; para enviar à aprovação, vale também a regra de risco (F7.4).
 func (s *Server) checkForm(f *projectFormData, submit bool) bool {
 	f.Errors = project.Validate(f.In, s.d.Now())
 	if submit {
-		for k, v := range f.In.Details.Missing() {
+		missing, err := f.In.MissingToSubmit()
+		for k, v := range missing {
 			f.Errors[k] = v
-			f.Notice = &notice{"error", "details.err.submit"}
+		}
+		if _, n, _, ok := ruleError(err); ok {
+			f.Notice = &n
 		}
 	}
 	return len(f.Errors) == 0
@@ -371,7 +376,7 @@ func (s *Server) projectEditForm(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, r, err)
 		return
 	}
-	in := project.Input{Details: details, Title: p.Title, Objective: p.Objective, OwnerID: p.OwnerID, ApproverID: p.ApproverID,
+	in := project.Input{Risk: p.Risk, Details: details, Title: p.Title, Objective: p.Objective, OwnerID: p.OwnerID, ApproverID: p.ApproverID,
 		Due: p.Due.Format("2006-01-02")}
 	s.renderProjectForm(w, r, http.StatusOK, projectFormData{ID: p.ID, In: in})
 }

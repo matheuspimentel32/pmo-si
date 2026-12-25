@@ -570,7 +570,7 @@ func TestEveryTemplateRendersInBothLanguages(t *testing.T) {
 			if w.Code != 200 || !strings.Contains(body, `rel="icon"`) {
 				t.Fatalf("%s/%s não renderizou", lang, name)
 			}
-			if regexp.MustCompile(`>(menu|login|password|bg|sso|home|me|admin|error|role|construction|identity|project|approvals|status|history|subst|plan|stage|activity|mine|list|health|dash|report|params|chart|deps|notify|template|jira|events|siem|teams|ssocfg|details|evidence|export|import)\.[a-z_.]+<`).MatchString(body) {
+			if regexp.MustCompile(`>(menu|login|password|bg|sso|home|me|admin|error|role|construction|identity|project|approvals|status|history|subst|plan|stage|activity|mine|list|health|dash|report|params|chart|deps|notify|template|jira|events|siem|teams|ssocfg|details|risk|comments|evidence|export|import)\.[a-z_.]+<`).MatchString(body) {
 				t.Fatalf("%s/%s mostra chave sem tradução", lang, name)
 			}
 		}

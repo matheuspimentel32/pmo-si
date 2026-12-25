@@ -164,6 +164,9 @@ func exportRows(t func(string) string, lang string, d exportData) [][]string {
 	}
 	add(info, "", "plan.done", strconv.Itoa(d.Done)+"/"+strconv.Itoa(d.Total))
 	add(info, "", "export.at", formatDateTime(lang, d.At))
+	for _, f := range newRiskFields(p.Risk, nil) {
+		add("risk.title", "", "risk."+f.Question, riskText(t, f.Answer))
+	}
 	for _, f := range newDetailFields(d.Details, nil) {
 		add("details.title", "", "details."+f.Section, detailText(t, f.Detail))
 	}
@@ -225,6 +228,14 @@ func detailText(t func(string) string, d project.Detail) string {
 		return t("details.empty")
 	}
 	return d.Text
+}
+
+// riskText escreve a resposta de uma pergunta de risco.
+func riskText(t func(string) string, answer string) string {
+	if answer == "" {
+		return t("details.empty")
+	}
+	return t("risk.answer." + answer)
 }
 
 // textField é a chave do nome de um campo de texto do histórico.

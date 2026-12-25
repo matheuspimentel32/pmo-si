@@ -22,6 +22,8 @@
     <dt>{{t "project.due"}}</dt><dd>{{isodate $im.Due}}</dd>
     {{with $im.Jira}}<dt>{{t "jira.key"}}</dt><dd>{{.}}</dd>{{end}}
   </dl>
+  <h2>{{t "risk.title"}}</h2>
+  {{template "risk_list" $im.Risk}}
   <h2>{{t "details.title"}}</h2>
   {{template "details_list" $im.Details}}
   <h2>{{t "plan.title"}} ({{$d.Tasks}})</h2>
@@ -53,6 +55,7 @@
   <h2>{{t "import.format"}}</h2>
   <ul>
     <li>{{t "import.format.types"}}</li>
+    <li>{{t "import.format.risk"}}</li>
     <li>{{t "import.format.details"}}</li>
     <li>{{t "import.format.people"}}</li>
     <li>{{t "import.format.dates"}}</li>

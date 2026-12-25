@@ -101,7 +101,7 @@ func draftFlow(t *testing.T, p pools, users auth.PgUsers, creds []seed.Credentia
 		t.Fatal(err)
 	}
 	const title = "F7.5: segredo do rascunho"
-	in := project.Input{Details: project.NotApplicable(), Title: title, Objective: "Objetivo", OwnerID: w.carla, ApproverID: w.ana, Due: w.due}
+	in := project.Input{Risk: project.NoRisk(), Details: project.NotApplicable(), Title: title, Objective: "Objetivo", OwnerID: w.carla, ApproverID: w.ana, Due: w.due}
 	id, err := w.st.Create(ctx, as(w.diego), in, false)
 	w.ok(err)
 	w.ok(w.st.AddComment(ctx, as(w.diego), id, "Comentário no rascunho"))

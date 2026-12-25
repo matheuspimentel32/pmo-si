@@ -34,13 +34,14 @@ func mustZone(name string) *time.Location {
 	return z
 }
 
-// Input é o formulário de projeto: os 5 campos obrigatórios (spec §1) e os detalhes (6.2).
+// Input é o formulário de projeto: os 5 campos obrigatórios (spec §1), as perguntas de risco (7.4) e os detalhes (6.2).
 type Input struct {
 	Title      string
 	Objective  string
 	OwnerID    int64
 	ApproverID int64
 	Due        string // AAAA-MM-DD, vindo do <input type="date">
+	Risk       Risk
 	Details    Details
 }
 
@@ -86,6 +87,7 @@ func Validate(in Input, now time.Time) FieldErrors {
 	if !validDue(in.Due, now) {
 		errs["due"] = "project.err.due"
 	}
+	in.Risk.validate(errs)
 	in.Details.validate(errs)
 	return errs
 }

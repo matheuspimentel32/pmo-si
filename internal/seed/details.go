@@ -25,6 +25,22 @@ var Details = map[string]project.Details{
 	"Política de classificação da informação": project.NotApplicable(),
 }
 
+// Risks são as respostas sintéticas das perguntas de risco (7.4). Os outros projetos ficam "não informado".
+var Risks = map[string]project.Risk{
+	"Implantação de MFA na VPN":               {"data": true, "vendor": true, "access": true},
+	"Inventário de ativos em nuvem":           project.NoRisk(),
+	"Política de classificação da informação": project.NoRisk(),
+}
+
+func insertRisk(ctx context.Context, tx pgx.Tx, projectID int64, r project.Risk) error {
+	if len(r) == 0 {
+		return nil
+	}
+	_, err := tx.Exec(ctx, `UPDATE pmo.projects SET risk_data = $2, risk_vendor = $3, risk_access = $4 WHERE id = $1`,
+		projectID, r["data"], r["vendor"], r["access"])
+	return err
+}
+
 func insertDetails(ctx context.Context, tx pgx.Tx, projectID int64, d project.Details) error {
 	for section, v := range d {
 		if _, err := tx.Exec(ctx, `INSERT INTO pmo.project_details (project_id, section, content, not_applicable)

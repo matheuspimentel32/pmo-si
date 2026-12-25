@@ -85,6 +85,9 @@ func applyProjects(ctx context.Context, tx pgx.Tx, now time.Time) (int, error) {
 			VALUES ($1, $2, $3, $4, '{"seed": "true"}')`, id, ids[p.Requester], project.ActSeed, p.Status); err != nil {
 			return 0, err
 		}
+		if err := insertRisk(ctx, tx, id, Risks[p.Title]); err != nil {
+			return 0, err
+		}
 		if err := insertDetails(ctx, tx, id, Details[p.Title]); err != nil {
 			return 0, err
 		}

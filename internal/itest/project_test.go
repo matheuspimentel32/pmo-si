@@ -39,7 +39,7 @@ func projectFlow(t *testing.T, p pools, users auth.PgUsers) {
 	asRoot := project.Actor{ID: root, BreakGlass: true}
 	due := project.Today(time.Now()).AddDate(0, 1, 0).Format(time.DateOnly)
 	input := func(title string, owner, approver int64) project.Input {
-		return project.Input{Details: project.NotApplicable(), Title: title, Objective: "Objetivo sintético", OwnerID: owner, ApproverID: approver, Due: due}
+		return project.Input{Risk: project.NoRisk(), Details: project.NotApplicable(), Title: title, Objective: "Objetivo sintético", OwnerID: owner, ApproverID: approver, Due: due}
 	}
 	create := func(a project.Actor, in project.Input, submit bool) int64 {
 		t.Helper()
