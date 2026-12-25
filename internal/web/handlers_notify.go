@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"pmo-si/internal/notify"
+	"pmo-si/internal/project"
 	"pmo-si/internal/rbac"
 )
 
@@ -12,7 +13,7 @@ import (
 
 // Notify é o que as telas de alerta precisam.
 type Notify interface {
-	Messages(ctx context.Context, userID int64, limit int) ([]notify.Message, error)
+	Messages(ctx context.Context, viewer project.Actor, userID int64, limit int) ([]notify.Message, error)
 	GetPrefs(ctx context.Context, userID int64) (notify.Prefs, error)
 	SetPrefs(ctx context.Context, userID int64, p notify.Prefs) error
 }
@@ -43,7 +44,7 @@ func (s *Server) myAlerts(w http.ResponseWriter, r *http.Request) {
 	d := alertsData{Notice: noticeFromQuery(r), Approver: p.Perms.Has(rbac.ProjectApprove)}
 	var err error
 	if d.Prefs, err = s.d.Notify.GetPrefs(r.Context(), p.UserID); err == nil {
-		d.Messages, err = s.d.Notify.Messages(r.Context(), p.UserID, myAlertRows)
+		d.Messages, err = s.d.Notify.Messages(r.Context(), projectActor(r), p.UserID, myAlertRows)
 	}
 	if err != nil {
 		s.internal(w, r, err)
@@ -68,7 +69,7 @@ func (s *Server) prefsUpdate(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) outboxList(w http.ResponseWriter, r *http.Request) {
-	ms, err := s.d.Notify.Messages(r.Context(), 0, outboxRows)
+	ms, err := s.d.Notify.Messages(r.Context(), projectActor(r), 0, outboxRows)
 	if err != nil {
 		s.internal(w, r, err)
 		return

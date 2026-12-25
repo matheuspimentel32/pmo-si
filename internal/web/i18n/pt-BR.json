@@ -348,6 +348,7 @@
   "notify.pref.daily": "Resumo diário das minhas pendências",
   "notify.pref.weekly": "Resumo semanal de todos os projetos",
   "notify.pref.lang": "Idioma dos alertas",
+  "notify.restricted": "rascunho restrito",
   "notify.recent": "Alertas recentes",
   "notify.none": "Nenhum alerta ainda.",
   "notify.outbox": "Alertas gerados",

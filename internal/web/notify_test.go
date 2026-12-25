@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"pmo-si/internal/notify"
+	"pmo-si/internal/project"
 )
 
 type memNotify struct {
@@ -15,7 +16,7 @@ type memNotify struct {
 	asked []int64
 }
 
-func (m *memNotify) Messages(_ context.Context, userID int64, _ int) ([]notify.Message, error) {
+func (m *memNotify) Messages(_ context.Context, _ project.Actor, userID int64, _ int) ([]notify.Message, error) {
 	m.asked = append(m.asked, userID)
 	return sampleMessages(), nil
 }

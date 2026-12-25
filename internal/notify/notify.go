@@ -260,8 +260,9 @@ func (s Store) team(ctx context.Context, today time.Time) error {
 
 // --- leitura -----------------------------------------------------------------
 
-// Messages lista as mensagens mais recentes; userID 0 = todas (tela da Administração).
-func (s Store) Messages(ctx context.Context, userID int64, limit int) ([]Message, error) {
+// Messages lista as mensagens mais recentes; userID 0 = todas (tela da Administração). viewer é quem
+// está lendo: título de rascunho de que ele não participa não aparece (plano F7.5, S3).
+func (s Store) Messages(ctx context.Context, viewer project.Actor, userID int64, limit int) ([]Message, error) {
 	rows, err := s.Pool.Query(ctx, `SELECT o.id, o.channel, coalesce(u.display_name, ''), o.kind, o.lang, o.items, o.created_at
 		FROM pmo.outbox o LEFT JOIN pmo.users u ON u.id = o.user_id
 		WHERE $1::bigint = 0 OR o.user_id = $1 ORDER BY o.id DESC LIMIT $2`, userID, limit)
@@ -276,11 +277,11 @@ func (s Store) Messages(ctx context.Context, userID int64, limit int) ([]Message
 	if err != nil {
 		return nil, err
 	}
-	return out, s.fillTitles(ctx, out)
+	return out, s.fillTitles(ctx, viewer, out)
 }
 
-// fillTitles busca os títulos atuais dos projetos e atividades citados.
-func (s Store) fillTitles(ctx context.Context, ms []Message) error {
+// fillTitles busca os títulos atuais dos projetos e atividades citados. O que viewer não pode abrir fica vazio.
+func (s Store) fillTitles(ctx context.Context, viewer project.Actor, ms []Message) error {
 	var pids, aids []int64
 	for _, m := range ms {
 		for _, it := range m.Items {
@@ -288,13 +289,20 @@ func (s Store) fillTitles(ctx context.Context, ms []Message) error {
 		}
 	}
 	titles := map[string]string{}
-	rows, err := s.Pool.Query(ctx, `SELECT 'p' || id, title FROM pmo.projects WHERE id = ANY($1)
-		UNION ALL SELECT 'a' || id, title FROM pmo.activities WHERE id = ANY($2)`, pids, aids)
+	const people = `, p.status, p.requester_user_id, p.owner_user_id, p.approver_user_id FROM pmo.projects p `
+	rows, err := s.Pool.Query(ctx, `SELECT 'p' || p.id, p.title`+people+`WHERE p.id = ANY($1)
+		UNION ALL SELECT 'a' || a.id, a.title`+people+`JOIN pmo.activities a ON a.project_id = p.id WHERE a.id = ANY($2)`, pids, aids)
 	if err != nil {
 		return err
 	}
 	var key, title string
-	if _, err := pgx.ForEachRow(rows, []any{&key, &title}, func() error { titles[key] = title; return nil }); err != nil {
+	var p project.Project
+	if _, err := pgx.ForEachRow(rows, []any{&key, &title, &p.Status, &p.RequesterID, &p.OwnerID, &p.ApproverID}, func() error {
+		if p.VisibleTo(viewer) {
+			titles[key] = title
+		}
+		return nil
+	}); err != nil {
 		return err
 	}
 	for _, m := range ms {

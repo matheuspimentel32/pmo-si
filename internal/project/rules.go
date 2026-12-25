@@ -134,6 +134,12 @@ func draftAccess(a Actor, requester int64, status string) error {
 	return nil
 }
 
+// VisibleTo diz se o ator pode abrir o projeto (plano F7.5): rascunho só para quem cadastrou, o
+// responsável, o aprovador indicado e o root. O substituto só vê depois do envio (S2).
+func (p Project) VisibleTo(a Actor) bool {
+	return p.Status != StatusDraft || a.BreakGlass || a.ID == p.RequesterID || a.ID == p.OwnerID || a.ID == p.ApproverID
+}
+
 // decider é o retrato do ator no momento da decisão (rechecado na transação).
 type decider struct {
 	actor        Actor

@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"pmo-si/internal/audit"
 	"pmo-si/internal/project"
 	"pmo-si/internal/rbac"
 )
@@ -323,7 +324,8 @@ func savedKey(submit bool) string {
 
 func projectPath(id int64) string { return "/projetos/" + strconv.FormatInt(id, 10) }
 
-// loadProject busca o projeto do {id}; responde 404 quando não existe.
+// loadProject busca o projeto do {id}; responde 404 quando não existe. Rascunho de quem não é
+// envolvido recebe o mesmo 404 (plano F7.5), e a recusa fica no log. Toda rota de projeto passa por aqui.
 func (s *Server) loadProject(w http.ResponseWriter, r *http.Request) (project.Project, bool) {
 	id, ok := pathID(r)
 	if !ok {
@@ -334,6 +336,13 @@ func (s *Server) loadProject(w http.ResponseWriter, r *http.Request) (project.Pr
 	if err != nil {
 		s.internal(w, r, err)
 		return project.Project{}, false
+	}
+	if found && !p.VisibleTo(projectActor(r)) {
+		if err := s.d.Audit.Record(r.Context(), audit.Event{ActorID: audit.ID(principal(r).UserID), Type: audit.AccessDenied,
+			Result: audit.Denied, Detail: map[string]string{"reason": "draft", "path": r.URL.Path}}); err != nil {
+			s.d.Logger.Error("denied_event_failed", "error", err.Error()) // sem 500: revelaria que o rascunho existe
+		}
+		found = false
 	}
 	if !found {
 		s.notFound(w, r)
@@ -368,11 +377,11 @@ func (s *Server) projectEditForm(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) projectUpdate(w http.ResponseWriter, r *http.Request) {
-	id, ok := pathID(r)
+	p, ok := s.loadProject(w, r)
 	if !ok {
-		s.notFound(w, r)
 		return
 	}
+	id := p.ID
 	submit, ok := formAction(r)
 	if !ok {
 		s.renderError(w, r, http.StatusBadRequest, "badrequest")
@@ -621,6 +630,9 @@ func (s *Server) approvalDecide(w http.ResponseWriter, r *http.Request) {
 	dec := r.PostFormValue("decision")
 	if !ok || !project.ValidDecision(dec) {
 		s.renderError(w, r, http.StatusBadRequest, "badrequest")
+		return
+	}
+	if _, ok := s.loadProject(w, r); !ok {
 		return
 	}
 	reason := project.CleanReason(r.PostFormValue("reason"))

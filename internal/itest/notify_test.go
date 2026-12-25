@@ -66,7 +66,7 @@ func notifyFlow(t *testing.T, p pools, users auth.PgUsers) {
 	if n(`user_id = $1`, w.root.ID) != 0 {
 		t.Error("o root não recebe alertas")
 	}
-	ms, err := late.Messages(ctx, w.diego, 50)
+	ms, err := late.Messages(ctx, as(w.diego), w.diego, 50)
 	w.ok(err)
 	events := map[string]bool{}
 	for _, m := range ms {
@@ -87,7 +87,7 @@ func notifyFlow(t *testing.T, p pools, users auth.PgUsers) {
 	// Quase no prazo e depois do prazo.
 	due := notify.Store{Pool: p.app, Projects: w.st, Now: at(40, 8)}
 	w.ok(due.Scan(ctx))
-	ms, err = due.Messages(ctx, w.carla, 1)
+	ms, err = due.Messages(ctx, as(w.carla), w.carla, 1)
 	w.ok(err)
 	if len(ms) != 1 || ms[0].Kind != notify.KindDaily {
 		t.Fatalf("resumo da Carla: %+v", ms)

@@ -19,7 +19,7 @@ Testes de regressão em `internal/web/hardening_test.go`.
 
 | Risco | Testado | Resultado |
 | --- | --- | --- |
-| A01 Controle de acesso | Todas as rotas sem login, sem CSRF e com CSRF alheio; administração com 5 usuários sem permissão; leitores tentando gravar em 8 projetos; itens de um projeto pelo endereço de outro; desvios de caminho | Sem falha após a correção 2. **Falta:** rascunho abre para quem tiver o endereço; restrição aprovada em 2026-12-25 (`plans/F7.5-rascunho-restrito.md`) |
+| A01 Controle de acesso | Todas as rotas sem login, sem CSRF e com CSRF alheio; administração com 5 usuários sem permissão; leitores tentando gravar em 8 projetos; itens de um projeto pelo endereço de outro; desvios de caminho | Sem falha após a correção 2. Rascunho abria para quem tivesse o endereço: corrigido na 7.5 (`plans/F7.5-rascunho-restrito.md`) |
 | A02 Configuração | Cabeçalhos, métodos HTTP, arquivos internos, listagem | Sem falha após 3 e 4. **Falta:** HTTPS no servidor (G5) |
 | A03 Terceiros | `govulncheck`, `go mod verify` | Limpo após a correção 1. **Falta:** rodar sozinho a cada mudança |
 | A04 Criptografia | Senhas e sessões no banco, marcas do cookie, TLS obrigatório com o banco | Sem falha. **Falta:** criptografia em repouso (G5) |

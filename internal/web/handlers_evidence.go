@@ -84,13 +84,16 @@ func newEvidenceView(projectID int64, e project.Evidence) evidenceView {
 func newEvidencePrint(e project.Evidence) evidenceView { return evidenceView{E: e} }
 
 func (s *Server) evidenceDownload(w http.ResponseWriter, r *http.Request) {
-	id, ok := pathID(r)
-	item, okItem := itemID(r)
-	if !ok || !okItem {
+	p, ok := s.loadProject(w, r)
+	if !ok {
+		return
+	}
+	item, ok := itemID(r)
+	if !ok {
 		s.notFound(w, r)
 		return
 	}
-	e, content, err := s.d.Projects.EvidenceFile(r.Context(), projectActor(r), id, item)
+	e, content, err := s.d.Projects.EvidenceFile(r.Context(), projectActor(r), p.ID, item)
 	if errors.Is(err, project.ErrNotFound) {
 		s.notFound(w, r)
 		return

@@ -47,7 +47,8 @@ func TestCommentsOnProjectView(t *testing.T) {
 	}
 	c2 := e.client(t)
 	e.login(t, c2, "fabio.lins@example.com")
-	if _, body := get(t, c2, e.srv.URL+"/projetos/5"); strings.Contains(body, `/comentarios"`) {
+	e.proj.status = project.StatusInProgress
+	if code, body := get(t, c2, e.srv.URL+"/projetos/5"); code != 200 || strings.Contains(body, `/comentarios"`) {
 		t.Error("quem só lê não vê o campo")
 	}
 }
