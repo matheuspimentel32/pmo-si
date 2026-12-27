@@ -719,20 +719,9 @@ func (s Store) run(ctx context.Context, a Actor, ev string, d map[string]string,
 	return err
 }
 
-type execer interface {
-	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
-}
-
 // event grava o evento de segurança: só ids e códigos, nunca nome, e-mail ou motivo (G3-S5).
-func (s Store) event(ctx context.Context, q execer, a Actor, ev, result string, d map[string]string) error {
-	e := audit.Event{ActorID: audit.ID(a.ID), BreakGlass: a.BreakGlass, Type: ev, Result: result, Detail: d}
-	detail, err := audit.Validate(e)
-	if err != nil {
-		return err
-	}
-	_, err = q.Exec(ctx, `INSERT INTO pmo.security_events (actor_user_id, break_glass, event_type, result, detail)
-		VALUES ($1, $2, $3, $4, $5)`, e.ActorID, e.BreakGlass, e.Type, e.Result, detail)
-	return err
+func (s Store) event(ctx context.Context, q audit.Execer, a Actor, ev, result string, d map[string]string) error {
+	return audit.Insert(ctx, q, audit.Event{ActorID: audit.ID(a.ID), BreakGlass: a.BreakGlass, Type: ev, Result: result, Detail: d})
 }
 
 // log espelha o resultado no log do processo (sem dados pessoais).

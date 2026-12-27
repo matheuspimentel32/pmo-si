@@ -4,8 +4,10 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/netip"
 	"net/url"
 	"os"
+	"strings"
 
 	"pmo-si/internal/sso"
 )
@@ -29,6 +31,7 @@ type Config struct {
 	ListenAddr string
 	DBURL      string // usuário pmo_app (sem DDL)
 	MigrateURL string // usuário pmo_migrator (com DDL)
+	Proxies    string // redes dos proxies confiáveis, separadas por vírgula; vazio = nenhum
 	SecretsDir string // pasta do client secret do Entra ID; também guarda o identificador da instalação
 }
 
@@ -47,6 +50,7 @@ func Load(get Getenv) Config {
 		DBURL:      get("PMO_DATABASE_URL"),
 		MigrateURL: get("PMO_MIGRATE_DATABASE_URL"),
 		SecretsDir: get("PMO_SECRETS_DIR"),
+		Proxies:    get("PMO_TRUSTED_PROXIES"),
 	}
 	if c.ListenAddr == "" {
 		c.ListenAddr = "127.0.0.1:8080"
@@ -62,7 +66,26 @@ func (c Config) ValidateServer() error {
 	if err := sso.CheckDir(c.SecretsDir); err != nil {
 		return err
 	}
+	if _, err := c.TrustedProxies(); err != nil {
+		return err
+	}
 	return CheckDBURL("PMO_DATABASE_URL", c.DBURL)
+}
+
+// TrustedProxies lê as redes de PMO_TRUSTED_PROXIES. Só delas o X-Forwarded-For é aceito.
+func (c Config) TrustedProxies() ([]netip.Prefix, error) {
+	if c.Proxies == "" {
+		return nil, nil
+	}
+	var out []netip.Prefix
+	for _, v := range strings.Split(c.Proxies, ",") {
+		p, err := netip.ParsePrefix(strings.TrimSpace(v))
+		if err != nil || p.Bits() == 0 {
+			return nil, errors.New("PMO_TRUSTED_PROXIES inválido: use redes como 10.0.0.5/32, separadas por vírgula; 0.0.0.0/0 é recusado")
+		}
+		out = append(out, p.Masked())
+	}
+	return out, nil
 }
 
 // ValidateInstall confere o que o install precisa: migrar, gravar no banco e no servidor.

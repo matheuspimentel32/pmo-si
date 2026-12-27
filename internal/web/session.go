@@ -46,7 +46,7 @@ func (s *Server) authed(next http.Handler) http.Handler {
 			return
 		}
 		if r.Method == http.MethodPost && !auth.CheckCSRF(sess.CSRF, r.PostFormValue("csrf")) {
-			s.renderError(w, r, http.StatusForbidden, "forbidden")
+			s.csrfFailed(w, r)
 			return
 		}
 		if sess.TVOnly && !tvAllowed(r.URL.Path) {

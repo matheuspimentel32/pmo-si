@@ -28,14 +28,18 @@ func (m *memSettings) Events(_ context.Context, f settings.EventFilter, limit in
 	m.filter = f
 	out := make([]settings.Event, limit)
 	for i := range out {
-		out[i] = settings.Event{ID: int64(1000 - i), Type: "auth.login", Result: "success", Actor: "Ana <b>", Detail: map[string]string{"b": "2", "a": "<i>"}}
+		out[i] = settings.Event{ID: int64(1000 - i), Type: "auth.login", Result: "success", Severity: "info", SourceIP: "10.0.0.9", Actor: "Ana <b>", Detail: map[string]string{"b": "2", "a": "<i>"}}
 	}
 	return out, nil
 }
 
+func (m *memSettings) EventActors(context.Context) ([]settings.EventActor, error) {
+	return []settings.EventActor{{ID: 3, Name: "Carla <i>"}}, nil
+}
+
 func sampleEvents() eventsData {
-	return eventsData{Next: 5, Categories: settings.SIEMCategories, Results: []string{"success", "failure", "denied"},
-		Items: []eventView{{Event: settings.Event{Type: "auth.login", Result: "denied", BreakGlass: true}, Pairs: []string{"a: b"}}}}
+	return eventsData{Next: "/admin/eventos?before=5", Categories: settings.SIEMCategories, Severities: settings.Severities, Results: []string{"success", "failure", "denied"},
+		Items: []eventView{{Event: settings.Event{Type: "auth.login", Result: "denied", Severity: "critical", Method: "GET", Path: "/x", RequestID: "ab", BreakGlass: true}, What: "Login", Fields: []labelled{{"a", "b"}}}}}
 }
 
 // adminEnv entra como administrador com todas as permissões de Administração.
@@ -52,13 +56,13 @@ func adminEnv(t *testing.T) (*env, *http.Client, string) {
 func TestEventsScreen(t *testing.T) {
 	e, c, _ := adminEnv(t)
 	_, body := get(t, c, e.srv.URL+"/admin/eventos?category=auth&result=denied&before=77")
-	wantAll(t, body, "Ana &lt;b&gt;", "a: &lt;i&gt;", "before=901", `value="auth" selected`)
+	wantAll(t, body, "Ana &lt;b&gt;", "<dt>a</dt><dd>&lt;i&gt;</dd>", "before=901", `value="auth" selected`, "Login realizado", "10.0.0.9")
 	if e.settings.filter != (settings.EventFilter{Category: "auth", Result: "denied", Before: 77}) {
 		t.Errorf("filtro: %+v", e.settings.filter)
 	}
 	get(t, c, e.srv.URL+"/admin/eventos?category="+url.QueryEscape("x' OR 1=1"))
-	if e.settings.filter != (settings.EventFilter{}) {
-		t.Errorf("filtro inválido: %+v", e.settings.filter)
+	if e.settings.filter.Category != "auth" {
+		t.Errorf("filtro inválido não chega ao banco: %+v", e.settings.filter)
 	}
 	if last := e.audit.events[len(e.audit.events)-1]; last.Type != audit.AuditView {
 		t.Errorf("a consulta fica registrada: %+v", last)

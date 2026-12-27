@@ -602,20 +602,9 @@ func adminApprover(ctx context.Context, tx pgx.Tx, ids []int64) ([]int64, error)
 	return pgx.CollectRows(rows, pgx.RowTo[int64])
 }
 
-type execer interface {
-	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
-}
-
 // event grava o evento de segurança (na transação, ou no pool para recusas).
-func (s Store) event(ctx context.Context, q execer, a Actor, ev, result string, d map[string]string) error {
-	e := audit.Event{ActorID: audit.ID(a.ID), BreakGlass: a.BreakGlass, Type: ev, Result: result, Detail: d}
-	detail, err := audit.Validate(e)
-	if err != nil {
-		return err
-	}
-	_, err = q.Exec(ctx, `INSERT INTO pmo.security_events (actor_user_id, break_glass, event_type, result, detail)
-		VALUES ($1, $2, $3, $4, $5)`, e.ActorID, e.BreakGlass, e.Type, e.Result, detail)
-	return err
+func (s Store) event(ctx context.Context, q audit.Execer, a Actor, ev, result string, d map[string]string) error {
+	return audit.Insert(ctx, q, audit.Event{ActorID: audit.ID(a.ID), BreakGlass: a.BreakGlass, Type: ev, Result: result, Detail: d})
 }
 
 // log espelha o resultado final no log do processo (sem dados pessoais).

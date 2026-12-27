@@ -26,6 +26,7 @@ type Settings interface {
 	GetSIEM(ctx context.Context) (settings.SIEM, error)
 	SetSIEM(ctx context.Context, a settings.Actor, c settings.SIEM) error
 	SIEMQueue(ctx context.Context, limit int) ([]settings.SIEMMessage, error)
+	EventActors(ctx context.Context) ([]settings.EventActor, error)
 	Events(ctx context.Context, f settings.EventFilter, limit int) ([]settings.Event, error)
 }
 

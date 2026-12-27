@@ -8,6 +8,7 @@ Nenhum valor secreto fica no repositório. Crie o seu `.env` fora do controle de
 | `PMO_AUTH_MODE` | para `serve` | `simulated` ou `oidc` | `oidc` é o login pelo Entra ID, configurado na tela **Administração > Login da Microsoft**. Com `simulated` fora de `test`, o servidor recusa subir |
 | `PMO_SECRETS_DIR` | para `install` e `serve` | `/home/matheus/.config/pmo-si/secrets` | Pasta do identificador da instalação e do client secret, fora do repositório e com `chmod 700`. O servidor recusa subir se outros usuários puderem ler |
 | `PMO_LISTEN_ADDR` | não | `127.0.0.1:8080` (padrão) | Endereço do servidor HTTP |
+| `PMO_TRUSTED_PROXIES` | só atrás de proxy | `10.0.0.5/32,10.0.0.6/32` | Endereços dos proxies na frente do servidor. Só deles o `X-Forwarded-For` é aceito para gravar o IP de origem na trilha de auditoria. Sem ela, atrás de um proxy, a trilha mostra o IP do proxy |
 | `PMO_DATABASE_URL` | para `install`, `serve`, `seed`, `break-glass` | `postgres://pmo_app:<senha>@localhost:5432/pmo_si?sslmode=verify-full&sslrootcert=/home/matheus/.config/pmo-si/root.crt` | Usuário sem DDL |
 | `PMO_MIGRATE_DATABASE_URL` | para `install` e `migrate` | o mesmo, com `pmo_migrator` | Usuário com DDL |
 | `PMO_TEST_DATABASE_URL` | para testes de integração | o mesmo, banco `pmo_si_test`, usuário `pmo_app` | Sem ela, `internal/itest` é pulado |

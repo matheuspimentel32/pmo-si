@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"runtime/debug"
 	"syscall"
 	"time"
 
@@ -99,6 +100,9 @@ func serve(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		deps.Provider = auth.NoPasswordProvider{A: a}
 		deps.SSO = sso.New(params, cfg.SecretsDir, cfg.Env == config.EnvTest, logger)
 	}
+	if deps.Proxies, err = cfg.TrustedProxies(); err != nil {
+		return err
+	}
 	h, err := web.New(deps)
 	if err != nil {
 		return err
@@ -117,11 +121,34 @@ func serve(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		defer cancel()
 		_ = srv.Shutdown(shutdown)
 	}()
+	// Início e parada ficam na trilha: um intervalo sem registros se explica por eles.
+	if err := rec.Record(ctx, audit.Event{Type: audit.SystemStart, Result: audit.Success,
+		Detail: map[string]string{"version": version(), "env": cfg.Env, "auth_mode": cfg.AuthMode}}); err != nil {
+		return err
+	}
+	defer func() {
+		stop, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = rec.Record(stop, audit.Event{Type: audit.SystemStop, Result: audit.Success}) // a falha já vai para o log
+	}()
 	logger.Info("server_start", "addr", cfg.ListenAddr, "env", cfg.Env, "auth_mode", cfg.AuthMode)
 	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
 	return nil
+}
+
+// version é a revisão do código com que o binário foi compilado.
+func version() string {
+	info, _ := debug.ReadBuildInfo()
+	if info != nil {
+		for _, s := range info.Settings {
+			if s.Key == "vcs.revision" {
+				return s.Value[:min(len(s.Value), 12)]
+			}
+		}
+	}
+	return "desconhecida"
 }
 
 // every roda a tarefa ao subir e depois a cada intervalo. Falha vai para o log e não derruba o servidor.

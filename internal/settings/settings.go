@@ -42,13 +42,7 @@ func (s Store) change(ctx context.Context, a Actor, event string, fn func(pgx.Tx
 		if err != nil {
 			return err
 		}
-		detail, err := audit.Validate(audit.Event{Type: event, Result: audit.Success, Detail: d})
-		if err != nil {
-			return err
-		}
-		_, err = tx.Exec(ctx, `INSERT INTO pmo.security_events (actor_user_id, break_glass, event_type, result, detail)
-			VALUES ($1, $2, $3, 'success', $4)`, a.ID, a.BreakGlass, event, detail)
-		return err
+		return audit.Insert(ctx, tx, audit.Event{ActorID: audit.ID(a.ID), BreakGlass: a.BreakGlass, Type: event, Result: audit.Success, Detail: d})
 	})
 	if err == nil && s.Logger != nil {
 		s.Logger.Info("security_event", "type", event, "result", audit.Success, "actor_id", a.ID, "break_glass", a.BreakGlass)

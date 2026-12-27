@@ -26,7 +26,7 @@ const (
 )
 
 // SIEMCategories são as categorias de evento: a primeira parte do tipo.
-var SIEMCategories = []string{"auth", "breakglass", "access", "identity", "project", "params", "report", "admin"}
+var SIEMCategories = []string{"auth", "breakglass", "access", "identity", "project", "params", "report", "admin", "system"}
 
 // SIEM é a configuração do envio.
 type SIEM struct {
@@ -82,7 +82,7 @@ func (s Store) SetSIEM(ctx context.Context, a Actor, c SIEM) error {
 	})
 }
 
-// siemEvent é o evento no formato de envio: só ids e códigos, como no log.
+// siemEvent é o evento no formato de envio: ids, códigos e a origem, sem nome nem e-mail.
 type siemEvent struct {
 	ID         int64             `json:"id"`
 	Time       time.Time         `json:"time"`
@@ -90,6 +90,12 @@ type siemEvent struct {
 	Result     string            `json:"result"`
 	ActorID    int64             `json:"actor_id,omitempty"`
 	BreakGlass bool              `json:"break_glass"`
+	Severity   string            `json:"severity"`
+	RequestID  string            `json:"request_id,omitempty"`
+	SourceIP   string            `json:"source_ip,omitempty"`
+	Method     string            `json:"http_method,omitempty"`
+	Path       string            `json:"path,omitempty"`
+	UserAgent  string            `json:"user_agent,omitempty"`
 	Detail     map[string]string `json:"detail,omitempty"`
 }
 
@@ -101,19 +107,24 @@ func encodeSIEM(e siemEvent, format string) (string, error) {
 		return string(b), err
 	}
 	const facilityAudit = 13
-	severity := 6 // informativo
-	if e.Result != "success" {
-		severity = 4 // aviso
+	severity := map[string]int{"critical": 2, "warning": 4}[e.Severity]
+	if severity == 0 {
+		severity = 6 // informativo
 	}
 	// 32473 é o número reservado para documentação (RFC 5612); o número real entra no Gate 5.
 	var sd strings.Builder
 	fmt.Fprintf(&sd, `[pmo@32473 id="%d" result="%s" actor_id="%d" break_glass="%t"`, e.ID, e.Result, e.ActorID, e.BreakGlass)
+	esc := strings.NewReplacer(`\`, `\\`, `"`, `\"`, `]`, `\]`, "\n", " ", "\r", " ")
+	for _, f := range [][2]string{{"request_id", e.RequestID}, {"source_ip", e.SourceIP}, {"http_method", e.Method}, {"path", e.Path}, {"user_agent", e.UserAgent}} {
+		if f[1] != "" {
+			fmt.Fprintf(&sd, ` %s="%s"`, f[0], esc.Replace(f[1]))
+		}
+	}
 	keys := make([]string, 0, len(e.Detail))
 	for k := range e.Detail {
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
-	esc := strings.NewReplacer(`\`, `\\`, `"`, `\"`, `]`, `\]`, "\n", " ", "\r", " ")
 	for _, k := range keys {
 		fmt.Fprintf(&sd, ` d_%s="%s"`, sdName(k), esc.Replace(e.Detail[k]))
 	}
@@ -148,7 +159,8 @@ func (s Store) QueueSIEM(ctx context.Context) error {
 			Scan(&c.Enabled, &c.Format, &c.Categories, &last); err != nil || !c.Enabled {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT id, occurred_at, event_type, result, coalesce(actor_user_id, 0), break_glass, detail
+		rows, err := tx.Query(ctx, `SELECT id, occurred_at, event_type, result, coalesce(actor_user_id, 0), break_glass, severity,
+			coalesce(request_id, ''), coalesce(host(source_ip), ''), coalesce(http_method, ''), coalesce(path, ''), coalesce(user_agent, ''), detail
 			FROM pmo.security_events WHERE id > $1 AND occurred_at < now() - interval '5 seconds' ORDER BY id LIMIT $2`, last, siemBatch)
 		if err != nil {
 			return err
@@ -191,45 +203,4 @@ func (s Store) SIEMQueue(ctx context.Context, limit int) ([]SIEMMessage, error) 
 		return nil, err
 	}
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[SIEMMessage])
-}
-
-// --- eventos de segurança -----------------------------------------------------------
-
-// Event é uma linha da tela de eventos de segurança.
-type Event struct {
-	ID         int64
-	At         time.Time
-	Actor      string // vazio = sistema ou desconhecido
-	BreakGlass bool
-	Type       string
-	Result     string
-	Detail     map[string]string
-}
-
-// EventFilter são os filtros da tela. Before > 0 continua a lista a partir de um id.
-type EventFilter struct {
-	Category string
-	Result   string
-	Before   int64
-}
-
-// Valid confere os filtros contra as listas fixas.
-func (f EventFilter) Valid() bool {
-	return (f.Category == "" || slices.Contains(SIEMCategories, f.Category)) &&
-		(f.Result == "" || slices.Contains([]string{"success", "failure", "denied"}, f.Result))
-}
-
-// Events lista os eventos de segurança, do mais novo ao mais antigo.
-func (s Store) Events(ctx context.Context, f EventFilter, limit int) ([]Event, error) {
-	if !f.Valid() {
-		return nil, ErrInvalid
-	}
-	rows, err := s.Pool.Query(ctx, `SELECT e.id, e.occurred_at, coalesce(u.display_name, ''), e.break_glass, e.event_type, e.result, e.detail
-		FROM pmo.security_events e LEFT JOIN pmo.users u ON u.id = e.actor_user_id
-		WHERE ($1::text = '' OR split_part(e.event_type, '.', 1) = $1) AND ($2::text = '' OR e.result = $2)
-		  AND ($3::bigint = 0 OR e.id < $3) ORDER BY e.id DESC LIMIT $4`, f.Category, f.Result, f.Before, limit)
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, pgx.RowToStructByPos[Event])
 }

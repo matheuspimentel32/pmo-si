@@ -39,6 +39,12 @@ const (
 	SSOAttempt      = "auth.sso"
 	ReportExport    = "report.export"
 	AuditView       = "access.audit_view"
+	AuditExport     = "access.audit_export"
+	CSRFFailure     = "access.csrf_failed"
+	InvalidInput    = "access.invalid_input"
+	SystemStart     = "system.start"
+	SystemStop      = "system.stop"
+	SystemError     = "system.error"
 )
 
 const maxDetailBytes = 2000
@@ -91,19 +97,12 @@ type PgRecorder struct {
 
 // Record grava o evento. Falha de gravação é devolvida a quem chamou.
 func (r PgRecorder) Record(ctx context.Context, e Event) error {
-	detail, err := Validate(e)
-	if err != nil {
-		return err
-	}
-	_, err = r.Pool.Exec(ctx,
-		`INSERT INTO pmo.security_events (actor_user_id, break_glass, event_type, result, detail)
-		 VALUES ($1, $2, $3, $4, $5)`,
-		e.ActorID, e.BreakGlass, e.Type, e.Result, detail)
-	r.log(e, err)
+	err := Insert(ctx, r.Pool, e)
+	r.log(ctx, e, err)
 	return err
 }
 
-func (r PgRecorder) log(e Event, err error) {
+func (r PgRecorder) log(ctx context.Context, e Event, err error) {
 	if r.Logger == nil {
 		return
 	}
@@ -111,7 +110,7 @@ func (r PgRecorder) log(e Event, err error) {
 	if e.ActorID != nil {
 		actor = *e.ActorID
 	}
-	attrs := []any{"type", e.Type, "result", e.Result, "actor_id", actor, "break_glass", e.BreakGlass}
+	attrs := []any{"type", e.Type, "result", e.Result, "actor_id", actor, "break_glass", e.BreakGlass, "request_id", FromContext(ctx).ID}
 	if err != nil {
 		r.Logger.Error("security_event_write_failed", append(attrs, "error", err.Error())...)
 		return

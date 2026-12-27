@@ -253,3 +253,12 @@ input[type=file] { display: block; width: 100%; max-width: 100%; min-height: var
 .link-list a, .tile > a { display: inline-flex; align-items: center; min-height: var(--toque); }
 .grid > .card { margin-bottom: 0; }
 .alert-tile > strong { color: #a4262c; }
+
+/* Trilha de auditoria (8.2) */
+.sev-critical { background: #a4262c; color: #fff; }
+.sev-warning { background: var(--alerta); }
+.sev-info { background: #e3e6eb; }
+.events .summary { font-size: .9rem; margin-bottom: .5rem; }
+.events .summary a { min-height: var(--toque); display: inline-flex; align-items: center; }
+.events td:first-child, .events .badge, .events th { white-space: nowrap; }
+.events .changes > summary { overflow-wrap: anywhere; }

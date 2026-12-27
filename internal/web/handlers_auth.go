@@ -101,7 +101,7 @@ func (s *Server) renderLogin(w http.ResponseWriter, r *http.Request, status int,
 
 func (s *Server) loginSubmit(w http.ResponseWriter, r *http.Request) {
 	if !checkPre(r) {
-		s.renderError(w, r, http.StatusForbidden, "forbidden")
+		s.csrfFailed(w, r)
 		return
 	}
 	email := r.PostFormValue("email")

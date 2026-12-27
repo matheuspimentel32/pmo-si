@@ -34,8 +34,14 @@ func encodeCSV(lang string, rows [][]string) ([]byte, error) {
 	return buf.Bytes(), err
 }
 
-// sendCSV registra o download e entrega o arquivo. Sem registro, não há arquivo (S7).
+// sendCSV entrega um relatório de projetos e registra o download.
 func (s *Server) sendCSV(w http.ResponseWriter, r *http.Request, report string, header []string, rows [][]string, limited bool) {
+	s.writeCSV(w, r, report, header, rows, limited, audit.Event{Type: audit.ReportExport,
+		Detail: map[string]string{"report": report, "rows": strconv.Itoa(len(rows))}})
+}
+
+// writeCSV grava o evento e só então entrega o arquivo. Sem registro, não há arquivo (S7).
+func (s *Server) writeCSV(w http.ResponseWriter, r *http.Request, report string, header []string, rows [][]string, limited bool, e audit.Event) {
 	lang := PickLang(r)
 	out := [][]string{make([]string, len(header))}
 	for i, key := range header {
@@ -53,9 +59,8 @@ func (s *Server) sendCSV(w http.ResponseWriter, r *http.Request, report string, 
 		return
 	}
 	p := principal(r)
-	if err := s.d.Audit.Record(r.Context(), audit.Event{ActorID: audit.ID(p.UserID), BreakGlass: p.BreakGlass,
-		Type: audit.ReportExport, Result: audit.Success,
-		Detail: map[string]string{"report": report, "rows": strconv.Itoa(len(rows))}}); err != nil {
+	e.ActorID, e.BreakGlass, e.Result = audit.ID(p.UserID), p.BreakGlass, audit.Success
+	if err := s.d.Audit.Record(r.Context(), e); err != nil {
 		s.internal(w, r, err)
 		return
 	}

@@ -58,12 +58,7 @@ func Run(ctx context.Context, pool *pgxpool.Pool, dir string, logger *slog.Logge
 
 // record grava o evento na mesma transação da mudança.
 func record(ctx context.Context, tx pgx.Tx, root int64, logger *slog.Logger) error {
-	detail, err := audit.Validate(audit.Event{Type: audit.Installed, Result: audit.Success})
-	if err != nil {
-		return err
-	}
-	_, err = tx.Exec(ctx, `INSERT INTO pmo.security_events (actor_user_id, break_glass, event_type, result, detail)
-		VALUES ($1, true, $2, $3, $4)`, root, audit.Installed, audit.Success, detail)
+	err := audit.Insert(ctx, tx, audit.Event{ActorID: audit.ID(root), BreakGlass: true, Type: audit.Installed, Result: audit.Success})
 	if err != nil {
 		return fmt.Errorf("evento da instalação: %w", err)
 	}

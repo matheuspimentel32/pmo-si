@@ -111,3 +111,15 @@ func TestOIDCNeedsPrivateSecretsDir(t *testing.T) {
 		t.Fatal("pasta aberta a outros usuários aceita")
 	}
 }
+
+func TestTrustedProxies(t *testing.T) {
+	got, err := Config{Proxies: "10.0.0.5/32, 192.168.1.9/24"}.TrustedProxies()
+	if err != nil || len(got) != 2 || got[1].String() != "192.168.1.0/24" {
+		t.Errorf("redes: %v %v", got, err)
+	}
+	for _, bad := range []string{"10.0.0.5", "0.0.0.0/0", "::/0", "x", "10.0.0.5/32,"} {
+		if _, err := (Config{Proxies: bad}).TrustedProxies(); err == nil {
+			t.Errorf("aceitou %q", bad)
+		}
+	}
+}

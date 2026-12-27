@@ -60,7 +60,7 @@ var adminMenu = []MenuGroup{
 		{Href: ssoConfigPath, Key: "ssocfg.title", Perm: rbac.AdminIdentityManage},
 		{Href: "/admin/identidade/config", Key: "identity.config.title", Perm: rbac.AdminIdentityManage}}},
 	{Key: "admin.group.security", Items: []MenuItem{
-		{Href: "/admin/eventos", Key: "events.title", Perm: rbac.AdminAuditView},
+		{Href: auditPath, Key: "events.title", Perm: rbac.AdminAuditView},
 		{Href: retentionPath, Key: "admin.retention.title", Perm: rbac.AdminAuditView},
 		{Href: siemPath, Key: "siem.title", Perm: rbac.AdminSIEM}}},
 	{Key: "admin.group.projects", Items: []MenuItem{

@@ -2,6 +2,7 @@
 <section class="card">
   <h1>{{t (printf "error.%s.title" .Data.Kind)}}</h1>
   <p>{{t (printf "error.%s.text" .Data.Kind)}}</p>
+  {{with .Data.RequestID}}<p class="muted">{{t "error.ref"}} <code>{{.}}</code></p>{{end}}
   <p><a href="/">{{t "error.back"}}</a></p>
 </section>
 {{end}}

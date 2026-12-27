@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"strings"
 	"time"
 	"unicode"
@@ -60,6 +61,7 @@ type Deps struct {
 	Perms    Perms
 	Audit    audit.Recorder
 	Identity Identity                    // edição de usuários e grupos (1.1b); nil desliga as telas
+	Proxies  []netip.Prefix              // proxies confiáveis, para o IP de origem na trilha (8.2)
 	Projects Projects                    // cadastro e aprovação (1.2); nil deixa as abas "em construção"
 	Notify   Notify                      // alertas simulados (2.3); nil desliga as telas
 	Overview Overview                    // indicadores da Administração (8.1); nil = zeros
@@ -173,6 +175,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
 	if !strings.HasPrefix(r.URL.Path, "/static/") && r.URL.Path != "/favicon.svg" {
 		h.Set("Cache-Control", "no-store")
+		r = r.WithContext(audit.WithRequest(r.Context(), audit.NewRequest(r, s.d.Proxies)))
 	}
 	if r.Body != nil {
 		r.Body = http.MaxBytesReader(w, r.Body, bodyLimit(r.URL.Path))
@@ -195,10 +198,21 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, name
 	s.r.Render(w, status, name, s.page(r, titleKey, data))
 }
 
-type errorData struct{ Kind string }
+// errorData leva o ID da requisição: com ele, a administração acha o evento na trilha.
+type errorData struct{ Kind, RequestID string }
+
+// refused são as recusas que a tela normal não provoca: valem registro (OWASP: falha de validação de entrada).
+var refused = map[string]bool{"badrequest": true, "toolarge": true}
 
 func (s *Server) renderError(w http.ResponseWriter, r *http.Request, status int, kind string) {
-	s.render(w, r, status, "error", "error."+kind+".title", errorData{Kind: kind})
+	if refused[kind] {
+		s.recordProblem(r, audit.InvalidInput, map[string]string{"reason": kind})
+	}
+	d := errorData{Kind: kind, RequestID: audit.FromContext(r.Context()).ID}
+	if kind == "notfound" {
+		d.RequestID = "" // a resposta fica idêntica para o que não existe e o que a pessoa não pode ver (F7.5)
+	}
+	s.render(w, r, status, "error", "error."+kind+".title", d)
 }
 
 func (s *Server) notFound(w http.ResponseWriter, r *http.Request) {
@@ -206,8 +220,30 @@ func (s *Server) notFound(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) internal(w http.ResponseWriter, r *http.Request, err error) {
-	s.d.Logger.Error("request_failed", "path", r.URL.Path, "error", err.Error())
+	s.d.Logger.Error("request_failed", "path", r.URL.Path, "request_id", audit.FromContext(r.Context()).ID, "error", err.Error())
+	s.recordProblem(r, audit.SystemError, nil)
 	s.renderError(w, r, http.StatusInternalServerError, "internal")
+}
+
+// recordProblem registra uma falha da requisição. A resposta já é de erro: se o registro também
+// falhar, a causa fica no log do processo e a pessoa recebe a mesma tela.
+func (s *Server) recordProblem(r *http.Request, typ string, detail map[string]string) {
+	if r.Context().Err() != nil {
+		return // a pessoa fechou a tela antes da resposta
+	}
+	e := audit.Event{Type: typ, Result: audit.Failure, Detail: detail}
+	if p := principal(r); p != nil {
+		e.ActorID, e.BreakGlass = audit.ID(p.UserID), p.BreakGlass
+	}
+	if err := s.d.Audit.Record(r.Context(), e); err != nil {
+		s.d.Logger.Error("security_event_write_failed", "type", typ, "error", err.Error())
+	}
+}
+
+// csrfFailed recusa o formulário sem o token da sessão e registra a tentativa.
+func (s *Server) csrfFailed(w http.ResponseWriter, r *http.Request) {
+	s.recordProblem(r, audit.CSRFFailure, nil)
+	s.renderError(w, r, http.StatusForbidden, "forbidden")
 }
 
 // safeNext aceita só caminho local, para não virar redirecionamento aberto. Caracteres de controle
