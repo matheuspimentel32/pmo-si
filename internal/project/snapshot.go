@@ -48,3 +48,24 @@ func (s Store) Snapshots(ctx context.Context, projectID int64) ([]Snapshot, erro
 	}
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[Snapshot])
 }
+
+// recentSnapshots é quantos retratos por projeto o Início usa.
+const recentSnapshots = 90
+
+// RecentSnapshots lista os últimos retratos de cada projeto, do mais antigo ao mais novo.
+func (s Store) RecentSnapshots(ctx context.Context, ids []int64) (map[int64][]Snapshot, error) {
+	rows, err := s.Pool.Query(ctx, `SELECT i.id, x.* FROM unnest($1::bigint[]) AS i(id) CROSS JOIN LATERAL (
+		SELECT snapshot_date, total_weight, planned_weight, done_weight FROM pmo.project_snapshots
+		WHERE project_id = i.id ORDER BY snapshot_date DESC LIMIT $2) x ORDER BY i.id, x.snapshot_date`, ids, recentSnapshots)
+	if err != nil {
+		return nil, err
+	}
+	out := map[int64][]Snapshot{}
+	var id int64
+	var sn Snapshot
+	_, err = pgx.ForEachRow(rows, []any{&id, &sn.Day, &sn.Total, &sn.Planned, &sn.Done}, func() error {
+		out[id] = append(out[id], sn)
+		return nil
+	})
+	return out, err
+}

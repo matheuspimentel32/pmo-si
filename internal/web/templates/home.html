@@ -2,6 +2,26 @@
 <h1>{{t "home.title"}}</h1>
 <p>{{printf (t "home.hello") .P.DisplayName}}</p>
 {{$today := .Data.Today}}
+{{if .P.Perms.Has "project.view"}}<section class="card" id="projetos">
+  <h2>{{t "home.projects"}} <span class="badge">{{.Data.Projects.Total}}</span></h2>
+  {{with .Data.Projects.Items}}<p class="muted">{{t "home.projects_hint"}}</p>
+  {{range .}}{{$c := .Chart}}<details class="mine" id="projeto-{{.ID}}"{{if .Open}} open{{end}}>
+    <summary><span class="name">{{.Title}}{{template "restricted" .Restricted}}</span>
+      <span class="state"><span class="badge st-{{.Status}}">{{t (printf "status.%s" .Status)}}</span>{{if .Health.Level}} {{template "health" .Health}}{{end}}</span>
+      <span class="muted due">{{t "project.due"}}: {{date .Due}}</span></summary>
+    <dl class="summary">
+      <dt>{{t "project.owner"}}</dt><dd>{{.OwnerName}}</dd>
+      <dt>{{t "home.progress"}}</dt><dd>{{if .Total}}{{.Done}}/{{.Total}} {{t "plan.done"}}{{else}}{{t "plan.none"}}{{end}}</dd>
+      {{if .NextTitle}}<dt>{{t "home.next"}}</dt><dd>{{.NextTitle}} · {{date .NextDue}}</dd>{{end}}
+      {{if .Health.Reasons}}<dt>{{t "health.title"}}</dt><dd>{{range .Health.Reasons}}<span class="block">{{template "health_reason" .}}</span>{{end}}</dd>{{end}}
+    </dl>
+    {{if ne $c.Kind "none"}}<p class="actions">{{if eq $c.Kind "burnup"}}<strong class="button secondary">{{t "chart.burnup"}}</strong><a class="button secondary" href="/?projeto={{.ID}}&amp;grafico=burndown#projeto-{{.ID}}">{{t "chart.burndown"}}</a>
+      {{else}}<a class="button secondary" href="/?projeto={{.ID}}#projeto-{{.ID}}">{{t "chart.burnup"}}</a><strong class="button secondary">{{t "chart.burndown"}}</strong>{{end}}</p>
+    {{template "chart_svg" $c}}{{end}}
+    <p><a class="button" href="/projetos/{{.ID}}">{{t "home.open_project"}}</a></p>
+  </details>{{end}}{{else}}<p class="muted">{{t "home.none_projects"}}</p>{{end}}
+  <p><a class="more" href="/projetos">{{t "home.all_projects"}}</a> · <a class="more" href="/travando">{{t "deps.blocked_title"}}</a></p>
+</section>{{end}}
 <div class="grid home">
   <section class="card" id="pendencias">
     <h2>{{t "home.pending"}} <span class="badge">{{.Data.Pending.Total}}</span></h2>
@@ -15,19 +35,6 @@
       </div></li>{{end}}
     </ul>{{else}}<p class="muted">{{t "home.none_pending"}}</p>{{end}}
     <a class="more" href="/meus-itens">{{t "home.all_items"}}</a>
-  </section>
-  <section class="card" id="risco">
-    <h2>{{t "home.risk"}} <span class="badge">{{.Data.Attention.Total}}</span></h2>
-    {{with .Data.Attention.Items}}<ul class="rows">{{range .}}
-      <li><div class="activity">
-        <a class="item" href="/projetos/{{.ID}}">{{.Title}}</a>
-        <span class="muted">{{t "project.due"}}: {{date .Due}}</span>
-        {{if .Health.Level}}<span>{{template "health" .Health}}</span>
-        {{range .Health.Reasons}}<span class="muted">{{template "health_reason" .}}</span>{{end}}
-        {{else}}<span><span class="badge warn">{{t (printf "status.%s" .Status)}}</span></span>{{end}}
-      </div></li>{{end}}
-    </ul>{{else}}<p class="muted">{{t "home.none_risk"}}</p>{{end}}
-    {{if .P.Perms.Has "project.view"}}<a class="more" href="/projetos">{{t "home.all_projects"}}</a> · <a class="more" href="/travando">{{t "deps.blocked_title"}}</a>{{end}}
   </section>
   {{if .P.Perms.Has "project.approve"}}<section class="card" id="aprovacoes">
     <h2>{{t "home.approvals"}} <span class="badge">{{.Data.Approvals.Total}}</span></h2>

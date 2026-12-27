@@ -68,12 +68,12 @@ func mineFlow(t *testing.T, p pools, users auth.PgUsers) {
 		}
 		return titles
 	}
-	attention := func(s project.Store, user int64) *project.Attention {
+	attention := func(s project.Store, user int64) *project.MyProject {
 		t.Helper()
-		items, err := s.NeedsAttention(ctx, user)
+		items, err := s.MyProjects(ctx, as(user))
 		ok(err)
 		for i := range items {
-			if items[i].ID == id {
+			if items[i].ID == id && items[i].Attention() {
 				return &items[i]
 			}
 		}
@@ -93,6 +93,20 @@ func mineFlow(t *testing.T, p pools, users auth.PgUsers) {
 	ok(err)
 	if h := hs[id]; h.Level != project.HealthGreen || h.Done != 25 || h.Planned != 0 {
 		t.Errorf("saúde em dia: %+v", h)
+	}
+	list, err := st.MyProjects(ctx, as(diego))
+	ok(err)
+	found := false
+	for i, m := range list {
+		if m.ID == id {
+			found = m.Done == 1 && m.Total == 4 && m.NextTitle == "b do Diego" && m.NextDue.Format(time.DateOnly) == due
+		}
+		if i > 0 && m.Attention() && !list[i-1].Attention() {
+			t.Error("os que pedem atenção vêm primeiro")
+		}
+	}
+	if !found {
+		t.Errorf("Meus projetos do Diego: %+v", list)
 	}
 	week := project.Store{Pool: p.app, Now: func() time.Time { return time.Now().AddDate(0, 0, 7) }}
 	if a := attention(week, carla); a == nil || a.Health.Level != project.HealthStalled {

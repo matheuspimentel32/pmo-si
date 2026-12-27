@@ -25,6 +25,10 @@ func snapshotFlow(t *testing.T, p pools, users auth.PgUsers) {
 		t.Errorf("fotos de hoje: %d, projetos ativos: %d", n, activeN)
 	}
 	id := int64(count(t, p.app, `SELECT id FROM pmo.projects WHERE title = 'Implantação de MFA na VPN'`))
+	recent, err := st.RecentSnapshots(ctx, []int64{id, 1 << 40})
+	if err != nil || len(recent) != 1 || len(recent[id]) == 0 {
+		t.Errorf("retratos do Início: %+v %v", recent, err)
+	}
 	snaps, err := st.Snapshots(ctx, id)
 	if err != nil || len(snaps) != 21 || !snaps[0].Day.Before(snaps[20].Day) {
 		t.Fatalf("20 fotos do seed mais a de hoje: %d %v", len(snaps), err)

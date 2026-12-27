@@ -62,14 +62,7 @@
   <h2>{{t "chart.title"}}</h2>
   <p class="actions">{{if eq $c.Kind "burnup"}}<strong class="button secondary">{{t "chart.burnup"}}</strong><a class="button secondary" href="?grafico=burndown#andamento">{{t "chart.burndown"}}</a>
     {{else}}<a class="button secondary" href="?grafico=burnup#andamento">{{t "chart.burnup"}}</a><strong class="button secondary">{{t "chart.burndown"}}</strong>{{end}}</p>
-  <ul class="legend">{{range $c.Lines}}<li><svg viewBox="0 0 24 8" width="24" height="8" aria-hidden="true"><path class="line line-{{.Key}}" d="M0 4L24 4"/></svg> {{t (printf "chart.%s" .Key)}}: <strong>{{.Last}}</strong></li>{{end}}</ul>
-  <svg class="chart" viewBox="0 0 {{$c.Width}} {{$c.Height}}" role="img" aria-label="{{t "chart.title"}}">
-    {{range $c.Grid}}<path class="gridline" d="M{{$c.Left}} {{.Y}}L{{$c.Right}} {{.Y}}"/><text class="tick" x="{{$c.Left}}" y="{{.Y}}" dx="-6" dy="4" text-anchor="end">{{.Label}}</text>{{end}}
-    <text class="tick" x="{{$c.Left}}" y="{{$c.Height}}" dy="-8">{{date $c.First}}</text>
-    {{if not ($c.First.Equal $c.End)}}<text class="tick" x="{{$c.Right}}" y="{{$c.Height}}" dy="-8" text-anchor="end">{{date $c.End}}</text>{{end}}
-    {{range $c.Lines}}{{$l := .}}<path class="line line-{{.Key}}" d="{{.Path}}"/>
-    {{range .Dots}}<g class="dot dot-{{$l.Key}}"><title>{{date .Day}} · {{t (printf "chart.%s" $l.Key)}}: {{.Value}}</title><circle class="hit" cx="{{.X}}" cy="{{.Y}}" r="9"/><circle cx="{{.X}}" cy="{{.Y}}" r="3"/></g>{{end}}{{end}}
-  </svg>
+  {{template "chart_svg" $c}}
   <p class="muted">{{t "chart.unit"}}</p>
   <details><summary class="button secondary">{{t "chart.table"}}</summary>
     <div class="table-wrap"><table><thead><tr><th scope="col">{{t "chart.day"}}</th><th scope="col">{{t "chart.total"}}</th><th scope="col">{{t "chart.planned"}}</th><th scope="col">{{t "chart.done"}}</th></tr></thead>

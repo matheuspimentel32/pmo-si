@@ -123,6 +123,13 @@ func accessFlow(t *testing.T, p pools, users auth.PgUsers, creds []seed.Credenti
 	act(secret+" atividade", w.carla)
 	target := w.activities(id)[secret+" atividade"].ID
 
+	for who, in := range map[int64]bool{w.carla: true, w.ana: true, elisa: true, w.diego: false, w.fab: false} { // o Início mostra só 20; aqui vale a lista inteira
+		list, err := w.st.MyProjects(ctx, as(who))
+		w.ok(err)
+		if slices.ContainsFunc(list, func(m project.MyProject) bool { return m.ID == id }) != in {
+			t.Errorf("Meus projetos da pessoa %d: esperado %t", who, in)
+		}
+	}
 	paths := []string{"/", "/projetos", "/projetos?q=segredo", "/relatorios/projetos.csv", "/relatorios/atividades.csv", "/travando", "/meus-itens", "/alertas",
 		"/projetos/" + itoa(openID), "/projetos/" + itoa(openID) + "/exportar", "/projetos/" + itoa(openID) + "/exportar.csv",
 		"/projetos/" + itoa(openID) + "/atividades/" + itoa(openActs["Espera"].ID) + "/dependencias"}

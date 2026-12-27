@@ -47,6 +47,14 @@
 <ul class="lines">{{range .Items}}<li>{{tl $l (printf "notify.event.%s" .Event)}}{{if .Count}}: {{.Count}}{{end}}{{if .ProjectID}}: {{if not .Project}}{{tl $l "notify.restricted"}}{{else if .ActivityID}}<a href="/projetos/{{.ProjectID}}#etapas">{{.Activity}}</a> ({{.Project}}){{else}}<a href="/projetos/{{.ProjectID}}">{{.Project}}</a>{{end}}{{end}}</li>{{end}}</ul>{{end}}
 {{define "jira"}}{{if .URL}}<a href="{{.URL}}" rel="noopener noreferrer" target="_blank">{{.Key}}</a>{{else}}{{.Key}}{{end}}{{end}}
 {{define "pencil"}}<svg class="icon" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" focusable="false"><path d="M3 17l1-4L13.5 3.5a1.4 1.4 0 0 1 2 0l1 1a1.4 1.4 0 0 1 0 2L7 16l-4 1zM12 5l3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>{{end}}
+{{define "chart_svg"}}{{$c := .}}<ul class="legend">{{range $c.Lines}}<li><svg viewBox="0 0 24 8" width="24" height="8" aria-hidden="true"><path class="line line-{{.Key}}" d="M0 4L24 4"/></svg> {{t (printf "chart.%s" .Key)}}: <strong>{{.Last}}</strong></li>{{end}}</ul>
+  <svg class="chart" viewBox="0 0 {{$c.Width}} {{$c.Height}}" role="img" aria-label="{{t "chart.title"}}">
+    {{range $c.Grid}}<path class="gridline" d="M{{$c.Left}} {{.Y}}L{{$c.Right}} {{.Y}}"/><text class="tick" x="{{$c.Left}}" y="{{.Y}}" dx="-6" dy="4" text-anchor="end">{{.Label}}</text>{{end}}
+    <text class="tick" x="{{$c.Left}}" y="{{$c.Height}}" dy="-8">{{date $c.First}}</text>
+    {{if not ($c.First.Equal $c.End)}}<text class="tick" x="{{$c.Right}}" y="{{$c.Height}}" dy="-8" text-anchor="end">{{date $c.End}}</text>{{end}}
+    {{range $c.Lines}}{{$l := .}}<path class="line line-{{.Key}}" d="{{.Path}}"/>
+    {{range .Dots}}<g class="dot dot-{{$l.Key}}"><title>{{date .Day}} · {{t (printf "chart.%s" $l.Key)}}: {{.Value}}</title><circle class="hit" cx="{{.X}}" cy="{{.Y}}" r="9"/><circle cx="{{.X}}" cy="{{.Y}}" r="3"/></g>{{end}}{{end}}
+  </svg>{{end}}
 {{define "history"}}<ul class="rows history">{{$open := .Open}}{{range .Items}}
     <li><span><strong>{{t (printf "history.%s" .Action)}}</strong>
       {{if and .From .To (ne .From .To)}} · {{t (printf "status.%s" .From)}} → {{t (printf "status.%s" .To)}}{{end}}

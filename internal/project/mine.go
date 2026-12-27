@@ -2,6 +2,7 @@ package project
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -77,22 +78,27 @@ func collectMyActivity(row pgx.CollectableRow) (MyActivity, error) {
 	return m, err
 }
 
-// Attention é um projeto parado (pausado ou bloqueado) ou em andamento com saúde diferente de verde.
-type Attention struct {
+// MyProject é um projeto de que a pessoa participa, com o resumo do Início (8.4).
+type MyProject struct {
 	Project
-	Health Health // vazia quando o projeto está pausado ou bloqueado
+	Health      Health // vazia fora de Em andamento
+	Done, Total int    // atividades concluídas e todas
+	NextTitle   string // próxima atividade aberta; vazio = nenhuma
+	NextDue     time.Time
 }
 
-// needsAttention diz se o projeto entra no bloco do Início.
-func needsAttention(p Project, h Health) bool { return p.Status != StatusInProgress || !h.OK() }
+// Attention diz se o projeto pede atenção: pausado, bloqueado ou com saúde diferente de verde.
+func (m MyProject) Attention() bool {
+	return m.Status == StatusPaused || m.Status == StatusBlocked || !m.Health.OK()
+}
 
-// NeedsAttention lista os projetos ativos da pessoa (responsável, aprovadora ou com atividade
-// aberta: D2 = A da 1.5) que precisam de atenção.
-func (s Store) NeedsAttention(ctx context.Context, userID int64) ([]Attention, error) {
-	rows, err := s.Pool.Query(ctx, projectSelect+`WHERE p.status = ANY($2) AND NOT p.archived
-		AND (p.owner_user_id = $1 OR p.approver_user_id = $1 OR EXISTS (SELECT 1 FROM pmo.activities a
-			WHERE a.project_id = p.id AND a.assignee_user_id = $1 AND a.removed_at IS NULL AND a.status <> 'done'))
-		ORDER BY p.due_date, lower(p.title), p.id`, userID, active)
+// MyProjects lista os projetos não encerrados de que a pessoa participa ou para os quais foi adicionada;
+// o root vê todos (S5 do plano F8). Primeiro os que pedem atenção, depois por prazo.
+func (s Store) MyProjects(ctx context.Context, a Actor) ([]MyProject, error) {
+	mine := fill(`({root} OR `+participantSQL+` OR `+addedSQL+`)`, "p", "$1::bigint", "$2::boolean")
+	rows, err := s.Pool.Query(ctx, projectSelect+`WHERE NOT p.archived AND p.status <> ALL($3)
+		AND `+Visible("p", "$1::bigint", "$2::boolean")+` AND `+mine+`
+		ORDER BY p.due_date, lower(p.title), p.id LIMIT $4`, a.ID, a.BreakGlass, closed, MaxList)
 	if err != nil {
 		return nil, err
 	}
@@ -104,11 +110,42 @@ func (s Store) NeedsAttention(ctx context.Context, userID int64) ([]Attention, e
 	if err != nil {
 		return nil, err
 	}
-	var out []Attention
-	for _, p := range projects {
-		if h := healths[p.ID]; needsAttention(p, h) {
-			out = append(out, Attention{Project: p, Health: h})
-		}
+	out := make([]MyProject, len(projects))
+	index := map[int64]int{}
+	ids := make([]int64, len(projects))
+	for i, p := range projects {
+		out[i], index[p.ID], ids[i] = MyProject{Project: p, Health: healths[p.ID]}, i, p.ID
 	}
+	if err := s.fillProgress(ctx, ids, index, out); err != nil {
+		return nil, err
+	}
+	slices.SortStableFunc(out, func(x, y MyProject) int {
+		if x.Attention() == y.Attention() {
+			return 0
+		}
+		if x.Attention() {
+			return -1
+		}
+		return 1
+	})
 	return out, nil
+}
+
+// fillProgress conta as atividades e acha a próxima aberta de cada projeto.
+func (s Store) fillProgress(ctx context.Context, ids []int64, index map[int64]int, out []MyProject) error {
+	rows, err := s.Pool.Query(ctx, `SELECT a.project_id, count(*) FILTER (WHERE a.status = 'done'), count(*),
+		coalesce((array_agg(a.title ORDER BY a.due_date, a.id) FILTER (WHERE a.status <> 'done'))[1], ''),
+		coalesce(min(a.due_date) FILTER (WHERE a.status <> 'done'), 'epoch'::date)
+		FROM pmo.activities a WHERE a.project_id = ANY($1) AND a.removed_at IS NULL GROUP BY a.project_id`, ids)
+	if err != nil {
+		return err
+	}
+	var id int64
+	var m MyProject
+	_, err = pgx.ForEachRow(rows, []any{&id, &m.Done, &m.Total, &m.NextTitle, &m.NextDue}, func() error {
+		p := &out[index[id]]
+		p.Done, p.Total, p.NextTitle, p.NextDue = m.Done, m.Total, m.NextTitle, m.NextDue
+		return nil
+	})
+	return err
 }

@@ -31,12 +31,16 @@ func (m *memProjects) MyActivities(_ context.Context, userID int64) ([]project.M
 		item("Vence amanhã", 21, project.StatusInProgress)}, nil
 }
 
-func (m *memProjects) NeedsAttention(_ context.Context, userID int64) ([]project.Attention, error) {
-	if userID != 3 {
+func (m *memProjects) RecentSnapshots(context.Context, []int64) (map[int64][]project.Snapshot, error) {
+	return map[int64][]project.Snapshot{5: sampleSnapshots()}, nil
+}
+
+func (m *memProjects) MyProjects(_ context.Context, a project.Actor) ([]project.MyProject, error) {
+	if a.ID != 3 {
 		return nil, nil
 	}
-	return []project.Attention{
-		{Project: project.Project{ID: 5, Title: "Vencido <b>", Status: project.StatusInProgress, Due: mineDay(1)}, Health: sampleHealth()},
+	return []project.MyProject{
+		{Project: project.Project{ID: 5, Title: "Vencido <b>", Status: project.StatusInProgress, Due: mineDay(1)}, Health: sampleHealth(), Done: 1, Total: 4, NextTitle: "Listar <i>", NextDue: mineDay(2)},
 		{Project: project.Project{ID: 6, Title: "Em pausa", Status: project.StatusPaused, Due: mineDay(30)}}}, nil
 }
 
@@ -50,9 +54,10 @@ func sampleMine() mineData {
 func sampleHome() homeData {
 	m := &memProjects{}
 	items, _ := m.MyActivities(context.Background(), 3)
-	att, _ := m.NeedsAttention(context.Background(), 3)
+	list, _ := m.MyProjects(context.Background(), project.Actor{ID: 3})
+	mine := block[homeProject]{Total: 2, Items: []homeProject{{list[0], buildChart(sampleSnapshots(), burnup), true}, {MyProject: list[1], Chart: chartData{Kind: noPlan}}}}
 	pend := []project.Pending{{Project: sampleProject(project.StatusPending), AsSubstitute: true}}
-	return homeData{Today: mineDay(20), Pending: newBlock(items), Attention: newBlock(att), Approvals: newBlock(pend)}
+	return homeData{Today: mineDay(20), Pending: newBlock(items), Projects: mine, Approvals: newBlock(pend)}
 }
 
 func wantAll(t *testing.T, body string, wants ...string) {
@@ -101,12 +106,30 @@ func TestHomeBlocks(t *testing.T) {
 	}
 }
 
+// TestHomeProjects: uma linha por projeto; ao expandir, o resumo e o gráfico, e o endereço troca o gráfico.
+func TestHomeProjects(t *testing.T) {
+	e := newEnv(t)
+	c := e.client(t)
+	e.login(t, c, "carla.nunes@example.com")
+	_, body := get(t, c, e.srv.URL+"/")
+	wantAll(t, body, `Meus projetos <span class="badge">2</span>`, `<details class="mine" id="projeto-5">`, "1/4", "Listar &lt;i&gt; · 02/12/2026",
+		`href="/?projeto=5&amp;grafico=burndown#projeto-5"`, `line-done`, `href="/projetos/5"`)
+	if strings.Count(body, `<svg class="chart"`) != 1 {
+		t.Error("projeto sem retrato não tem gráfico")
+	}
+	_, body = get(t, c, e.srv.URL+"/?projeto=5&grafico=burndown")
+	wantAll(t, body, `<details class="mine" id="projeto-5" open>`, `line-left`, `href="/?projeto=5#projeto-5"`)
+	if code, _ := get(t, c, e.srv.URL+"/?projeto=x&grafico=y"); code != http.StatusOK {
+		t.Errorf("parâmetro inválido: %d", code)
+	}
+}
+
 func TestHomeApproverAndEmptyBlocks(t *testing.T) {
 	e := newEnv(t)
 	c := e.client(t)
 	e.login(t, c, "ana.prado@example.com")
 	_, body := get(t, c, e.srv.URL+"/")
-	wantAll(t, body, `id="aprovacoes"`, `href="/aprovacoes#p5"`, "Nada atrasado nem para esta semana.", "Nenhum projeto seu em risco ou parado.")
+	wantAll(t, body, `id="aprovacoes"`, `href="/aprovacoes#p5"`, "Nada atrasado nem para esta semana.", "Você ainda não participa de nenhum projeto.")
 }
 
 func TestMineWithoutProjectView(t *testing.T) {

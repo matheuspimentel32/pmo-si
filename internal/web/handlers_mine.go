@@ -14,11 +14,22 @@ import (
 // Mine é o que as duas telas precisam ler.
 type Mine interface {
 	MyActivities(ctx context.Context, userID int64) ([]project.MyActivity, error)
-	NeedsAttention(ctx context.Context, userID int64) ([]project.Attention, error)
+	MyProjects(ctx context.Context, a project.Actor) ([]project.MyProject, error)
+	RecentSnapshots(ctx context.Context, ids []int64) (map[int64][]project.Snapshot, error)
 }
 
 // homeRows é quantas linhas cada bloco do Início mostra.
 const homeRows = 5
+
+// homeProjects é quantos projetos o Início mostra (8.4). Os demais ficam em Projetos em andamento.
+const homeProjects = 20
+
+// homeProject é uma linha de Meus projetos. O gráfico aparece ao expandir.
+type homeProject struct {
+	project.MyProject
+	Chart chartData
+	Open  bool
+}
 
 // block é um bloco do Início: as primeiras linhas e o total.
 type block[T any] struct {
@@ -33,7 +44,7 @@ func newBlock[T any](items []T) block[T] {
 type homeData struct {
 	Today     time.Time
 	Pending   block[project.MyActivity]
-	Attention block[project.Attention]
+	Projects  block[homeProject]
 	Approvals block[project.Pending]
 }
 
@@ -89,11 +100,9 @@ func (s *Server) homeData(r *http.Request) (homeData, error) {
 		return d, nil
 	}
 	if p.Perms.Has(rbac.ProjectView) {
-		items, err := s.d.Projects.NeedsAttention(r.Context(), p.UserID)
-		if err != nil {
+		if d.Projects, err = s.homeProjects(r); err != nil {
 			return d, err
 		}
-		d.Attention = newBlock(items)
 	}
 	if p.Perms.Has(rbac.ProjectApprove) {
 		items, err := s.d.Projects.Pending(r.Context(), projectActor(r))
@@ -103,4 +112,31 @@ func (s *Server) homeData(r *http.Request) (homeData, error) {
 		d.Approvals = newBlock(items)
 	}
 	return d, nil
+}
+
+// homeProjects monta Meus projetos. ?projeto=5&grafico=burndown abre o projeto 5 com o outro gráfico.
+func (s *Server) homeProjects(r *http.Request) (block[homeProject], error) {
+	items, err := s.d.Projects.MyProjects(r.Context(), projectActor(r))
+	if err != nil {
+		return block[homeProject]{}, err
+	}
+	out := block[homeProject]{Total: len(items)}
+	items = items[:min(len(items), homeProjects)]
+	ids := make([]int64, len(items))
+	for i, p := range items {
+		ids[i] = p.ID
+	}
+	snaps, err := s.d.Projects.RecentSnapshots(r.Context(), ids)
+	if err != nil {
+		return out, err
+	}
+	open, _ := parseID(r.URL.Query().Get("projeto"))
+	for _, p := range items {
+		kind := burnup
+		if p.ID == open && r.URL.Query().Get("grafico") == burndown {
+			kind = burndown
+		}
+		out.Items = append(out.Items, homeProject{p, buildChart(snaps[p.ID], kind), p.ID == open})
+	}
+	return out, nil
 }

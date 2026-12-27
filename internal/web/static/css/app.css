@@ -155,6 +155,16 @@ summary.button { list-style: none; cursor: pointer; }
 .stage .actions form { display: flex; flex-wrap: wrap; gap: .5rem; }
 
 /* Meus itens e Início (1.5) */
+.mine { border-top: 1px solid var(--borda); }
+.mine > summary { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; min-height: 3.25rem; padding: .4rem 0; cursor: pointer; list-style: none; }
+.mine > summary::before { content: "▸"; color: #5a6573; }
+.mine[open] > summary::before { content: "▾"; }
+.mine > summary:hover { background: #f0f4f9; }
+.mine .name { flex: 1 1 14rem; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.mine .due { min-width: 11rem; }
+.mine > :not(summary) { margin-left: 1.25rem; }
+.mine .chart { max-width: 40rem; }
+@media (max-width: 599px) { .mine > :not(summary) { margin-left: 0; } .mine .name { flex-basis: calc(100% - 2.5rem); } }
 .home { align-items: start; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); }
 .item, .more { display: inline-flex; align-items: center; min-height: var(--toque); font-weight: 600; }
 
