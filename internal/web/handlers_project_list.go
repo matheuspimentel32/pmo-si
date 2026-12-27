@@ -74,11 +74,12 @@ func (s *Server) renderProjectList(w http.ResponseWriter, r *http.Request, archi
 // projectListData lê a lista com os filtros da URL. Serve à tela e ao CSV.
 func (s *Server) projectListData(r *http.Request, archived bool) (projectListData, error) {
 	f := listFilter(r, archived)
+	f.Viewer = projectActor(r)
 	items, err := s.d.Projects.List(r.Context(), f)
 	if err != nil {
 		return projectListData{}, err
 	}
-	owners, err := s.d.Projects.ListOwners(r.Context(), archived)
+	owners, err := s.d.Projects.ListOwners(r.Context(), f.Viewer, archived)
 	if err != nil {
 		return projectListData{}, err
 	}

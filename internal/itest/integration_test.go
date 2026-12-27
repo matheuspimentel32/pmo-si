@@ -248,6 +248,7 @@ func TestIntegration(t *testing.T) {
 	t.Run("rascunho restrito (7.5)", func(t *testing.T) { draftFlow(t, p, users, creds) })
 	t.Run("risco (7.4)", func(t *testing.T) { riskFlow(t, p, users) })
 	t.Run("ficha, evidência e importação (F6)", func(t *testing.T) { phase6Flow(t, p, users) })
+	t.Run("acesso por projeto (8.3)", func(t *testing.T) { accessFlow(t, p, users, creds) })
 }
 
 // identityFlow cobre o plano F1.1b §6: mudança e evento juntos, regras P1, P3, P4 e o aviso da D4.

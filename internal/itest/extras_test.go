@@ -58,7 +58,7 @@ func extrasFlow(t *testing.T, p pools, users auth.PgUsers) {
 	}
 	in.Jira = ""
 	w.ok(w.st.UpdateActivity(ctx, as(w.carla), id, act.ID, act.Version, in))
-	if h, err := w.st.History(ctx, id); err != nil || h[len(h)-1].Changes[0] != (project.Change{Field: "jira", From: "SEC-13", To: "—"}) {
+	if h, err := w.st.History(ctx, w.root, id); err != nil || h[len(h)-1].Changes[0] != (project.Change{Field: "jira", From: "SEC-13", To: "—"}) {
 		t.Errorf("histórico da retirada: %v", err)
 	}
 	mustFail(t, p.app, "chave fora do formato", `UPDATE pmo.projects SET jira_key = 'javascript:x' WHERE id = $1`, id)

@@ -39,6 +39,7 @@ type ListFilter struct {
 	Status   string
 	OwnerID  int64
 	Text     string // busca (7.1); passe por CleanSearch
+	Viewer   Actor  // quem lê; vazio = só projetos abertos (8.3)
 }
 
 // MaxSearch é o tamanho máximo do texto da busca (7.1, S5).
@@ -79,8 +80,9 @@ func (s Store) List(ctx context.Context, f ListFilter) ([]Project, error) {
 		AND NOT EXISTS (SELECT 1 FROM unnest($4::text[]) AS word
 			WHERE strpos(translate(lower(concat_ws(' ', p.title, p.objective, p.jira_key)), $5, $6),
 				translate(lower(word), $5, $6)) = 0)
+		AND `+Visible("p", "$7::bigint", "$8::boolean")+`
 		ORDER BY p.due_date, p.id LIMIT `+strconv.Itoa(MaxList),
-		f.Archived, f.Status, f.OwnerID, strings.Fields(f.Text), foldFrom, foldTo)
+		f.Archived, f.Status, f.OwnerID, strings.Fields(f.Text), foldFrom, foldTo, f.Viewer.ID, f.Viewer.BreakGlass)
 	if err != nil {
 		return nil, err
 	}
@@ -88,10 +90,11 @@ func (s Store) List(ctx context.Context, f ListFilter) ([]Project, error) {
 }
 
 // ListOwners lista os responsáveis dos projetos da lista, para o filtro.
-func (s Store) ListOwners(ctx context.Context, archived bool) ([]Person, error) {
+func (s Store) ListOwners(ctx context.Context, viewer Actor, archived bool) ([]Person, error) {
 	rows, err := s.Pool.Query(ctx, `SELECT DISTINCT u.id, u.display_name, lower(u.display_name)
 		FROM pmo.projects p JOIN pmo.users u ON u.id = p.owner_user_id
-		WHERE p.archived = $1 AND p.status <> 'draft' ORDER BY lower(u.display_name)`, archived)
+		WHERE p.archived = $1 AND p.status <> 'draft' AND `+Visible("p", "$2::bigint", "$3::boolean")+`
+		ORDER BY lower(u.display_name)`, archived, viewer.ID, viewer.BreakGlass)
 	if err != nil {
 		return nil, err
 	}
@@ -123,6 +126,9 @@ func (s Store) Allowed(ctx context.Context, a Actor, p Project) (map[string]bool
 	who := decider{actor: a, hasApprove: m.hasApprove, isSubstitute: m.isSubstitute}
 	if checkDecision(who, p.state().people, p.Status) == nil {
 		out[AllowDecide] = true
+	}
+	if checkAccess(m, p.state()) == nil {
+		out[AllowAccess] = true
 	}
 	return out, nil
 }

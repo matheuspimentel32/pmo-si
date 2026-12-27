@@ -24,7 +24,7 @@
 </section>
 {{end}}
 <section class="card">
-  <p><strong class="badge st-{{$p.Status}}">{{t (printf "status.%s" $p.Status)}}</strong>{{if $p.Archived}} <span class="badge warn">{{t "project.archived"}}</span>{{end}}</p>
+  <p><strong class="badge st-{{$p.Status}}">{{t (printf "status.%s" $p.Status)}}</strong>{{if $p.Archived}} <span class="badge warn">{{t "project.archived"}}</span>{{end}}{{template "restricted" $p.Restricted}}</p>
   {{with $d.Health}}{{if .Level}}<div class="health">
     <p>{{t "health.title"}}: {{template "health" .}}</p>
     {{if .Reasons}}<ul>{{range .Reasons}}<li>{{template "health_reason" .}}</li>{{end}}</ul>{{end}}
@@ -40,6 +40,14 @@
     <dt>{{t "project.slip"}}</dt><dd>{{$s := $p.Slip}}{{if gt $s 0}}<strong>+{{$s}} {{t "project.slip.days"}}</strong>{{else if lt $s 0}}{{$s}} {{t "project.slip.days"}}{{else}}{{t "project.slip.on_time"}}{{end}}</dd>{{end}}
     {{if $p.JiraKey}}<dt>{{t "jira.key"}}</dt><dd>{{template "jira" (jira $d.JiraBase $p.JiraKey)}}</dd>{{end}}
   </dl>
+</section>
+<section class="card" id="acesso">
+  <h2>{{t "access.title"}}</h2>
+  <p>{{if $p.Restricted}}{{t "access.restricted_hint"}}{{else}}{{t "access.open_hint"}}{{end}}</p>
+  {{if $d.Access}}<ul class="rows">{{range $d.Access}}
+    <li><span>{{.Name}} <span class="badge">{{if .IsGroup}}{{t "access.group"}}{{else}}{{t "access.person"}}{{end}}</span></span><span class="muted">{{t (printf "access.value.%s" .Level)}}</span></li>{{end}}
+  </ul>{{if not $p.Baseline}}<p class="muted">{{t "access.after_approval"}}</p>{{end}}{{end}}
+  {{if $d.CanAccess}}<p><a class="button secondary" href="/projetos/{{$p.ID}}/acesso">{{template "pencil"}}{{t "access.change"}}</a></p>{{end}}
 </section>
 <section class="card" id="risco">
   <h2>{{t "risk.title"}}</h2>
@@ -84,7 +92,7 @@
             {{if .Late}}<span class="badge late">{{t "activity.late"}}</span>{{end}}
             {{if .AfterDue}}<span class="badge warn">{{t "activity.after_due"}}</span>{{end}}</span>
           <span class="muted">{{.AssigneeName}} · {{date .Due}}{{if gt .Weight 1}} · {{t "activity.weight"}}: {{.Weight}}{{end}}{{if .JiraKey}} · {{template "jira" (jira $d.JiraBase .JiraKey)}}{{end}}</span>
-          {{range .Waiting}}<span><span class="badge warn">{{t "deps.waiting_for"}}</span> {{.Target}} · {{t "deps.ball"}}: {{if eq .State "orphan"}}{{t "deps.state.orphan"}}{{else}}{{.Ball}}{{end}}</span>{{end}}
+          {{range .Waiting}}<span><span class="badge warn">{{t "deps.waiting_for"}}</span> {{if .Hidden}}{{t "access.value.hidden"}}{{else}}{{.Target}} · {{t "deps.ball"}}: {{if eq .State "orphan"}}{{t "deps.state.orphan"}}{{else}}{{.Ball}}{{end}}{{end}}</span>{{end}}
           {{range .Evidence}}{{template "evidence" (evidence $p.ID .)}}{{else}}{{if eq .Activity.Status "done"}}<span class="muted">{{t "evidence.none"}}</span>{{end}}{{end}}
         </div>
         {{if or .CanStatus $pl.CanEdit .HasDeps}}<div class="activity-actions">

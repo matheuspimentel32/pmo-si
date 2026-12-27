@@ -35,6 +35,7 @@ type memProjects struct {
 	details    project.Details
 	risk       project.Risk // respostas do projeto 5
 	mineUsers  []int64      // usuários consultados por MyActivities (1.5)
+	restricted bool         // projeto 5 restrito (8.3)
 }
 
 func samplePeople() []project.Person {
@@ -105,7 +106,7 @@ func (m *memProjects) Get(_ context.Context, id int64) (project.Project, bool, e
 		st = project.StatusDraft
 	}
 	p := sampleProject(st)
-	p.Risk = m.risk
+	p.Risk, p.Restricted = m.risk, m.restricted
 	return p, true, nil
 }
 func (m *memProjects) Drafts(context.Context, int64) ([]project.Project, error) {
@@ -130,7 +131,7 @@ func (m *memProjects) AddComment(_ context.Context, a project.Actor, id int64, b
 func (m *memProjects) RemoveComment(_ context.Context, a project.Actor, id, item int64) error {
 	return m.record(projCall{Op: "comment_remove", Actor: a, ID: id, Arg: strconv.FormatInt(item, 10)})
 }
-func (m *memProjects) History(context.Context, int64) ([]project.HistoryEntry, error) {
+func (m *memProjects) History(context.Context, project.Actor, int64) ([]project.HistoryEntry, error) {
 	return sampleHistory(), nil
 }
 func (m *memProjects) Create(_ context.Context, a project.Actor, in project.Input, submit bool) (int64, error) {
@@ -522,7 +523,7 @@ func (m *memProjects) List(_ context.Context, f project.ListFilter) ([]project.P
 	waiting.ID = 7
 	return []project.Project{late, waiting}, nil
 }
-func (m *memProjects) ListOwners(context.Context, bool) ([]project.Person, error) {
+func (m *memProjects) ListOwners(context.Context, project.Actor, bool) ([]project.Person, error) {
 	return samplePeople(), nil
 }
 
@@ -532,6 +533,9 @@ func (m *memProjects) Allowed(_ context.Context, a project.Actor, p project.Proj
 	if p.Status != project.StatusInProgress {
 		out[project.AllowDecide] = p.Status == project.StatusPending && a.ID == p.ApproverID
 		return out, nil
+	}
+	if a.ID == 3 || a.ID == 1 || a.BreakGlass {
+		out[project.AllowAccess] = true
 	}
 	if a.ID == 3 || a.BreakGlass {
 		out["pause"], out["block"], out["complete"], out["change_due"] = true, true, true, true

@@ -6,8 +6,8 @@
 <section class="card">
   <h2>{{t "deps.waiting_for"}}</h2>
   {{if $d.Deps}}<ul class="rows">{{range $d.Deps}}
-    <li><div class="activity"><strong>{{.Target}}</strong>
-      <span class="muted">{{t (printf "deps.kind.%s" .Kind)}} · {{t "deps.ball"}}: {{.Ball}}</span>
+    <li><div class="activity"><strong>{{if .Hidden}}{{t "access.value.hidden"}}{{else}}{{.Target}}{{end}}</strong>
+      <span class="muted">{{t (printf "deps.kind.%s" .Kind)}}{{if not .Hidden}} · {{t "deps.ball"}}: {{.Ball}}{{end}}</span>
       {{with .Note}}<span class="text">{{.}}</span>{{end}}
       <span>{{template "dep_state" .State}}</span></div>
       <div class="activity-actions">

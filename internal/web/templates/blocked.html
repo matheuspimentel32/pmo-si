@@ -6,8 +6,8 @@
     <thead><tr><th scope="col">{{t "deps.stuck"}}</th><th scope="col">{{t "deps.waiting_for"}}</th><th scope="col">{{t "deps.ball"}}</th><th scope="col">{{t "deps.since"}}</th><th scope="col">{{t "activity.due"}}</th></tr></thead>
     <tbody>{{range .Data}}<tr>
       <td><a href="/projetos/{{.OwnProjectID}}/atividades/{{.ActivityID}}/dependencias">{{.Activity}}</a><span class="muted block">{{.OwnProject}} · {{.Assignee}}</span></td>
-      <td><span class="label">{{t "deps.waiting_for"}}: </span>{{if .ProjectID}}<a href="/projetos/{{.ProjectID}}">{{.Target}}</a>{{else}}{{.Target}}{{end}} <span class="muted block">{{t (printf "deps.kind.%s" .Kind)}}</span></td>
-      <td><span class="label">{{t "deps.ball"}}: </span>{{if eq .State "orphan"}}{{template "dep_state" .State}}{{else}}<strong>{{.Ball}}</strong>{{end}}</td>
+      <td><span class="label">{{t "deps.waiting_for"}}: </span>{{if .ProjectID}}<a href="/projetos/{{.ProjectID}}">{{.Target}}</a>{{else if .Hidden}}{{t "access.value.hidden"}}{{else}}{{.Target}}{{end}} <span class="muted block">{{t (printf "deps.kind.%s" .Kind)}}</span></td>
+      <td><span class="label">{{t "deps.ball"}}: </span>{{if eq .State "orphan"}}{{template "dep_state" .State}}{{else if .Hidden}}<span class="muted">—</span>{{else}}<strong>{{.Ball}}</strong>{{end}}</td>
       <td><span class="label">{{t "deps.since"}}: </span>{{date .Since}}</td>
       <td><span class="label">{{t "activity.due"}}: </span>{{date .Due}}</td>
     </tr>{{end}}</tbody></table>

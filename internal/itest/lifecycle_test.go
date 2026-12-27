@@ -112,7 +112,7 @@ func lifecycleFlow(t *testing.T, p pools, users auth.PgUsers) {
 		if pr.Due.Format(time.DateOnly) != newDue || pr.Baseline == nil || !pr.Baseline.Equal(*base) || pr.Slip() <= 0 {
 			t.Errorf("prazo %s, linha de base %v, escorregamento %d", pr.Due.Format(time.DateOnly), pr.Baseline, pr.Slip())
 		}
-		hist, err := st.History(ctx, id)
+		hist, err := st.History(ctx, project.Actor{BreakGlass: true}, id)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -177,7 +177,7 @@ func lifecycleFlow(t *testing.T, p pools, users auth.PgUsers) {
 		if !inList(false, project.ListFilter{}) {
 			t.Error("desarquivado volta à lista ativa")
 		}
-		owners, err := st.ListOwners(ctx, false)
+		owners, err := st.ListOwners(ctx, project.Actor{BreakGlass: true}, false)
 		if err != nil || len(owners) == 0 {
 			t.Errorf("responsáveis do filtro: %v %v", owners, err)
 		}

@@ -20,6 +20,8 @@
     {{with $p.Baseline}}<dt>{{t "project.baseline"}}</dt><dd>{{date .}}</dd>
     <dt>{{t "report.slip_days"}}</dt><dd>{{$p.Slip}}</dd>{{end}}
     {{if $p.JiraKey}}<dt>{{t "jira.key"}}</dt><dd>{{template "jira" (jira $d.JiraBase $p.JiraKey)}}</dd>{{end}}
+    <dt>{{t "access.visibility"}}</dt><dd>{{if $p.Restricted}}{{t "access.value.restricted"}}{{else}}{{t "access.value.open"}}{{end}}</dd>
+    {{if $d.Access}}<dt>{{t "access.list"}}</dt><dd>{{range $d.Access}}<span class="block">{{.Name}} · {{t (printf "access.value.%s" .Level)}}</span>{{end}}</dd>{{end}}
     {{if $d.Health.HasPlan}}<dt>{{t "health.done"}}</dt><dd>{{$d.Health.Done}}%</dd><dt>{{t "health.planned"}}</dt><dd>{{$d.Health.Planned}}%</dd>{{end}}
   </dl>
 </section>
@@ -39,7 +41,7 @@
     <li><div class="activity"><strong>{{.Title}}</strong>
       <span><span class="badge">{{t (printf "activity.status.%s" .Activity.Status)}}</span>{{if .Late}} <span class="badge late">{{t "activity.late"}}</span>{{end}}</span>
       <span class="muted">{{.AssigneeName}} · {{date .Due}} · {{t "activity.weight"}}: {{.Weight}}{{if .JiraKey}} · {{.JiraKey}}{{end}}</span>
-      {{range .Deps}}<span>{{t "deps.waiting_for"}}: {{.Target}} · {{t "deps.ball"}}: {{.Ball}} · {{t (printf "deps.state.%s" .State)}}</span>{{end}}
+      {{range .Deps}}<span>{{t "deps.waiting_for"}}: {{if .Hidden}}{{t "access.value.hidden"}}{{else}}{{.Target}} · {{t "deps.ball"}}: {{.Ball}}{{end}} · {{t (printf "deps.state.%s" .State)}}</span>{{end}}
       {{range .Evidence}}{{template "evidence" (evprint .)}}{{else}}{{if eq .Activity.Status "done"}}<span class="muted">{{t "evidence.none"}}</span>{{end}}{{end}}</div></li>{{else}}<li class="muted">{{t "stage.empty"}}</li>{{end}}
   </ul>{{else}}<p class="muted">{{t "plan.none"}}</p>{{end}}
 </section>

@@ -102,7 +102,7 @@ func (s *Server) buildPlan(r *http.Request, p project.Project, e planError) (pla
 	if err != nil {
 		return v, err
 	}
-	deps, err := s.d.Projects.Dependencies(r.Context(), p.ID)
+	deps, err := s.d.Projects.Dependencies(r.Context(), projectActor(r), p.ID)
 	if err != nil {
 		return v, err
 	}

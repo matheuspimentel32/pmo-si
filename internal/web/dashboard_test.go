@@ -10,7 +10,7 @@ import (
 	"pmo-si/internal/project"
 )
 
-func (m *memProjects) ActivityReport(context.Context) ([]project.MyActivity, error) {
+func (m *memProjects) ActivityReport(context.Context, project.Actor) ([]project.MyActivity, error) {
 	return []project.MyActivity{{Activity: project.Activity{Title: "=1+1", AssigneeName: "Ana; Prado", Due: mineDay(1),
 		Status: project.ActivityTodo, Weight: 3}, ProjectTitle: "@projeto", ProjectStatus: project.StatusInProgress}}, nil
 }
@@ -100,7 +100,7 @@ func TestCSVReports(t *testing.T) {
 	}
 	wantAll(t, body, `'@projeto;Em andamento;'=1+1;"Ana; Prado";01/12/2026;A fazer;Sim;3`)
 	_, body = get(t, c, e.srv.URL+"/relatorios/projetos.csv?status=in_progress&health=red&owner=3")
-	wantAll(t, body, "Em andamento;Em risco;", ";31/03/2027;12;\r\n")
+	wantAll(t, body, "Em andamento;Em risco;", ";31/03/2027;12;;Aberto\r\n")
 	if f := e.proj.lastFilter; f.Status != "in_progress" || f.OwnerID != 3 {
 		t.Errorf("o CSV usa os filtros da lista: %+v", f)
 	}

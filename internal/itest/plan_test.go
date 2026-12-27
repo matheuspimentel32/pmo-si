@@ -59,7 +59,7 @@ func planFlow(t *testing.T, p pools, users auth.PgUsers) {
 	}
 	last := func(t *testing.T, id int64) project.HistoryEntry {
 		t.Helper()
-		h, err := st.History(ctx, id)
+		h, err := st.History(ctx, project.Actor{BreakGlass: true}, id)
 		ok(t, "histórico", err)
 		return h[len(h)-1]
 	}

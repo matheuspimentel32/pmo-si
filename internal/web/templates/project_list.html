@@ -38,7 +38,7 @@
       <th scope="col">{{t "project.slip"}}</th>
     </tr></thead>
     <tbody>{{range $d.Items}}<tr>
-      <td><a href="/projetos/{{.ID}}">{{.Title}}</a></td>
+      <td><a href="/projetos/{{.ID}}">{{.Title}}</a>{{template "restricted" .Restricted}}</td>
       <td><span class="label">{{t "list.status"}}: </span><span class="badge st-{{.Status}}">{{t (printf "status.%s" .Status)}}</span></td>
       {{if not $d.Archived}}<td><span class="label">{{t "health.title"}}: </span>{{if .Health.Level}}{{template "health" .Health}}{{else}}<span class="muted">—</span>{{end}}</td>{{end}}
       <td><span class="label">{{t "project.owner"}}: </span>{{.OwnerName}}</td>

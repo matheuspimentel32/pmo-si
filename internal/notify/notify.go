@@ -185,11 +185,11 @@ func (s Store) daily(ctx context.Context, today time.Time) error {
 	return err
 }
 
-// portfolio conta os projetos ativos por saúde e os parados por decisão.
-func (s Store) portfolio(ctx context.Context) ([]Item, error) {
+// portfolio conta, entre os projetos que viewer pode abrir, os ativos por saúde e os parados por decisão.
+func (s Store) portfolio(ctx context.Context, viewer project.Actor) ([]Item, error) {
 	p := s.Projects
 	p.Now = s.Now
-	list, err := p.List(ctx, project.ListFilter{})
+	list, err := p.List(ctx, project.ListFilter{Viewer: viewer})
 	if err != nil {
 		return nil, err
 	}
@@ -214,21 +214,43 @@ func (s Store) portfolio(ctx context.Context) ([]Item, error) {
 	return out, nil
 }
 
-// weekly: resumo do portfólio para quem aprova projetos, uma vez por semana.
+// weekly: resumo do portfólio para quem aprova projetos, uma vez por semana. Cada pessoa recebe a conta só
+// dos projetos que ela pode abrir: o total não revela que existe projeto restrito (8.3).
 func (s Store) weekly(ctx context.Context, today time.Time) error {
-	items, err := s.portfolio(ctx)
-	if err != nil || len(items) == 0 {
+	monday := today.AddDate(0, 0, -((int(today.Weekday()) + 6) % 7)).Format(time.DateOnly)
+	rows, err := s.Pool.Query(ctx, `SELECT u.id, `+prefLang+` FROM pmo.users u`+prefJoin+`
+		WHERE coalesce(np.weekly, true) AND `+project.HasPerm("u.id", "'project.approve'")+`
+		AND NOT EXISTS (SELECT 1 FROM pmo.outbox o WHERE o.dedupe_key = 'weekly:' || $1::text || ':' || u.id) ORDER BY u.id`, monday)
+	if err != nil {
 		return err
 	}
-	monday := today.AddDate(0, 0, -((int(today.Weekday()) + 6) % 7))
-	_, err = s.Pool.Exec(ctx, `INSERT INTO pmo.outbox (channel, user_id, kind, lang, items, dedupe_key)
-		SELECT 'email', u.id, 'weekly', `+prefLang+`, $1, 'weekly:' || $2::text || ':' || u.id FROM pmo.users u`+prefJoin+`
-		WHERE coalesce(np.weekly, true) AND `+project.HasPerm("u.id", "'project.approve'")+`
-		ON CONFLICT (dedupe_key) DO NOTHING`, items, monday.Format(time.DateOnly))
-	return err
+	type recipient struct {
+		ID   int64
+		Lang string
+	}
+	people, err := pgx.CollectRows(rows, pgx.RowToStructByPos[recipient])
+	if err != nil {
+		return err
+	}
+	for _, p := range people {
+		items, err := s.portfolio(ctx, project.Actor{ID: p.ID})
+		if err != nil {
+			return err
+		}
+		if len(items) == 0 {
+			continue
+		}
+		if _, err := s.Pool.Exec(ctx, `INSERT INTO pmo.outbox (channel, user_id, kind, lang, items, dedupe_key)
+			VALUES ('email', $1, 'weekly', $2, $3, 'weekly:' || $4::text || ':' || $1::bigint)
+			ON CONFLICT (dedupe_key) DO NOTHING`, p.ID, p.Lang, items, monday); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // team: uma mensagem por dia no canal da equipe, só quando há novidade. Sem nomes nem motivos.
+// Projeto restrito não vai para o canal (S3 do plano F8).
 func (s Store) team(ctx context.Context, today time.Time) error {
 	key := "team:" + today.Format(time.DateOnly)
 	var skip bool
@@ -240,6 +262,7 @@ func (s Store) team(ctx context.Context, today time.Time) error {
 		return err
 	}
 	rows, err := s.Pool.Query(ctx, `SELECT 'team_' || h.action, h.project_id FROM pmo.project_history h
+		JOIN pmo.projects p ON p.id = h.project_id AND NOT p.restricted
 		WHERE h.occurred_at > $1 AND h.action IN ('approve', 'block', 'complete', 'cancel') AND h.to_status <> h.from_status
 		ORDER BY h.occurred_at, h.id LIMIT 50`, since)
 	if err != nil {
@@ -261,7 +284,7 @@ func (s Store) team(ctx context.Context, today time.Time) error {
 // --- leitura -----------------------------------------------------------------
 
 // Messages lista as mensagens mais recentes; userID 0 = todas (tela da Administração). viewer é quem
-// está lendo: título de rascunho de que ele não participa não aparece (plano F7.5, S3).
+// está lendo: título de projeto que ele não pode abrir não aparece (planos F7.5 e F8).
 func (s Store) Messages(ctx context.Context, viewer project.Actor, userID int64, limit int) ([]Message, error) {
 	rows, err := s.Pool.Query(ctx, `SELECT o.id, o.channel, coalesce(u.display_name, ''), o.kind, o.lang, o.items, o.created_at
 		FROM pmo.outbox o LEFT JOIN pmo.users u ON u.id = o.user_id
@@ -289,18 +312,16 @@ func (s Store) fillTitles(ctx context.Context, viewer project.Actor, ms []Messag
 		}
 	}
 	titles := map[string]string{}
-	const people = `, p.status, p.requester_user_id, p.owner_user_id, p.approver_user_id FROM pmo.projects p `
-	rows, err := s.Pool.Query(ctx, `SELECT 'p' || p.id, p.title`+people+`WHERE p.id = ANY($1)
-		UNION ALL SELECT 'a' || a.id, a.title`+people+`JOIN pmo.activities a ON a.project_id = p.id WHERE a.id = ANY($2)`, pids, aids)
+	seen := ` AND ` + project.Visible("p", "$3::bigint", "$4::boolean")
+	rows, err := s.Pool.Query(ctx, `SELECT 'p' || p.id, p.title FROM pmo.projects p WHERE p.id = ANY($1)`+seen+`
+		UNION ALL SELECT 'a' || a.id, a.title FROM pmo.projects p JOIN pmo.activities a ON a.project_id = p.id
+		WHERE a.id = ANY($2)`+seen, pids, aids, viewer.ID, viewer.BreakGlass)
 	if err != nil {
 		return err
 	}
 	var key, title string
-	var p project.Project
-	if _, err := pgx.ForEachRow(rows, []any{&key, &title, &p.Status, &p.RequesterID, &p.OwnerID, &p.ApproverID}, func() error {
-		if p.VisibleTo(viewer) {
-			titles[key] = title
-		}
+	if _, err := pgx.ForEachRow(rows, []any{&key, &title}, func() error {
+		titles[key] = title
 		return nil
 	}); err != nil {
 		return err

@@ -33,6 +33,7 @@ type exportData struct {
 	History     []project.HistoryEntry
 	Comments    []project.Comment
 	JiraBase    string
+	Access      []project.AccessEntry
 	At          time.Time
 	By          string
 }
@@ -52,7 +53,7 @@ func (s *Server) loadExport(r *http.Request, p project.Project) (exportData, err
 	if err != nil {
 		return d, err
 	}
-	deps, err := s.d.Projects.Dependencies(ctx, p.ID)
+	deps, err := s.d.Projects.Dependencies(ctx, projectActor(r), p.ID)
 	if err != nil {
 		return d, err
 	}
@@ -60,7 +61,7 @@ func (s *Server) loadExport(r *http.Request, p project.Project) (exportData, err
 	if err != nil {
 		return d, err
 	}
-	if d.History, err = s.d.Projects.History(ctx, p.ID); err != nil {
+	if d.History, err = s.d.Projects.History(ctx, projectActor(r), p.ID); err != nil {
 		return d, err
 	}
 	if d.Comments, err = s.d.Projects.Comments(ctx, p.ID, 0); err != nil {
@@ -70,6 +71,9 @@ func (s *Server) loadExport(r *http.Request, p project.Project) (exportData, err
 		if d.JiraBase, err = s.d.Settings.GetJira(ctx); err != nil {
 			return d, err
 		}
+	}
+	if d.Access, err = s.d.Projects.Access(ctx, p.ID); err != nil {
+		return d, err
 	}
 	d.Total, d.Done = plan.Count()
 	running, today := project.IsActive(p.Status), project.Today(s.d.Now())
@@ -148,6 +152,10 @@ func exportRows(t func(string) string, lang string, d exportData) [][]string {
 		add(info, "", "report.slip_days", strconv.Itoa(p.Slip()))
 	}
 	add(info, "", "jira.key", p.JiraKey)
+	add(info, "", "access.visibility", t("access.value."+visibilityKey(p.Restricted)))
+	for _, e := range d.Access {
+		add("access.title", e.Name, "access.level", t("access.value."+e.Level))
+	}
 	if d.Health.Level != "" {
 		add(info, "", "health.title", t("health."+d.Health.Level))
 		for _, why := range d.Health.Reasons {
@@ -206,6 +214,10 @@ func exportActivityRows(t func(string) string, lang, stage string, a exportActiv
 	put("activity.weight", strconv.Itoa(a.Weight))
 	put("jira.key", a.JiraKey)
 	for _, dep := range a.Deps {
+		if dep.Hidden {
+			put("deps.waiting_for", t("access.value.hidden")+" · "+t("deps.state."+dep.State))
+			continue
+		}
 		put("deps.waiting_for", dep.Target+" · "+t("deps.ball")+": "+dep.Ball+" · "+t("deps.state."+dep.State))
 	}
 	for _, e := range a.Evidence {
@@ -217,6 +229,14 @@ func exportActivityRows(t func(string) string, lang, stage string, a exportActiv
 			put("evidence.file", e.FileName+" · "+strconv.Itoa(e.KB())+" KB · SHA-256 "+e.SHA256+" · "+by)
 		}
 	}
+}
+
+// visibilityKey é o final da chave do dicionário da visibilidade.
+func visibilityKey(restricted bool) string {
+	if restricted {
+		return "restricted"
+	}
+	return "open"
 }
 
 // detailText escreve a resposta de uma seção: o texto, "Não se aplica" ou "Não informado".
@@ -275,9 +295,15 @@ func historyText(t func(string) string, lang string, h project.HistoryEntry) str
 		put(v)
 	}
 	for _, c := range h.Changes {
-		v := c.To
-		if c.From != "" {
-			v = c.From + " → " + v
+		from, v := c.From, c.To
+		if c.Coded {
+			v = t("access.value." + v)
+			if from != "" {
+				from = t("access.value." + from)
+			}
+		}
+		if from != "" {
+			v = from + " → " + v
 		}
 		put(t("history.field."+c.Field) + ": " + v)
 	}

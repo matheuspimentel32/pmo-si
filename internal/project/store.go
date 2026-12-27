@@ -80,6 +80,7 @@ type Project struct {
 	CreatedAt     time.Time
 	JiraKey       string // ticket opcional (3.4)
 	Risk          Risk   // respostas de risco (7.4); vazio = não informado
+	Restricted    bool   // só participantes e quem foi adicionado (8.3)
 }
 
 // Slip é quanto o prazo escorregou, em dias: prazo atual − linha de base (D4 = A).
@@ -124,7 +125,11 @@ type HistoryEntry struct {
 }
 
 // Change é um campo que mudou. Field é o final da chave do dicionário (history.field.*); From pode ser vazio.
-type Change struct{ Field, From, To string }
+// Coded: From e To são códigos do dicionário (access.value.*), não texto.
+type Change struct {
+	Field, From, To string
+	Coded           bool
+}
 
 // SubstituteRow é um aprovador e o substituto atual dele (se houver).
 type SubstituteRow struct {
@@ -205,7 +210,7 @@ func (s Store) Approvers(ctx context.Context) ([]Person, error) {
 const projectSelect = `SELECT p.id, p.title, p.objective, p.requester_user_id, rq.display_name,
 	p.owner_user_id, ow.display_name, p.approver_user_id, ap.display_name,
 	p.due_date, p.baseline_due_date, p.status, p.archived, p.created_at, coalesce(p.jira_key, ''),
-	p.risk_data, p.risk_vendor, p.risk_access
+	p.risk_data, p.risk_vendor, p.risk_access, p.restricted
 	FROM pmo.projects p
 	JOIN pmo.users rq ON rq.id = p.requester_user_id
 	JOIN pmo.users ow ON ow.id = p.owner_user_id
@@ -215,7 +220,7 @@ func scanProject(row pgx.Row, p *Project) error {
 	var data, vendor, access *bool
 	err := row.Scan(&p.ID, &p.Title, &p.Objective, &p.RequesterID, &p.RequesterName,
 		&p.OwnerID, &p.OwnerName, &p.ApproverID, &p.ApproverName,
-		&p.Due, &p.Baseline, &p.Status, &p.Archived, &p.CreatedAt, &p.JiraKey, &data, &vendor, &access)
+		&p.Due, &p.Baseline, &p.Status, &p.Archived, &p.CreatedAt, &p.JiraKey, &data, &vendor, &access, &p.Restricted)
 	p.Risk = riskFrom(data, vendor, access)
 	return err
 }
@@ -267,16 +272,23 @@ func (s Store) Pending(ctx context.Context, a Actor) ([]Pending, error) {
 	})
 }
 
-// History lista o histórico do projeto, do mais antigo ao mais novo.
-func (s Store) History(ctx context.Context, projectID int64) ([]HistoryEntry, error) {
+// History lista o histórico do projeto, do mais antigo ao mais novo. O nome de item de projeto que
+// viewer não pode abrir não aparece (S4 do plano F8).
+func (s Store) History(ctx context.Context, viewer Actor, projectID int64) ([]HistoryEntry, error) {
 	rows, err := s.Pool.Query(ctx, `SELECT h.occurred_at, u.display_name, h.break_glass, h.action,
 		coalesce(h.from_status, ''), coalesce(h.to_status, ''), coalesce(h.reason, ''),
 		coalesce(h.detail->>'as_substitute', '') = 'true',
-		h.detail, coalesce(uf.display_name, ''), coalesce(ut.display_name, ''), h.id
+		h.detail, coalesce(uf.display_name, ''), coalesce(ut.display_name, ''),
+		coalesce(au.display_name, ag.name, ''), dp.id IS NOT NULL AND NOT `+Visible("dp", "$2::bigint", "$3::boolean")+`, h.id
 		FROM pmo.project_history h JOIN pmo.users u ON u.id = h.actor_user_id
 		LEFT JOIN pmo.users uf ON uf.id = (h.detail->>'from_assignee_id')::bigint
 		LEFT JOIN pmo.users ut ON ut.id = (h.detail->>'to_assignee_id')::bigint
-		WHERE h.project_id = $1 ORDER BY h.occurred_at, h.id`, projectID)
+		LEFT JOIN pmo.users au ON au.id = (h.detail->>'access_user_id')::bigint
+		LEFT JOIN pmo.groups ag ON ag.id = (h.detail->>'access_group_id')::bigint
+		LEFT JOIN pmo.dependencies d ON d.id = (h.detail->>'dependency_id')::bigint
+		LEFT JOIN pmo.activities da ON da.id = d.blocking_activity_id
+		LEFT JOIN pmo.projects dp ON dp.id = coalesce(d.blocking_project_id, da.project_id)
+		WHERE h.project_id = $1 ORDER BY h.occurred_at, h.id`, projectID, viewer.ID, viewer.BreakGlass)
 	if err != nil {
 		return nil, err
 	}
@@ -286,10 +298,10 @@ func (s Store) History(ctx context.Context, projectID int64) ([]HistoryEntry, er
 		var h HistoryEntry
 		var id int64
 		var detail map[string]string
-		var fromPerson, toPerson string
+		var names historyNames
 		err := row.Scan(&h.At, &h.ActorName, &h.BreakGlass, &h.Action, &h.From, &h.To, &h.Reason, &h.Substitute,
-			&detail, &fromPerson, &toPerson, &id)
-		h.fill(detail, fromPerson, toPerson)
+			&detail, &names.from, &names.to, &names.access, &names.hideDep, &id)
+		h.fill(detail, names)
 		index[id] = n
 		n++
 		return h, err
@@ -314,20 +326,33 @@ func (s Store) History(ctx context.Context, projectID int64) ([]HistoryEntry, er
 	return hist, err
 }
 
+// historyNames são os nomes do cadastro atual; hideDep esconde o item de projeto que a pessoa não pode abrir.
+type historyNames struct {
+	from, to, access string
+	hideDep          bool
+}
+
 // fill lê o detalhe do histórico. Os nomes das pessoas vêm do cadastro atual, não do histórico.
-func (h *HistoryEntry) fill(d map[string]string, fromPerson, toPerson string) {
+func (h *HistoryEntry) fill(d map[string]string, names historyNames) {
+	dep := Change{Field: "dependency", To: d["to_dependency"]}
+	if names.hideDep {
+		dep.To, dep.Coded = "hidden", true
+	}
 	h.DueFrom, _ = ParseDue(d["from_due"])
 	h.DueTo, _ = ParseDue(d["to_due"])
 	h.Item, h.OpenAtDone = d["item"], d["open_activities"]
 	h.ItemFrom, h.ItemTo = d["from_activity_status"], d["to_activity_status"]
 	for _, c := range []Change{
-		{"title", d["from_title"], d["to_title"]},
-		{"assignee", fromPerson, toPerson},
-		{"stage", d["from_stage"], d["to_stage"]},
-		{"weight", d["from_weight"], d["to_weight"]},
-		{"dependency", "", d["to_dependency"]},
-		{"jira", d["from_jira"], d["to_jira"]},
-		{"evidence", "", d["to_evidence"]},
+		{Field: "title", From: d["from_title"], To: d["to_title"]},
+		{Field: "assignee", From: names.from, To: names.to},
+		{Field: "stage", From: d["from_stage"], To: d["to_stage"]},
+		{Field: "weight", From: d["from_weight"], To: d["to_weight"]},
+		dep,
+		{Field: "jira", From: d["from_jira"], To: d["to_jira"]},
+		{Field: "evidence", To: d["to_evidence"]},
+		{Field: "access", To: names.access},
+		{Field: "level", From: d["from_level"], To: d["to_level"], Coded: true},
+		{Field: "visibility", To: d["to_visibility"], Coded: true},
 	} {
 		if c.To == "" && c.From != "" {
 			c.To = "—" // valor retirado
@@ -410,6 +435,9 @@ func (s Store) Create(ctx context.Context, a Actor, in Input, submit bool) (int6
 		if err := addHistory(ctx, tx, a, id, ActCreate, "", StatusDraft, "", nil); err != nil {
 			return err
 		}
+		if err := s.draftVisibility(ctx, tx, a, id, in.Restricted); err != nil {
+			return err
+		}
 		if submit {
 			return addHistory(ctx, tx, a, id, ActSubmit, StatusDraft, StatusPending, "", nil)
 		}
@@ -449,6 +477,9 @@ func (s Store) UpdateDraft(ctx context.Context, a Actor, id int64, in Input, sub
 			return err
 		}
 		if err := addHistory(ctx, tx, a, id, ActUpdate, StatusDraft, StatusDraft, "", nil); err != nil {
+			return err
+		}
+		if err := s.draftVisibility(ctx, tx, a, id, in.Restricted); err != nil {
 			return err
 		}
 		if submit {

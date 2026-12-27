@@ -19,7 +19,7 @@ type Projects interface {
 	Get(ctx context.Context, id int64) (project.Project, bool, error)
 	Drafts(ctx context.Context, requesterID int64) ([]project.Project, error)
 	Pending(ctx context.Context, a project.Actor) ([]project.Pending, error)
-	History(ctx context.Context, projectID int64) ([]project.HistoryEntry, error)
+	History(ctx context.Context, viewer project.Actor, projectID int64) ([]project.HistoryEntry, error)
 	Create(ctx context.Context, a project.Actor, in project.Input, submit bool) (int64, error)
 	UpdateDraft(ctx context.Context, a project.Actor, id int64, in project.Input, submit bool) error
 	Submit(ctx context.Context, a project.Actor, id int64) error
@@ -30,7 +30,7 @@ type Projects interface {
 	RemoveSubstitute(ctx context.Context, a project.Actor, approverID int64) error
 	// Funcionalidade 1.3: listas, ficha e condução do projeto.
 	List(ctx context.Context, f project.ListFilter) ([]project.Project, error)
-	ListOwners(ctx context.Context, archived bool) ([]project.Person, error)
+	ListOwners(ctx context.Context, viewer project.Actor, archived bool) ([]project.Person, error)
 	Allowed(ctx context.Context, a project.Actor, p project.Project) (map[string]bool, error)
 	Act(ctx context.Context, a project.Actor, id int64, op project.Op, seen, reason string) error
 	ChangeDue(ctx context.Context, a project.Actor, id int64, seen, seenDue, due, reason string) error
@@ -46,14 +46,15 @@ type Projects interface {
 	// Snapshots lista os retratos diários do projeto (2.1).
 	Snapshots(ctx context.Context, projectID int64) ([]project.Snapshot, error)
 	// ActivityReport lista as atividades dos projetos ativos para o CSV (3.3).
-	ActivityReport(ctx context.Context) ([]project.MyActivity, error)
+	ActivityReport(ctx context.Context, viewer project.Actor) ([]project.MyActivity, error)
 	// Fase 6: detalhes, edição, evidência e importação.
 	Details(ctx context.Context, projectID int64) (project.Details, error)
 	Edit(ctx context.Context, a project.Actor, id int64, seen string, in project.EditInput, reason string) error
 	Evidences(ctx context.Context, projectID int64) (map[int64][]project.Evidence, error)
 	EvidenceFile(ctx context.Context, a project.Actor, projectID, id int64) (project.Evidence, []byte, error)
 	PreviewImport(ctx context.Context, a project.Actor, data []byte) (project.Import, []project.ImportError, error)
-	Comments // comentários (7.2)
+	Comments      // comentários (7.2)
+	ProjectAccess // acesso por projeto (8.3)
 	ImportProject(ctx context.Context, a project.Actor, data []byte) (int64, []project.ImportError, error)
 }
 
@@ -96,6 +97,7 @@ func (s *Server) projectRoutes() {
 	s.depsRoutes(h)
 	s.extrasRoutes(h)
 	s.commentRoutes(h)
+	s.accessRoutes(h)
 	// Substitutos mudam quem pode aprovar: alteração crítica, pede a senha de novo (D2, S12).
 	s.mux.Handle("GET /admin/substitutos", s.authed(s.require(rbac.AdminIdentityManage,
 		s.RequireReauth(http.HandlerFunc(s.substitutesForm)))))
@@ -143,6 +145,7 @@ var projectNotices = map[string]notice{
 	"dep_resolved":     {"ok", "deps.ok.resolved"},
 	"comment_added":    {"ok", "comments.ok.added"},
 	"comment_removed":  {"ok", "comments.ok.removed"},
+	"access":           {"ok", "access.ok"},
 }
 
 func projectNotice(r *http.Request) *notice {
@@ -215,7 +218,8 @@ func projectInput(r *http.Request) project.Input {
 	owner, _ := parseID(r.PostFormValue("owner_id"))
 	approver, _ := parseID(r.PostFormValue("approver_id"))
 	return project.Input{Title: r.PostFormValue("title"), Objective: r.PostFormValue("objective"),
-		OwnerID: owner, ApproverID: approver, Due: r.PostFormValue("due"), Risk: riskInput(r), Details: detailsInput(r)}.Clean()
+		OwnerID: owner, ApproverID: approver, Due: r.PostFormValue("due"), Risk: riskInput(r), Details: detailsInput(r),
+		Restricted: r.PostFormValue("visibility") == "restricted"}.Clean()
 }
 
 // formAction lê o botão escolhido (D4 = A): "draft", "plan" (rascunho e ir às atividades) ou "submit".
@@ -329,8 +333,8 @@ func savedKey(submit bool) string {
 
 func projectPath(id int64) string { return "/projetos/" + strconv.FormatInt(id, 10) }
 
-// loadProject busca o projeto do {id}; responde 404 quando não existe. Rascunho de quem não é
-// envolvido recebe o mesmo 404 (plano F7.5), e a recusa fica no log. Toda rota de projeto passa por aqui.
+// loadProject busca o projeto do {id}; responde 404 quando não existe. Rascunho ou projeto
+// restrito fora do alcance recebe o mesmo 404 (planos F7.5 e F8), e a recusa fica no log. Toda rota de projeto passa por aqui.
 func (s *Server) loadProject(w http.ResponseWriter, r *http.Request) (project.Project, bool) {
 	id, ok := pathID(r)
 	if !ok {
@@ -342,18 +346,32 @@ func (s *Server) loadProject(w http.ResponseWriter, r *http.Request) (project.Pr
 		s.internal(w, r, err)
 		return project.Project{}, false
 	}
-	if found && !p.VisibleTo(projectActor(r)) {
-		if err := s.d.Audit.Record(r.Context(), audit.Event{ActorID: audit.ID(principal(r).UserID), Type: audit.AccessDenied,
-			Result: audit.Denied, Detail: map[string]string{"reason": "draft", "path": r.URL.Path}}); err != nil {
-			s.d.Logger.Error("denied_event_failed", "error", err.Error()) // sem 500: revelaria que o rascunho existe
+	if found {
+		if found, err = s.d.Projects.CanSee(r.Context(), projectActor(r), id); err != nil {
+			s.internal(w, r, err)
+			return project.Project{}, false
 		}
-		found = false
+		if !found {
+			s.recordHidden(r, p)
+		}
 	}
 	if !found {
 		s.notFound(w, r)
 		return project.Project{}, false
 	}
 	return p, true
+}
+
+// recordHidden grava a tentativa de abrir projeto fora do alcance.
+func (s *Server) recordHidden(r *http.Request, p project.Project) {
+	reason := "restricted"
+	if p.Status == project.StatusDraft {
+		reason = "draft"
+	}
+	if err := s.d.Audit.Record(r.Context(), audit.Event{ActorID: audit.ID(principal(r).UserID), Type: audit.AccessDenied,
+		Result: audit.Denied, Detail: map[string]string{"reason": reason, "path": r.URL.Path}}); err != nil {
+		s.d.Logger.Error("denied_event_failed", "error", err.Error()) // sem 500: revelaria que o projeto existe
+	}
 }
 
 // canEditDraft decide só o que a tela mostra; o servidor confere de novo na gravação.
@@ -377,7 +395,7 @@ func (s *Server) projectEditForm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	in := project.Input{Risk: p.Risk, Details: details, Title: p.Title, Objective: p.Objective, OwnerID: p.OwnerID, ApproverID: p.ApproverID,
-		Due: p.Due.Format("2006-01-02")}
+		Due: p.Due.Format("2006-01-02"), Restricted: p.Restricted}
 	s.renderProjectForm(w, r, http.StatusOK, projectFormData{ID: p.ID, In: in})
 }
 
@@ -418,24 +436,26 @@ type projectViewData struct {
 	Chart   chartData      // andamento (2.1)
 	extrasView
 	commentsView
-	History []project.HistoryEntry
-	CanEdit bool
-	Editing bool               // tela Editar projeto, em vez da ficha (6.1)
-	In      *project.EditInput // texto na tela de edição: o digitado ou o gravado
-	Errors  project.FieldErrors
-	Tag     string // conteúdo gravado agora, para recusar edição por cima de outra
-	Details project.Details
-	Decide  bool // aprovar, reprovar ou cancelar na ficha (6.1)
-	Pencil  bool // há algo que a pessoa pode editar
-	Reason  string
-	Due     string          // novo prazo digitado, devolvido no erro
-	Ops     map[string]bool // ações da 1.3 que o usuário pode fazer agora
-	Buttons []project.Op    // botões de status visíveis, na ordem
-	CanDue  bool
-	MinDue  string
-	MaxDue  string
-	Plan    planView  // etapas e atividades (1.4)
-	planErr planError // o que foi digitado numa ação da seção que falhou
+	History   []project.HistoryEntry
+	CanEdit   bool
+	Editing   bool               // tela Editar projeto, em vez da ficha (6.1)
+	In        *project.EditInput // texto na tela de edição: o digitado ou o gravado
+	Errors    project.FieldErrors
+	Tag       string // conteúdo gravado agora, para recusar edição por cima de outra
+	Details   project.Details
+	Access    []project.AccessEntry // quem foi adicionado (8.3)
+	CanAccess bool
+	Decide    bool // aprovar, reprovar ou cancelar na ficha (6.1)
+	Pencil    bool // há algo que a pessoa pode editar
+	Reason    string
+	Due       string          // novo prazo digitado, devolvido no erro
+	Ops       map[string]bool // ações da 1.3 que o usuário pode fazer agora
+	Buttons   []project.Op    // botões de status visíveis, na ordem
+	CanDue    bool
+	MinDue    string
+	MaxDue    string
+	Plan      planView  // etapas e atividades (1.4)
+	planErr   planError // o que foi digitado numa ação da seção que falhou
 }
 
 func (s *Server) projectView(w http.ResponseWriter, r *http.Request) {
@@ -447,7 +467,7 @@ func (s *Server) projectView(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) renderProjectView(w http.ResponseWriter, r *http.Request, status int, p project.Project, d projectViewData) {
-	hist, err := s.d.Projects.History(r.Context(), p.ID)
+	hist, err := s.d.Projects.History(r.Context(), projectActor(r), p.ID)
 	if err != nil {
 		s.internal(w, r, err)
 		return
@@ -458,7 +478,11 @@ func (s *Server) renderProjectView(w http.ResponseWriter, r *http.Request, statu
 		return
 	}
 	d.Project, d.History, d.CanEdit, d.Ops, d.CanDue = p, hist, canEditDraft(r, p), ops, ops[string(project.OpChangeDue)]
-	d.Decide = ops[project.AllowDecide]
+	d.Decide, d.CanAccess = ops[project.AllowDecide], ops[project.AllowAccess]
+	if d.Access, err = s.d.Projects.Access(r.Context(), p.ID); err != nil {
+		s.internal(w, r, err)
+		return
+	}
 	d.Pencil = d.CanEdit || ops[string(project.OpEdit)] || d.CanDue || ops[string(project.OpChangeOwner)]
 	if d.Details, err = s.d.Projects.Details(r.Context(), p.ID); err != nil {
 		s.internal(w, r, err)

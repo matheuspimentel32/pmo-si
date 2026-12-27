@@ -68,12 +68,12 @@ type rowQuerier interface {
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 }
 
-func canComment(ctx context.Context, q rowQuerier, a Actor) (bool, error) {
+func canComment(ctx context.Context, q rowQuerier, a Actor, projectID int64) (bool, error) {
 	if a.BreakGlass {
 		return true, nil
 	}
 	var ok bool
-	err := q.QueryRow(ctx, `SELECT `+hasPerm("$1", commentPerms), a.ID).Scan(&ok)
+	err := q.QueryRow(ctx, canCommentSQL, a.ID, projectID).Scan(&ok)
 	return ok, err
 }
 
@@ -82,7 +82,7 @@ func (s Store) CanComment(ctx context.Context, a Actor, p Project) (bool, error)
 	if p.Archived {
 		return false, nil
 	}
-	return canComment(ctx, s.Pool, a)
+	return canComment(ctx, s.Pool, a, p.ID)
 }
 
 // AddComment grava um comentário.
@@ -97,7 +97,7 @@ func (s Store) AddComment(ctx context.Context, a Actor, projectID int64, body st
 		if err != nil {
 			return err
 		}
-		ok, err := canComment(ctx, tx, a)
+		ok, err := canComment(ctx, tx, a, projectID)
 		if err != nil {
 			return err
 		}

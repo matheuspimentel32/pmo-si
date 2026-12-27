@@ -28,10 +28,10 @@ func sampleDeps() depsData {
 		Notice: &notice{"error", "deps.err.cycle"}, Projects: []project.Project{{ID: 8, Title: "Outro"}}, Activities: []project.MyActivity{{ProjectTitle: "P"}}}
 }
 
-func (m *memProjects) Dependencies(context.Context, int64) (map[int64][]project.Dependency, error) {
+func (m *memProjects) Dependencies(context.Context, project.Actor, int64) (map[int64][]project.Dependency, error) {
 	return map[int64][]project.Dependency{21: depList()}, nil
 }
-func (m *memProjects) Blocked(context.Context) ([]project.BlockedItem, error) {
+func (m *memProjects) Blocked(context.Context, project.Actor) ([]project.BlockedItem, error) {
 	return sampleBlocked(), nil
 }
 func (m *memProjects) AddDependency(_ context.Context, a project.Actor, pid, aid int64, in project.DepInput) error {

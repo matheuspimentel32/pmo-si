@@ -53,7 +53,7 @@
       {{with .Item}} · {{.}}{{end}}
       {{if .ItemTo}} · {{t (printf "activity.status.%s" .ItemFrom)}} → {{t (printf "activity.status.%s" .ItemTo)}}{{end}}
       {{if not .DueTo.IsZero}} · {{if not .DueFrom.IsZero}}{{date .DueFrom}} → {{end}}{{date .DueTo}}{{end}}
-      {{range .Changes}} · {{t (printf "history.field.%s" .Field)}}: {{with .From}}{{.}} → {{end}}{{.To}}{{end}}
+      {{range .Changes}} · {{t (printf "history.field.%s" .Field)}}: {{if .Coded}}{{with .From}}{{t (printf "access.value.%s" .)}} → {{end}}{{t (printf "access.value.%s" .To)}}{{else}}{{with .From}}{{.}} → {{end}}{{.To}}{{end}}{{end}}
       {{with .OpenAtDone}} · {{t "plan.open"}}: {{.}}{{end}}
       {{if .Substitute}} <span class="badge">{{t "history.as_substitute"}}</span>{{end}}
       {{if .BreakGlass}} <span class="badge warn">{{t "history.break_glass"}}</span>{{end}}
@@ -65,6 +65,13 @@
       </details>{{end}}</span>
       <span class="muted">{{.ActorName}} · {{datetime .At}}</span></li>{{else}}<li class="muted">{{t "me.none"}}</li>{{end}}
   </ul>{{end}}
+{{define "access_choice"}}<fieldset class="choices"><legend>{{t "access.visibility"}}</legend>
+      <label class="choice"><input type="radio" name="visibility" value="open"{{if not .}} checked{{end}} required> {{t "access.value.open"}}</label>
+      <p class="hint">{{t "access.open_hint"}}</p>
+      <label class="choice"><input type="radio" name="visibility" value="restricted"{{if .}} checked{{end}}> {{t "access.value.restricted"}}</label>
+      <p class="hint">{{t "access.restricted_hint"}}</p>
+    </fieldset>{{end}}
+{{define "restricted"}}{{if .}} <span class="badge warn">{{t "access.value.restricted"}}</span>{{end}}{{end}}
 {{define "risk_list"}}<dl class="summary details">{{range rfields . nil}}
     <dt>{{t (printf "risk.%s" .Question)}}</dt><dd>{{if .Answer}}<span class="badge{{if eq .Answer "yes"}} warn{{end}}">{{t (printf "risk.answer.%s" .Answer)}}</span>{{else}}<span class="muted">{{t "details.empty"}}</span>{{end}}</dd>{{end}}
   </dl>{{end}}

@@ -22,7 +22,7 @@ func phase6Flow(t *testing.T, p pools, users auth.PgUsers) {
 		return project.Input{Risk: project.NoRisk(), Details: project.NotApplicable(), Title: title, Objective: "Objetivo", OwnerID: w.diego, ApproverID: w.ana, Due: w.due}
 	}
 	history := func(id int64) project.HistoryEntry {
-		h, err := st.History(ctx, id)
+		h, err := st.History(ctx, project.Actor{BreakGlass: true}, id)
 		w.ok(err)
 		return h[len(h)-1]
 	}

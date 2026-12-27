@@ -148,6 +148,7 @@ summary::-webkit-details-marker { display: none; }
 .activity-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .5rem; max-width: 100%; }
 .activity-actions details[open] { flex: 1 1 16rem; }
 .activity-actions form { margin-top: .5rem; }
+.activity-actions .inline-add ~ form { align-self: flex-end; }
 summary.button { list-style: none; cursor: pointer; }
 .button.secondary { background: #fff; color: var(--azul-claro); border: 1px solid var(--azul-claro); }
 .badge.late { background: var(--erro); color: #8a1c22; }

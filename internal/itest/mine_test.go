@@ -102,7 +102,7 @@ func mineFlow(t *testing.T, p pools, users auth.PgUsers) {
 	if a := attention(soon, carla); a == nil || !a.Health.Has(project.ReasonSoon) || a.Health.Has(project.ReasonLate) {
 		t.Errorf("vence em 2 dias sem início: %+v", a)
 	}
-	rep, err := st.ActivityReport(ctx)
+	rep, err := st.ActivityReport(ctx, project.Actor{BreakGlass: true})
 	ok(err)
 	n := 0
 	for _, a := range rep {

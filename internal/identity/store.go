@@ -305,6 +305,7 @@ func (s Store) DeleteUser(ctx context.Context, a Actor, id int64) (Result, error
 		for _, sql := range []string{
 			`DELETE FROM pmo.sessions WHERE user_id = $1`,
 			`DELETE FROM pmo.user_groups WHERE user_id = $1`,
+			`DELETE FROM pmo.project_access WHERE user_id = $1`,
 			`DELETE FROM pmo.notification_preferences WHERE user_id = $1`,
 			`DELETE FROM pmo.approver_substitutes WHERE $1 IN (approver_user_id, substitute_user_id)`,
 			`UPDATE pmo.users SET subject = 'excluido-' || id, display_name = 'Usuário excluído ' || id,

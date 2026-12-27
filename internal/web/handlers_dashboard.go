@@ -79,8 +79,9 @@ func cut(rows []projectRow, n int) ([]projectRow, int) {
 	return rows[:n], len(rows) - n
 }
 
-func (s *Server) dashboardData(r *http.Request) (dashboardData, error) {
-	items, err := s.d.Projects.List(r.Context(), project.ListFilter{})
+// dashboardData monta o painel do que viewer pode abrir.
+func (s *Server) dashboardData(r *http.Request, viewer project.Actor) (dashboardData, error) {
+	items, err := s.d.Projects.List(r.Context(), project.ListFilter{Viewer: viewer})
 	if err != nil {
 		return dashboardData{}, err
 	}
@@ -95,7 +96,7 @@ func (s *Server) dashboardData(r *http.Request) (dashboardData, error) {
 }
 
 func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
-	d, err := s.dashboardData(r)
+	d, err := s.dashboardData(r, projectActor(r))
 	if err != nil {
 		s.internal(w, r, err)
 		return
@@ -104,7 +105,7 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) dashboardTV(w http.ResponseWriter, r *http.Request) {
-	d, err := s.dashboardData(r)
+	d, err := s.dashboardData(r, project.Actor{}) // tela exposta na sala: só projetos abertos (S3 do plano F8)
 	if err != nil {
 		s.internal(w, r, err)
 		return

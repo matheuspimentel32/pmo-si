@@ -64,6 +64,7 @@ type Dependency struct {
 	State      string
 	Since      time.Time
 	Version    int
+	Hidden     bool // item de projeto que a pessoa não pode abrir: sem título, responsável nem link (S4)
 }
 
 // BlockedItem é uma linha da tela "O que está travando".
@@ -111,7 +112,9 @@ func (in DepInput) Valid() bool {
 
 // --- leitura -----------------------------------------------------------------
 
-const depSelect = `SELECT d.id, d.activity_id, d.kind,
+// depSelect recebe quem lê, para esconder o item de projeto fora do alcance.
+func depSelect(user, root string) string {
+	return `SELECT d.id, d.activity_id, d.kind,
 	coalesce(ba.title, bp.title, d.external_party) AS target, coalesce(ba.project_id, bp.id, 0) AS target_project,
 	coalesce(bu.display_name, bo.display_name, d.external_party) AS ball, coalesce(d.note, '') AS note,
 	CASE WHEN d.kind = 'external' THEN CASE WHEN d.resolved_at IS NULL THEN 'waiting' ELSE 'ready' END
@@ -121,7 +124,16 @@ const depSelect = `SELECT d.id, d.activity_id, d.kind,
 	     WHEN ba.status = 'done' THEN 'ready'
 	     WHEN bap.status IN ('done', 'cancelled', 'rejected') THEN 'orphan'
 	     ELSE 'waiting' END AS state,
-	d.created_at AS since, d.version AS version`
+	d.created_at AS since, d.version AS version,
+	(d.kind = 'project' AND NOT ` + Visible("bp", user, root) + ` OR d.kind = 'activity' AND NOT ` + Visible("bap", user, root) + `) AS hidden`
+}
+
+// conceal apaga o que não pode aparecer.
+func (d *Dependency) conceal() {
+	if d.Hidden {
+		d.Target, d.Ball, d.ProjectID = "", "", 0
+	}
+}
 
 const depFrom = ` FROM pmo.dependencies d
 	JOIN pmo.activities a      ON a.id = d.activity_id
@@ -132,19 +144,20 @@ const depFrom = ` FROM pmo.dependencies d
 	LEFT JOIN pmo.users bo      ON bo.id = bp.owner_user_id `
 
 func (d *Dependency) dest() []any {
-	return []any{&d.ID, &d.ActivityID, &d.Kind, &d.Target, &d.ProjectID, &d.Ball, &d.Note, &d.State, &d.Since, &d.Version}
+	return []any{&d.ID, &d.ActivityID, &d.Kind, &d.Target, &d.ProjectID, &d.Ball, &d.Note, &d.State, &d.Since, &d.Version, &d.Hidden}
 }
 
 // Dependencies lista as dependências das atividades do projeto, pela atividade.
-func (s Store) Dependencies(ctx context.Context, projectID int64) (map[int64][]Dependency, error) {
-	rows, err := s.Pool.Query(ctx, depSelect+depFrom+`WHERE a.project_id = $1 AND a.removed_at IS NULL
-		AND d.removed_at IS NULL ORDER BY d.id`, projectID)
+func (s Store) Dependencies(ctx context.Context, viewer Actor, projectID int64) (map[int64][]Dependency, error) {
+	rows, err := s.Pool.Query(ctx, depSelect("$2::bigint", "$3::boolean")+depFrom+`WHERE a.project_id = $1 AND a.removed_at IS NULL
+		AND d.removed_at IS NULL ORDER BY d.id`, projectID, viewer.ID, viewer.BreakGlass)
 	if err != nil {
 		return nil, err
 	}
 	out := map[int64][]Dependency{}
 	var d Dependency
 	_, err = pgx.ForEachRow(rows, d.dest(), func() error {
+		d.conceal()
 		out[d.ActivityID] = append(out[d.ActivityID], d)
 		return nil
 	})
@@ -152,19 +165,20 @@ func (s Store) Dependencies(ctx context.Context, projectID int64) (map[int64][]D
 }
 
 // Blocked lista o que está travando atividades abertas de projetos ativos, do mais antigo ao mais novo.
-func (s Store) Blocked(ctx context.Context) ([]BlockedItem, error) {
-	rows, err := s.Pool.Query(ctx, `SELECT * FROM (`+depSelect+`,
+func (s Store) Blocked(ctx context.Context, viewer Actor) ([]BlockedItem, error) {
+	rows, err := s.Pool.Query(ctx, `SELECT * FROM (`+depSelect("$3::bigint", "$4::boolean")+`,
 		a.title AS activity, u.display_name AS assignee, p.id AS own_id, p.title AS own_title, a.due_date`+depFrom+`
 		JOIN pmo.projects p ON p.id = a.project_id
 		JOIN pmo.users u    ON u.id = a.assignee_user_id
 		WHERE d.removed_at IS NULL AND a.removed_at IS NULL AND a.status <> 'done'
-		  AND p.status = ANY($1) AND NOT p.archived) x WHERE x.state <> 'ready' ORDER BY x.since, x.id LIMIT $2`, active, MaxList)
+		  AND p.status = ANY($1) AND NOT p.archived AND `+Visible("p", "$3::bigint", "$4::boolean")+`) x WHERE x.state <> 'ready' ORDER BY x.since, x.id LIMIT $2`, active, MaxList, viewer.ID, viewer.BreakGlass)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (BlockedItem, error) {
 		var b BlockedItem
 		err := row.Scan(append(b.dest(), &b.Activity, &b.Assignee, &b.OwnProjectID, &b.OwnProject, &b.Due)...)
+		b.conceal()
 		return b, err
 	})
 }
@@ -187,20 +201,20 @@ func makesCycle(ctx context.Context, tx pgx.Tx, activityID int64, in DepInput) (
 	return cycle, err
 }
 
-// depTarget confere se o item esperado existe e ainda está aberto, e devolve o título para o histórico.
-func depTarget(ctx context.Context, tx pgx.Tx, in DepInput) (string, error) {
+// depTarget confere se o item esperado existe, ainda está aberto e o ator pode abrir o projeto dele, e devolve o título para o histórico.
+func depTarget(ctx context.Context, tx pgx.Tx, a Actor, in DepInput) (string, error) {
 	var title string
 	var err error
 	switch in.Kind {
 	case DepExternal:
 		return in.Party, nil
 	case DepProject:
-		err = tx.QueryRow(ctx, `SELECT title FROM pmo.projects WHERE id = $1 AND status = ANY($2) AND NOT archived`,
-			in.TargetID, active).Scan(&title)
+		err = tx.QueryRow(ctx, `SELECT p.title FROM pmo.projects p WHERE p.id = $1 AND p.status = ANY($2) AND NOT p.archived
+			AND `+Visible("p", "$3::bigint", "$4::boolean"), in.TargetID, active, a.ID, a.BreakGlass).Scan(&title)
 	default:
 		err = tx.QueryRow(ctx, `SELECT a.title FROM pmo.activities a JOIN pmo.projects p ON p.id = a.project_id
-			WHERE a.id = $1 AND a.removed_at IS NULL AND a.status <> 'done' AND p.status = ANY($2)`,
-			in.TargetID, active).Scan(&title)
+			WHERE a.id = $1 AND a.removed_at IS NULL AND a.status <> 'done' AND p.status = ANY($2)
+			AND `+Visible("p", "$3::bigint", "$4::boolean"), in.TargetID, active, a.ID, a.BreakGlass).Scan(&title)
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", ErrInvalid
@@ -225,7 +239,7 @@ func (s Store) AddDependency(ctx context.Context, a Actor, projectID, activityID
 		if err != nil {
 			return err
 		}
-		target, err := depTarget(ctx, tx, in)
+		target, err := depTarget(ctx, tx, a, in)
 		if err != nil {
 			return err
 		}
@@ -369,7 +383,7 @@ type Release struct {
 // Released lista as atividades abertas em que todas as dependências foram resolvidas (alertas, 2.3).
 func (s Store) Released(ctx context.Context) ([]Release, error) {
 	rows, err := s.Pool.Query(ctx, `SELECT a.project_id, a.id, a.assignee_user_id, max(x.id)
-		FROM (`+depSelect+depFrom+`WHERE d.removed_at IS NULL) x
+		FROM (`+depSelect("0::bigint", "true")+depFrom+`WHERE d.removed_at IS NULL) x
 		JOIN pmo.activities a ON a.id = x.activity_id AND a.removed_at IS NULL AND a.status <> 'done'
 		JOIN pmo.projects p   ON p.id = a.project_id AND p.status = ANY($1) AND NOT p.archived
 		GROUP BY a.project_id, a.id, a.assignee_user_id HAVING bool_and(x.state = 'ready')`, active)

@@ -176,7 +176,7 @@ func draftFlow(t *testing.T, p pools, users auth.PgUsers, creds []seed.Credentia
 	if code, _ := people["carla.nunes"].get(base); code != http.StatusNotFound {
 		t.Errorf("quem deixou de ser responsável: %d", code)
 	}
-	if _, body := people["carla.nunes"].get("/alertas"); strings.Contains(body, title) || !strings.Contains(body, "rascunho restrito") {
+	if _, body := people["carla.nunes"].get("/alertas"); strings.Contains(body, title) || !strings.Contains(body, "projeto restrito") {
 		t.Error("alerta antigo não pode mostrar o título a quem saiu do rascunho")
 	}
 

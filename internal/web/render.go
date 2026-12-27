@@ -18,7 +18,7 @@ var templateFS embed.FS
 
 var pages = []string{"login", "sso_callback", "admin_sso", "reauth", "password", "home", "construction", "me", "admin", "error",
 	"admin_users", "admin_user_form", "admin_groups", "admin_group_form", "admin_identity_config",
-	"project_form", "project_view", "project_edit", "project_export", "project_import", "approvals", "admin_substitutes", "project_list",
+	"project_form", "project_view", "project_access", "project_edit", "project_export", "project_import", "approvals", "admin_substitutes", "project_list",
 	"stage_form", "activity_form", "my_items", "dashboard", "admin_params", "dependencies", "blocked", "alerts", "outbox", "admin_templates", "events", "siem_queue", "admin_roles", "admin_retention", "admin_sso_off"}
 
 // MenuItem é uma aba do menu lateral. Perm vazio = qualquer pessoa logada.

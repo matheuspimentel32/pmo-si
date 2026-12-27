@@ -85,15 +85,16 @@ func (s *Server) projectsCSV(w http.ResponseWriter, r *http.Request) {
 		if p.Baseline != nil {
 			baseline, slip = formatDate(lang, *p.Baseline), strconv.Itoa(p.Slip())
 		}
+		visibility := s.r.dicts.T(lang, "access.value."+visibilityKey(p.Restricted))
 		rows = append(rows, []string{safeCell(p.Title), s.r.dicts.T(lang, "status."+p.Status), health,
-			safeCell(p.RequesterName), safeCell(p.OwnerName), safeCell(p.ApproverName), formatDate(lang, p.Due), baseline, slip, p.JiraKey})
+			safeCell(p.RequesterName), safeCell(p.OwnerName), safeCell(p.ApproverName), formatDate(lang, p.Due), baseline, slip, p.JiraKey, visibility})
 	}
 	s.sendCSV(w, r, "projetos", []string{"project.title_field", "list.status", "health.title", "project.requester", "project.owner",
-		"project.approver", "project.due", "project.baseline", "report.slip_days", "jira.key"}, rows, d.Limit)
+		"project.approver", "project.due", "project.baseline", "report.slip_days", "jira.key", "access.visibility"}, rows, d.Limit)
 }
 
 func (s *Server) activitiesCSV(w http.ResponseWriter, r *http.Request) {
-	items, err := s.d.Projects.ActivityReport(r.Context())
+	items, err := s.d.Projects.ActivityReport(r.Context(), projectActor(r))
 	if err != nil {
 		s.internal(w, r, err)
 		return

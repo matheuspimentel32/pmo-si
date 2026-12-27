@@ -556,8 +556,9 @@ func TestEveryTemplateRendersInBothLanguages(t *testing.T) {
 		"project_list": projectListData{Items: healthRows([]project.Project{sampleProject(project.StatusInProgress), sampleProject(project.StatusPaused)},
 			nil, ""), Statuses: project.ListStatuses, Healths: project.HealthLevels},
 		"dashboard": sampleDashboard(), "dependencies": sampleDeps(), "blocked": sampleBlocked(), "alerts": alertsData{Approver: true, Messages: sampleMessages()}, "outbox": sampleMessages(), "admin_templates": templatesData{Items: sampleTemplates(), Failed: sampleTemplates()[1]}, "events": sampleEvents(), "siem_queue": siemData{Categories: settings.SIEMCategories, Queue: []settings.SIEMMessage{{Payload: "<b>"}}},
-		"admin_params": paramsData{Notice: &notice{"error", "params.err.invalid"}, Section: healthParamsPath},
-		"stage_form":   stageFormData{Project: sampleProject(project.StatusInProgress), Stage: project.Stage{ID: 12, Name: "Vazia"}},
+		"admin_params":   paramsData{Notice: &notice{"error", "params.err.invalid"}, Section: healthParamsPath},
+		"project_access": sampleAccessData(),
+		"stage_form":     stageFormData{Project: sampleProject(project.StatusInProgress), Stage: project.Stage{ID: 12, Name: "Vazia"}},
 		"activity_form": activityFormData{Project: sampleProject(project.StatusInProgress), Activity: project.Activity{ID: 21},
 			Errors: project.FieldErrors{"weight": "activity.err.weight"}},
 		"approvals":         approvalsData{Items: []project.Pending{{Project: sampleProject(project.StatusPending), AsSubstitute: true}}},
@@ -571,7 +572,7 @@ func TestEveryTemplateRendersInBothLanguages(t *testing.T) {
 			if w.Code != 200 || !strings.Contains(body, `rel="icon"`) {
 				t.Fatalf("%s/%s não renderizou", lang, name)
 			}
-			if regexp.MustCompile(`>(menu|login|password|bg|sso|home|me|admin|error|role|construction|identity|project|approvals|status|history|subst|plan|stage|activity|mine|list|health|dash|report|params|chart|deps|notify|template|jira|events|siem|teams|ssocfg|details|risk|comments|evidence|export|import)\.[a-z_.]+<`).MatchString(body) {
+			if regexp.MustCompile(`>(menu|login|password|bg|sso|home|me|admin|error|role|construction|identity|project|approvals|status|history|subst|plan|stage|activity|mine|list|health|dash|report|params|chart|deps|notify|template|jira|events|siem|teams|ssocfg|details|risk|comments|evidence|export|import|access)\.[a-z_.]+<`).MatchString(body) {
 				t.Fatalf("%s/%s mostra chave sem tradução", lang, name)
 			}
 		}

@@ -43,6 +43,7 @@ type Input struct {
 	Due        string // AAAA-MM-DD, vindo do <input type="date">
 	Risk       Risk
 	Details    Details
+	Restricted bool // só os participantes e quem for adicionado abrem (8.3)
 }
 
 // FieldErrors liga o campo à chave de mensagem do dicionário.

@@ -108,7 +108,7 @@ func depsFlow(t *testing.T, p pools, users auth.PgUsers) {
 
 	deps := func(act string) map[string]project.Dependency {
 		t.Helper()
-		all, err := w.st.Dependencies(ctx, p1)
+		all, err := w.st.Dependencies(ctx, w.root, p1)
 		w.ok(err)
 		out := map[string]project.Dependency{}
 		for _, d := range all[a1[act].ID] {
@@ -118,7 +118,7 @@ func depsFlow(t *testing.T, p pools, users auth.PgUsers) {
 	}
 	blocked := func() (n int) {
 		t.Helper()
-		items, err := w.st.Blocked(ctx)
+		items, err := w.st.Blocked(ctx, w.root)
 		w.ok(err)
 		for _, b := range items {
 			if b.OwnProjectID == p1 {
@@ -157,7 +157,7 @@ func depsFlow(t *testing.T, p pools, users auth.PgUsers) {
 	if d := deps("C")["Dependências 2"]; d.State != project.DepOrphan {
 		t.Errorf("projeto cancelado: %+v", d)
 	}
-	h, err := w.st.History(ctx, p1)
+	h, err := w.st.History(ctx, w.root, p1)
 	w.ok(err)
 	if last := h[len(h)-1]; last.Action != "dependency_remove" || last.Item != "A" || len(last.Changes) != 1 || last.Changes[0].To != "B" {
 		t.Errorf("histórico: %+v", last)

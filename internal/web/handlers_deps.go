@@ -13,8 +13,8 @@ import (
 
 // Dependencies são as dependências entre atividades.
 type Dependencies interface {
-	Dependencies(ctx context.Context, projectID int64) (map[int64][]project.Dependency, error)
-	Blocked(ctx context.Context) ([]project.BlockedItem, error)
+	Dependencies(ctx context.Context, viewer project.Actor, projectID int64) (map[int64][]project.Dependency, error)
+	Blocked(ctx context.Context, viewer project.Actor) ([]project.BlockedItem, error)
 	AddDependency(ctx context.Context, a project.Actor, projectID, activityID int64, in project.DepInput) error
 	RemoveDependency(ctx context.Context, a project.Actor, projectID, activityID, id int64, version int) error
 	ResolveDependency(ctx context.Context, a project.Actor, projectID, activityID, id int64, version int) error
@@ -69,7 +69,7 @@ func (s *Server) loadDeps(w http.ResponseWriter, r *http.Request) (depsData, boo
 }
 
 func (s *Server) renderDeps(w http.ResponseWriter, r *http.Request, status int, d depsData) {
-	all, err := s.d.Projects.Dependencies(r.Context(), d.Project.ID)
+	all, err := s.d.Projects.Dependencies(r.Context(), projectActor(r), d.Project.ID)
 	if err != nil {
 		s.internal(w, r, err)
 		return
@@ -86,7 +86,7 @@ func (s *Server) renderDeps(w http.ResponseWriter, r *http.Request, status int, 
 
 // depChoices preenche as listas do formulário. Os ciclos são recusados só na gravação.
 func (s *Server) depChoices(r *http.Request, d *depsData) error {
-	acts, err := s.d.Projects.ActivityReport(r.Context())
+	acts, err := s.d.Projects.ActivityReport(r.Context(), projectActor(r))
 	if err != nil {
 		return err
 	}
@@ -95,7 +95,7 @@ func (s *Server) depChoices(r *http.Request, d *depsData) error {
 			d.Activities = append(d.Activities, a)
 		}
 	}
-	projects, err := s.d.Projects.List(r.Context(), project.ListFilter{})
+	projects, err := s.d.Projects.List(r.Context(), project.ListFilter{Viewer: projectActor(r)})
 	if err != nil {
 		return err
 	}
@@ -176,7 +176,7 @@ func (s *Server) depResolve(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) blockedList(w http.ResponseWriter, r *http.Request) {
-	items, err := s.d.Projects.Blocked(r.Context())
+	items, err := s.d.Projects.Blocked(r.Context(), projectActor(r))
 	if err != nil {
 		s.internal(w, r, err)
 		return

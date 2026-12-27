@@ -44,6 +44,8 @@
       <input type="date" name="due" value="{{$in.Due}}" min="{{.Data.MinDue}}" max="{{.Data.MaxDue}}" required>
       {{with index .Data.Errors "due"}}<span class="field-error">{{t .}}</span>{{end}}
     </label>
+    {{template "access_choice" $in.Restricted}}
+    <p class="muted">{{t "access.form_hint"}}</p>
     <h2>{{t "risk.title"}}</h2>
     <p class="muted">{{t "risk.hint"}}</p>
     {{range rfields $in.Risk .Data.Errors}}<label class="field">{{t (printf "risk.%s" .Question)}}

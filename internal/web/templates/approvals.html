@@ -12,6 +12,7 @@
     <dt>{{t "project.requester"}}</dt><dd>{{.RequesterName}}</dd>
     <dt>{{t "project.owner"}}</dt><dd>{{.OwnerName}}</dd>
     <dt>{{t "project.due"}}</dt><dd>{{date .Due}}</dd>
+    <dt>{{t "access.visibility"}}</dt><dd>{{if .Restricted}}{{t "access.value.restricted"}}{{else}}{{t "access.value.open"}}{{end}} · <a href="/projetos/{{.ID}}/acesso">{{t "access.change"}}</a></dd>
   </dl>
   <h3>{{t "risk.title"}}</h3>
   {{template "risk_list" .Risk}}

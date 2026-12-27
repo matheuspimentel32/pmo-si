@@ -1,0 +1,44 @@
+{{define "content"}}{{$d := .Data}}{{$p := $d.Project}}
+<p class="crumbs"><a href="/projetos/{{$p.ID}}">{{$p.Title}}</a></p>
+<h1>{{t "access.title"}}</h1>
+{{with $d.Notice}}<div class="alert {{.Class}}" role="status">{{t .Key}}</div>{{end}}
+<section class="card form">
+  <form method="post" action="/projetos/{{$p.ID}}/acesso">
+    <input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="op" value="visibility">
+    {{template "access_choice" $p.Restricted}}
+    <button type="submit">{{t "plan.save"}}</button>
+  </form>
+</section>
+<section class="card" id="lista">
+  <h2>{{t "access.list"}}</h2>
+  <p class="muted">{{t "access.list_hint"}}</p>
+  {{if not $p.Baseline}}<p class="muted">{{t "access.after_approval"}}</p>{{end}}
+  {{if $d.Entries}}<ul class="rows">{{range $d.Entries}}{{$e := .}}
+    <li><span><strong>{{.Name}}</strong> <span class="badge">{{if .IsGroup}}{{t "access.group"}}{{else}}{{t "access.person"}}{{end}}</span></span>
+      <div class="activity-actions">
+        <form class="inline-add" method="post" action="/projetos/{{$p.ID}}/acesso">
+          <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="op" value="set">
+          <input type="hidden" name="target" value="{{if .IsGroup}}g{{.GroupID}}{{else}}u{{.UserID}}{{end}}">
+          <label class="field">{{t "access.level"}}<select name="level">{{range $d.Levels}}<option value="{{.}}"{{if eq . $e.Level}} selected{{end}}>{{t (printf "access.value.%s" .)}}</option>{{end}}</select></label>
+          <button type="submit" class="secondary">{{t "plan.save"}}</button>
+        </form>
+        <form method="post" action="/projetos/{{$p.ID}}/acesso">
+          <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="op" value="remove"><input type="hidden" name="entry" value="{{.ID}}">
+          <button type="submit" class="danger">{{t "access.remove"}}</button>
+        </form>
+      </div></li>{{end}}
+  </ul>{{else}}<p class="muted">{{t "access.none"}}</p>{{end}}
+</section>
+<section class="card form">
+  <h2>{{t "access.add"}}</h2>
+  <form method="post" action="/projetos/{{$p.ID}}/acesso">
+    <input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="op" value="set">
+    <label class="field">{{t "access.who"}}<select name="target" required><option value="">{{t "project.choose"}}</option>
+      {{if $d.Groups}}<optgroup label="{{t "access.groups"}}">{{range $d.Groups}}<option value="g{{.ID}}">{{.Name}}</option>{{end}}</optgroup>{{end}}
+      {{if $d.Users}}<optgroup label="{{t "access.people"}}">{{range $d.Users}}<option value="u{{.ID}}">{{.Name}}</option>{{end}}</optgroup>{{end}}
+    </select></label>
+    <label class="field">{{t "access.level"}}<select name="level">{{range $d.Levels}}<option value="{{.}}">{{t (printf "access.value.%s" .)}}</option>{{end}}</select></label>
+    <button type="submit">{{t "access.add"}}</button>
+  </form>
+</section>
+{{end}}
