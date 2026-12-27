@@ -15,6 +15,7 @@
     <thead><tr>
       <th scope="col">{{t "identity.user.display_name"}}</th>
       <th scope="col">{{t "identity.user.email"}}</th>
+      <th scope="col">{{t "identity.user.access"}}</th>
       <th scope="col">{{t "me.groups"}}</th>
       <th scope="col">{{t "admin.users.last_login"}}</th>
       <th scope="col">{{t "identity.status"}}</th>
@@ -22,6 +23,7 @@
     <tbody>{{range .Data.Users}}<tr>
       <td>{{if .BreakGlass}}{{.DisplayName}} <span class="muted">({{t "identity.user.break_glass"}})</span>{{else}}<a href="/admin/usuarios/{{.ID}}">{{.DisplayName}}</a>{{end}}</td>
       <td><span class="label">{{t "identity.user.email"}}: </span>{{.Email}}</td>
+      <td><span class="label">{{t "identity.user.access"}}: </span>{{if or .Local .BreakGlass}}{{t "identity.user.access.local"}}{{else}}{{t "identity.user.access.microsoft"}}{{end}}</td>
       <td><span class="label">{{t "me.groups"}}: </span>{{if .BreakGlass}}<span class="muted">{{t "identity.user.break_glass_groups"}}</span>{{else}}<ul class="tags">{{range .Groups}}<li>{{.}}</li>{{else}}<li class="empty">{{t "me.none"}}</li>{{end}}</ul>{{end}}</td>
       <td><span class="label">{{t "admin.users.last_login"}}: </span>{{with .LastLogin}}{{datetime .}}{{else}}<span class="muted">{{t "admin.users.never"}}</span>{{end}}</td>
       <td><span class="label">{{t "identity.status"}}: </span>{{if .Active}}{{t "identity.active"}}{{else}}<strong>{{t "identity.inactive"}}</strong>{{end}}</td>

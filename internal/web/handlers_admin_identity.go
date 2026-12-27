@@ -21,6 +21,9 @@ type Identity interface {
 	UpdateUser(ctx context.Context, a identity.Actor, id int64, in identity.UserInput) (identity.Result, error)
 	SetActive(ctx context.Context, a identity.Actor, id int64, active bool) (identity.Result, error)
 	DeleteUser(ctx context.Context, a identity.Actor, id int64) (identity.Result, error)
+	CreateLocalUser(ctx context.Context, a identity.Actor, in identity.UserInput) (int64, identity.Provisional, identity.Result, error)
+	ResetAccess(ctx context.Context, a identity.Actor, id int64) (identity.Provisional, identity.Result, error)
+	LinkMicrosoft(ctx context.Context, a identity.Actor, id int64, objectID string) (identity.Result, error)
 	ListGroups(ctx context.Context) ([]identity.Group, error)
 	GetGroup(ctx context.Context, id int64) (identity.GroupDetail, bool, error)
 	CreateGroup(ctx context.Context, a identity.Actor, in identity.GroupInput) (int64, identity.Result, error)
@@ -51,6 +54,8 @@ func (s *Server) identityRoutes() {
 	post("/admin/usuarios/{id}", s.userUpdate)
 	post("/admin/usuarios/{id}/ativo", s.userSetActive)
 	post("/admin/usuarios/{id}/excluir", s.userDelete)
+	post("/admin/usuarios/{id}/redefinir", s.userReset)
+	post("/admin/usuarios/{id}/vincular", s.userLink)
 	get("/admin/grupos", s.groupsList)
 	get("/admin/grupos/novo", s.groupNewForm)
 	post("/admin/grupos/novo", s.groupCreate)
@@ -77,7 +82,7 @@ func (s *Server) reauthPost(next http.Handler) http.Handler {
 
 // backPath tira o sufixo de ação para chegar à tela de origem.
 func backPath(p string) string {
-	for _, suf := range []string{"/ligar", "/ativo", "/excluir", "/membros", "/papeis"} {
+	for _, suf := range []string{"/ligar", "/ativo", "/excluir", "/redefinir", "/vincular", "/membros", "/papeis"} {
 		if strings.HasSuffix(p, suf) {
 			return strings.TrimSuffix(p, suf)
 		}
@@ -108,6 +113,7 @@ var okNotices = map[string]notice{
 	"sod":      {"warn", "identity.warn.admin_approver"},
 	"nochange": {"ok", "identity.ok.nochange"},
 	"deleted":  {"ok", "identity.ok.deleted"},
+	"linked":   {"ok", "identity.ok.linked"},
 }
 
 func noticeFromQuery(r *http.Request) *notice {
@@ -139,6 +145,8 @@ func errNotice(err error) (notice, int, bool) {
 		return notice{"error", "identity.err.open_duties"}, http.StatusConflict, true
 	case errors.Is(err, identity.ErrDuplicate):
 		return notice{"error", "identity.err.duplicate"}, http.StatusConflict, true
+	case errors.Is(err, identity.ErrNotLocal):
+		return notice{"error", "identity.err.not_local"}, http.StatusConflict, true
 	case errors.Is(err, identity.ErrInvalid):
 		return notice{"error", "identity.err.invalid"}, http.StatusBadRequest, true
 	}
@@ -193,13 +201,36 @@ func (s *Server) usersList(w http.ResponseWriter, r *http.Request) {
 type userFormData struct {
 	Notice *notice
 	New    bool
-	SSO    bool // Entra ID ligado: o identificador é o Object ID
-	User   identity.User
+	SSO    bool          // modo Entra ID: o identificador é o Object ID
+	SSOOn  bool          // login da Microsoft ligado: os usuários locais não entram agora
+	User   identity.User // User.Local é o tipo de acesso escolhido
+	Link   string        // Object ID digitado em "Vincular à Microsoft"
 	Errors identity.FieldErrors
 }
 
+// renderUserForm completa a tela com a situação do SSO.
+func (s *Server) renderUserForm(w http.ResponseWriter, r *http.Request, status int, form userFormData) {
+	form.SSO = s.d.SSO != nil
+	if form.SSO {
+		st, err := s.d.SSO.Status(r.Context())
+		if err != nil {
+			s.internal(w, r, err)
+			return
+		}
+		form.SSOOn = st.Enabled
+	}
+	title := "identity.user.edit"
+	if form.New {
+		title = "identity.user.new"
+	}
+	if form.New && r.Method == http.MethodGet {
+		form.User.Local = form.SSO && !form.SSOOn // o tipo sugerido é o que entra agora
+	}
+	s.render(w, r, status, "admin_user_form", title, form)
+}
+
 func (s *Server) userNewForm(w http.ResponseWriter, r *http.Request) {
-	s.render(w, r, http.StatusOK, "admin_user_form", "identity.user.new", userFormData{New: true, SSO: s.d.SSO != nil})
+	s.renderUserForm(w, r, http.StatusOK, userFormData{New: true})
 }
 
 func userInput(r *http.Request) identity.UserInput {
@@ -209,34 +240,43 @@ func userInput(r *http.Request) identity.UserInput {
 
 func (s *Server) userCreate(w http.ResponseWriter, r *http.Request) {
 	in := userInput(r)
+	switch r.PostFormValue("access") {
+	case "local":
+		s.userCreateLocal(w, r, in)
+		return
+	case "", "microsoft":
+	default:
+		s.renderError(w, r, http.StatusBadRequest, "badrequest")
+		return
+	}
 	if s.d.SSO != nil {
 		in.Subject = strings.ToLower(in.Subject) // o oid é comparado em minúsculas (S2)
 	}
-	form := userFormData{New: true, SSO: s.d.SSO != nil, User: identity.User{Subject: in.Subject, DisplayName: in.DisplayName, Email: in.Email}}
+	form := userFormData{New: true, User: identity.User{Subject: in.Subject, DisplayName: in.DisplayName, Email: in.Email}}
 	form.Errors = identity.ValidateUser(in, true)
 	if s.d.SSO != nil && !oidc.ValidGUID(in.Subject) {
 		form.Errors["subject"] = "identity.err.subject_guid"
 	}
 	if len(form.Errors) > 0 {
-		s.render(w, r, http.StatusBadRequest, "admin_user_form", "identity.user.new", form)
+		s.renderUserForm(w, r, http.StatusBadRequest, form)
 		return
 	}
 	id, res, err := s.d.Identity.CreateUser(r.Context(), actor(r), in)
 	if err != nil {
-		s.userFormError(w, r, "identity.user.new", form, err)
+		s.userFormError(w, r, form, err)
 		return
 	}
 	http.Redirect(w, r, savedTarget("/admin/usuarios/"+strconv.FormatInt(id, 10), res), http.StatusSeeOther)
 }
 
-func (s *Server) userFormError(w http.ResponseWriter, r *http.Request, title string, form userFormData, err error) {
+func (s *Server) userFormError(w http.ResponseWriter, r *http.Request, form userFormData, err error) {
 	n, status, ok := errNotice(err)
 	if !ok {
 		s.internal(w, r, err)
 		return
 	}
 	form.Notice = &n
-	s.render(w, r, status, "admin_user_form", title, form)
+	s.renderUserForm(w, r, status, form)
 }
 
 // loadUser busca o usuário do {id}; responde 404 quando não existe.
@@ -263,7 +303,7 @@ func (s *Server) userEditForm(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	s.render(w, r, http.StatusOK, "admin_user_form", "identity.user.edit", userFormData{Notice: noticeFromQuery(r), User: u})
+	s.renderUserForm(w, r, http.StatusOK, userFormData{Notice: noticeFromQuery(r), User: u})
 }
 
 func (s *Server) userUpdate(w http.ResponseWriter, r *http.Request) {
@@ -275,12 +315,12 @@ func (s *Server) userUpdate(w http.ResponseWriter, r *http.Request) {
 	form := userFormData{User: u}
 	form.User.DisplayName, form.User.Email = in.DisplayName, in.Email
 	if form.Errors = identity.ValidateUser(in, false); len(form.Errors) > 0 {
-		s.render(w, r, http.StatusBadRequest, "admin_user_form", "identity.user.edit", form)
+		s.renderUserForm(w, r, http.StatusBadRequest, form)
 		return
 	}
 	res, err := s.d.Identity.UpdateUser(r.Context(), actor(r), u.ID, in)
 	if err != nil {
-		s.userFormError(w, r, "identity.user.edit", form, err)
+		s.userFormError(w, r, form, err)
 		return
 	}
 	http.Redirect(w, r, savedTarget(backPath(r.URL.Path), res), http.StatusSeeOther)
@@ -298,7 +338,7 @@ func (s *Server) userSetActive(w http.ResponseWriter, r *http.Request) {
 	}
 	res, err := s.d.Identity.SetActive(r.Context(), actor(r), u.ID, v == "1")
 	if err != nil {
-		s.userFormError(w, r, "identity.user.edit", userFormData{User: u}, err)
+		s.userFormError(w, r, userFormData{User: u}, err)
 		return
 	}
 	http.Redirect(w, r, savedTarget(backPath(r.URL.Path), res), http.StatusSeeOther)
@@ -311,12 +351,11 @@ func (s *Server) userDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.PostFormValue("confirm") != "1" {
-		s.render(w, r, http.StatusBadRequest, "admin_user_form", "identity.user.edit",
-			userFormData{Notice: &notice{"error", "identity.err.delete_confirm"}, User: u})
+		s.renderUserForm(w, r, http.StatusBadRequest, userFormData{Notice: &notice{"error", "identity.err.delete_confirm"}, User: u})
 		return
 	}
 	if _, err := s.d.Identity.DeleteUser(r.Context(), actor(r), u.ID); err != nil {
-		s.userFormError(w, r, "identity.user.edit", userFormData{User: u}, err)
+		s.userFormError(w, r, userFormData{User: u}, err)
 		return
 	}
 	http.Redirect(w, r, "/admin/usuarios?m=deleted", http.StatusSeeOther)

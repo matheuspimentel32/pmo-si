@@ -20,6 +20,7 @@ import (
 	"pmo-si/internal/db"
 	"pmo-si/internal/identity"
 	"pmo-si/internal/install"
+	"pmo-si/internal/mfa"
 	"pmo-si/internal/notify"
 	"pmo-si/internal/overview"
 	"pmo-si/internal/project"
@@ -88,17 +89,26 @@ func serve(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	users := auth.PgUsers{Pool: pool}
 	sessions := auth.PgSessions{Pool: pool}
 	oidcMode := cfg.AuthMode == config.AuthOIDC
-	a := &auth.Authenticator{Users: users, Audit: rec, RootOnly: oidcMode}
+	box, created, err := mfa.LoadBox(cfg.SecretsDir)
+	if err != nil {
+		return err
+	}
+	if created {
+		logger.Warn("mfa_key_created") // com usuários locais já cadastrados, será preciso redefinir o acesso deles
+	}
 	projects := project.Store{Pool: pool, Logger: logger}
 	params := settings.Store{Pool: pool, Logger: logger}
+	a := &auth.Authenticator{Users: users, Audit: rec, Box: box, LocalOnly: oidcMode, LocalLogin: params.LocalLogin}
 	alerts := notify.Store{Pool: pool, Projects: projects}
-	deps := web.Deps{Provider: auth.SimulatedProvider{A: a}, Auth: a, Users: users,
+	deps := web.Deps{Provider: auth.PasswordProvider{A: a}, Auth: a, Users: users,
 		Sessions: sessions, Perms: rbac.Resolver{Pool: pool}, Audit: rec, Logger: logger,
 		Identity: identity.Store{Pool: pool, Logger: logger},
 		Projects: projects, Notify: alerts, Settings: params, Overview: overview.Store{Pool: pool}, Ping: pool.Ping}
 	if oidcMode {
-		deps.Provider = auth.NoPasswordProvider{A: a}
 		deps.SSO = sso.New(params, cfg.SecretsDir, cfg.Env == config.EnvTest, logger)
+	} else {
+		// No modo simulado não há SSO nem tela para desligá-lo: o usuário local sempre entra (S4).
+		a.LocalLogin = func(context.Context) (bool, error) { return true, nil }
 	}
 	if deps.Proxies, err = cfg.TrustedProxies(); err != nil {
 		return err

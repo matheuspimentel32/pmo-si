@@ -54,11 +54,11 @@ func (s *Server) ssoMicrosoft(w http.ResponseWriter, r *http.Request) {
 	s.ssoStart(w, r, a, audit.SSOAttempt, nil, loginTarget)
 }
 
-// ssoReauthStart pede novo login na Microsoft para a ação crítica (D4). O root usa a senha local.
+// ssoReauthStart pede novo login na Microsoft para a ação crítica (D4). O root e os usuários locais usam a senha do sistema.
 func (s *Server) ssoReauthStart(w http.ResponseWriter, r *http.Request) {
 	next := safeNext(r.URL.Query().Get("next"))
 	p := principal(r)
-	if s.d.SSO == nil || p.BreakGlass {
+	if s.d.SSO == nil || p.BreakGlass || p.Local {
 		http.Redirect(w, r, reauthURL(next, ""), http.StatusSeeOther)
 		return
 	}
@@ -180,7 +180,7 @@ func (s *Server) finishLogin(w http.ResponseWriter, r *http.Request, a oidc.Atte
 	err = s.d.Audit.Record(r.Context(), audit.Event{ActorID: audit.ID(user.ID), Type: audit.LoginSuccess,
 		Result: audit.Success, Detail: map[string]string{"provider": "microsoft"}})
 	if err == nil {
-		err = s.startSession(w, r, user.ID)
+		err = s.startSession(w, r, user.ID, false)
 	}
 	if err != nil {
 		s.internal(w, r, err)
@@ -198,6 +198,8 @@ func ssoRefusal(u auth.UserRecord, found bool) string {
 		return "break_glass"
 	case !u.Active:
 		return "inactive"
+	case u.Local:
+		return "local_account"
 	}
 	return ""
 }

@@ -74,7 +74,7 @@ func TestInstall(t *testing.T) {
 	newSession(root.ID)
 
 	const chosen = "Senha-Sintetica-123"
-	must(a.ChangeRootPassword(ctx, root.ID, "", chosen))
+	must(a.ChangePassword(ctx, root.ID, "", "", chosen))
 	if n := count(t, p.app, `SELECT count(*) FROM pmo.sessions`); n != 0 {
 		t.Fatalf("a troca deixou %d sessões do root abertas", n)
 	}
@@ -88,20 +88,20 @@ func TestInstall(t *testing.T) {
 	t.Run("troca voluntária exige a senha atual e encerra as sessões", func(t *testing.T) {
 		const other = "Outra-Sintetica-456"
 		newSession(root.ID)
-		if err := a.ChangeRootPassword(ctx, root.ID, "errada", other); !errors.Is(err, auth.ErrInvalidCredentials) {
+		if err := a.ChangePassword(ctx, root.ID, "errada", "", other); !errors.Is(err, auth.ErrInvalidCredentials) {
 			t.Fatalf("senha atual errada: %v", err)
 		}
 		if n := count(t, p.app, `SELECT count(*) FROM pmo.sessions`); n != 1 {
 			t.Fatalf("a recusa não encerra sessões: %d", n)
 		}
-		must(a.ChangeRootPassword(ctx, root.ID, chosen, other))
+		must(a.ChangePassword(ctx, root.ID, chosen, "", other))
 		if n := count(t, p.app, `SELECT count(*) FROM pmo.sessions`); n != 0 {
 			t.Fatalf("a troca deixou %d sessões", n)
 		}
 		if _, err := a.BreakGlassLogin(ctx, chosen); !errors.Is(err, auth.ErrInvalidCredentials) {
 			t.Fatalf("a senha anterior ainda vale: %v", err)
 		}
-		must(a.ChangeRootPassword(ctx, root.ID, other, chosen))
+		must(a.ChangePassword(ctx, root.ID, other, "", chosen))
 		if root, err = a.BreakGlassLogin(ctx, chosen); err != nil || root.MustChange {
 			t.Fatalf("senha nova: %v", err)
 		}
@@ -110,13 +110,13 @@ func TestInstall(t *testing.T) {
 	t.Run("hash antigo não sobrescreve um reset feito no meio", func(t *testing.T) {
 		pw, err := seed.ResetBreakGlass(ctx, p.app, rec)
 		must(err)
-		if ok, err := users.ReplaceRootPassword(ctx, root.ID, root.PasswordHash, root.PasswordHash); ok || err != nil {
+		if ok, err := users.ReplacePassword(ctx, root.ID, root.PasswordHash, root.PasswordHash); ok || err != nil {
 			t.Fatalf("troca com hash antigo: %v %v", ok, err)
 		}
 		if u, err := a.BreakGlassLogin(ctx, pw); err != nil || !u.MustChange {
 			t.Fatalf("senha do reset: %v", err)
 		}
-		must(a.ChangeRootPassword(ctx, root.ID, "", chosen))
+		must(a.ChangePassword(ctx, root.ID, "", "", chosen))
 	})
 
 	t.Run("outro servidor precisa de install, que derruba todas as sessões", func(t *testing.T) {
@@ -147,7 +147,7 @@ func TestInstall(t *testing.T) {
 	})
 
 	t.Run("falha ao gravar o arquivo desfaz tudo", func(t *testing.T) {
-		must(a.ChangeRootPassword(ctx, root.ID, "", chosen))
+		must(a.ChangePassword(ctx, root.ID, "", "", chosen))
 		if err := install.Run(ctx, p.app, filepath.Join(dir, "inexistente"), nil); err == nil {
 			t.Fatal("install deveria falhar")
 		}

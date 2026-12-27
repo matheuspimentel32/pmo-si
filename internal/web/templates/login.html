@@ -9,8 +9,10 @@
   <h1>{{t "login.title"}}</h1>
   {{if not .Data.SSO}}<p class="muted">{{t "login.subtitle"}}</p>{{end}}
   {{with .Data.Notice}}<div class="alert {{.Class}}" role="status">{{t .Key}}</div>{{end}}
-  {{if or .Data.SSOActive (not .Data.SSO)}}<a class="sso-ms" href="/sso/microsoft"><img src="/static/microsoft.svg" alt="" width="21" height="21"><span>{{t "sso.microsoft"}}</span></a>{{else}}<p>{{t "sso.first"}}</p>{{end}}
-  {{if .Data.SSO}}
+  {{if or .Data.SSOActive (not .Data.SSO)}}<a class="sso-ms" href="/sso/microsoft"><img src="/static/microsoft.svg" alt="" width="21" height="21"><span>{{t "sso.microsoft"}}</span></a>{{else if .Data.Local}}<p>{{t "login.local"}}</p>{{else}}<p>{{t "sso.first"}}</p>{{end}}
+  {{if .Data.Local}}
+  {{template "password_form" .}}
+  {{else if .Data.SSO}}
   <details class="emergency"{{if .Data.Emergency}} open{{end}}>
     <summary>{{t "login.emergency"}}</summary>
     <p class="muted">{{t "login.emergency.hint"}}</p>

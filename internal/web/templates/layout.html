@@ -98,3 +98,8 @@
             {{if .E.FileName}}{{if .Link}}<a href="/projetos/{{.ProjectID}}/evidencias/{{.E.ID}}">{{.E.FileName}}</a>{{else}}{{.E.FileName}}{{end}} ({{.E.KB}} KB){{end}}
             <span class="muted">{{.E.By}} · {{datetime .E.At}}</span>{{if not .Link}}{{with .E.SHA256}}<code class="block">SHA-256 {{.}}</code>{{end}}{{end}}</span>{{end}}
 {{define "admin_crumbs"}}<p class="crumbs"><a href="/admin">{{t "admin.title"}}</a>{{with .Section}} <span>› {{t .}}</span>{{end}}</p>{{end}}
+{{define "code_field"}}<label class="field">{{t "mfa.code"}}<input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" required maxlength="7" pattern="[0-9]{3} ?[0-9]{3}"></label>{{end}}
+{{define "leave"}}<form method="post" action="/logout">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <button type="submit" class="link">{{t "menu.logout"}}</button>
+  </form>{{end}}

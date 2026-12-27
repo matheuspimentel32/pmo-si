@@ -59,7 +59,7 @@ var overviewSQL = `WITH people AS (
 	(SELECT count(*) FROM pmo.projects p WHERE ` + project.Stuck + `),
 	(SELECT count(*) FROM pmo.projects WHERE status = 'pending_approval')`
 
-const loginFailure = `(event_type IN ('auth.login_failed', 'auth.sso', 'breakglass.login') AND result <> 'success')`
+const loginFailure = `(event_type IN ('auth.login_failed', 'auth.mfa_failed', 'auth.sso', 'breakglass.login') AND result <> 'success')`
 
 // Load calcula os indicadores.
 func (s Store) Load(ctx context.Context) (Overview, error) {

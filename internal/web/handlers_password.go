@@ -5,22 +5,25 @@ import (
 	"net/http"
 
 	"pmo-si/internal/auth"
+	"pmo-si/internal/rbac"
 )
 
-// passwordPath é a troca da senha do root: obrigatória quando é provisória (5.2) e livre depois (8.6).
+// passwordPath é a troca da senha do root e dos usuários locais: obrigatória quando é provisória (5.2, F9) e livre
+// depois (8.6).
 const passwordPath = "/trocar-senha"
 
-// passwordData: Current pede a senha atual (troca voluntária).
+// passwordData: Current pede a senha atual (troca voluntária); Local muda os textos e pede também o código.
 type passwordData struct {
 	Notice  *notice
 	Current bool
+	Local   bool
 }
 
-// mustChangeAllowed são os únicos caminhos do root enquanto a senha for provisória.
-func mustChangeAllowed(path string) bool { return path == passwordPath || path == "/logout" }
+// ownsPassword diz se a senha da pessoa é do PMO SI.
+func ownsPassword(p *rbac.Principal) bool { return p.BreakGlass || p.Local }
 
 func (s *Server) passwordForm(w http.ResponseWriter, r *http.Request) {
-	if !principal(r).BreakGlass {
+	if !ownsPassword(principal(r)) {
 		http.Redirect(w, r, mePath, http.StatusSeeOther) // explica onde a pessoa troca a senha
 		return
 	}
@@ -29,12 +32,16 @@ func (s *Server) passwordForm(w http.ResponseWriter, r *http.Request) {
 
 // renderPassword mostra a tela. Com senha provisória, sem menu: nenhuma outra aba funciona antes da troca.
 func (s *Server) renderPassword(w http.ResponseWriter, r *http.Request, status int, n *notice) {
-	must := principal(r).MustChange
+	p := principal(r)
+	must := p.MustChange
 	title := "password.title.own"
-	if must {
+	switch {
+	case p.Local:
+		title = "password.title.local"
+	case must:
 		title = "password.title"
 	}
-	pg := s.page(r, title, passwordData{Notice: n, Current: !must})
+	pg := s.page(r, title, passwordData{Notice: n, Current: !must, Local: p.Local})
 	if must {
 		pg.P, pg.Menu = nil, nil
 	}
@@ -42,9 +49,12 @@ func (s *Server) renderPassword(w http.ResponseWriter, r *http.Request, status i
 }
 
 // passwordRefusal é a mensagem de cada recusa; nil quando o erro não é recusa.
-func passwordRefusal(err error) *notice {
+func passwordRefusal(err error, local bool) *notice {
 	switch {
 	case errors.Is(err, auth.ErrInvalidCredentials):
+		if local {
+			return &notice{"error", "password.wrong_current.local"}
+		}
 		return &notice{"error", "password.wrong_current"}
 	case errors.Is(err, auth.ErrWeakRootPassword):
 		return &notice{"error", "password.weak"}
@@ -56,7 +66,7 @@ func passwordRefusal(err error) *notice {
 
 func (s *Server) passwordSubmit(w http.ResponseWriter, r *http.Request) {
 	p := principal(r)
-	if !p.BreakGlass {
+	if !ownsPassword(p) {
 		http.Redirect(w, r, mePath, http.StatusSeeOther)
 		return
 	}
@@ -65,8 +75,8 @@ func (s *Server) passwordSubmit(w http.ResponseWriter, r *http.Request) {
 		s.renderPassword(w, r, http.StatusBadRequest, &notice{"error", "password.mismatch"})
 		return
 	}
-	err := s.d.Auth.ChangeRootPassword(r.Context(), p.UserID, r.PostFormValue("current"), password)
-	if n := passwordRefusal(err); n != nil {
+	err := s.d.Auth.ChangePassword(r.Context(), p.UserID, r.PostFormValue("current"), r.PostFormValue("code"), password)
+	if n := passwordRefusal(err, p.Local); n != nil {
 		s.renderPassword(w, r, http.StatusBadRequest, n)
 		return
 	}
@@ -75,7 +85,8 @@ func (s *Server) passwordSubmit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err == nil {
-		err = s.startSession(w, r, p.UserID) // a troca encerrou todas as sessões do root
+		// A troca encerrou todas as sessões da conta. Depois da senha provisória, o usuário local ainda cadastra o MFA.
+		err = s.startSession(w, r, p.UserID, p.Local && p.MustChange)
 	}
 	if err != nil {
 		s.internal(w, r, err)

@@ -43,6 +43,17 @@ Uma página. Baseada nas funções Map, Measure e Manage do NIST AI RMF e na ava
 | Agente com acesso amplo no WSL (outros projetos, `/mnt/c`) | ASI02 / ASI05 | Média | Médio | Permissões do projeto, revisão humana; o baseline pede contêiner ou VM: **exceção aceita até o G5** (gate-log) |
 | Segredo no repositório | Operação | Baixa | Alto | `.env` fora do git e negado ao agente; varredura de segredos antes do commit |
 
+## 5.1 Usuários locais (F9, 2026-12-27)
+**Exceção ao baseline 7** (login centralizado por SSO), pedida pelo dono para empresa sem SSO: com o login da Microsoft desligado, entram usuários locais com senha e MFA obrigatório. Ligado, eles não entram.
+
+| Risco | Prob. | Impacto | Controle |
+| --- | --- | --- | --- |
+| Desligar o SSO reabre a entrada de local que já saiu da empresa | Média | Alto | MFA, aviso na tela com a quantidade, evento na trilha; desativar no PMO SI quem sai |
+| Página falsa pede senha e código na hora | Média | Alto | Código vale uma vez e por pouco tempo; WebAuthn a avaliar no G5 |
+| Erro no código próprio de TOTP, QR code ou sessão pendente | Baixa | Alto | Vetores da RFC 6238, leitor de QR independente, teste em todas as rotas; revisão por outra pessoa no G5 |
+| Administrador usa a senha provisória antes da pessoa | Baixa | Alto | Validade de 3 dias, troca obrigatória, evento com o autor; a pessoa percebe, porque a senha dela não funciona |
+| Perda do arquivo `mfa-key` | Baixa | Médio | Aviso no log; redefinir o acesso de cada um |
+
 ## 6. Decisões sobre as lacunas em aberto
 | Tema | Decisão | Motivo |
 | --- | --- | --- |

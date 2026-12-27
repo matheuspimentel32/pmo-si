@@ -120,14 +120,14 @@ func TestIsDeniedAndReason(t *testing.T) {
 }
 
 func TestJoinIDs(t *testing.T) {
-	if got := joinIDs([]int64{3, 5, 8}); got != "3,5,8" {
+	if got := JoinIDs([]int64{3, 5, 8}); got != "3,5,8" {
 		t.Fatalf("joinIDs: %q", got)
 	}
 	ids := make([]int64, 200)
 	for i := range ids {
 		ids[i] = int64(100000 + i)
 	}
-	got := joinIDs(ids)
+	got := JoinIDs(ids)
 	if len(got) > 504 || !strings.HasSuffix(got, ",...") {
 		t.Fatalf("lista longa não foi cortada: %d", len(got))
 	}

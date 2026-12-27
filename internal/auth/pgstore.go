@@ -6,17 +6,20 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // PgUsers implementa UserStore no PostgreSQL. SQL sempre parametrizado.
 type PgUsers struct{ Pool *pgxpool.Pool }
 
-const userCols = `id, subject, display_name, email, coalesce(password_hash, ''), is_break_glass, active, locked_until, must_change_password`
+const userCols = `id, subject, display_name, email, coalesce(password_hash, ''), is_break_glass, active, locked_until, must_change_password,
+	local_login, password_expires_at, EXISTS (SELECT 1 FROM pmo.user_mfa m WHERE m.user_id = users.id AND m.confirmed_at IS NOT NULL)`
 
 func scanUser(row pgx.Row) (UserRecord, bool, error) {
 	var u UserRecord
-	err := row.Scan(&u.ID, &u.Subject, &u.DisplayName, &u.Email, &u.PasswordHash, &u.BreakGlass, &u.Active, &u.LockedUntil, &u.MustChange)
+	err := row.Scan(&u.ID, &u.Subject, &u.DisplayName, &u.Email, &u.PasswordHash, &u.BreakGlass, &u.Active, &u.LockedUntil, &u.MustChange,
+		&u.Local, &u.ExpiresAt, &u.MFA)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return UserRecord{}, false, nil
 	}
@@ -56,8 +59,18 @@ func (s PgUsers) GroupNames(ctx context.Context, userID int64) ([]string, error)
 
 // RecordFailure soma uma falha de forma atômica; na quinta, bloqueia e zera o contador.
 func (s PgUsers) RecordFailure(ctx context.Context, userID int64, now time.Time) (FailureResult, error) {
+	return recordFailure(ctx, s.Pool, userID, now)
+}
+
+// querier é o banco ou uma transação aberta.
+type querier interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
+}
+
+func recordFailure(ctx context.Context, q querier, userID int64, now time.Time) (FailureResult, error) {
 	var locked bool
-	err := s.Pool.QueryRow(ctx,
+	err := q.QueryRow(ctx,
 		`UPDATE pmo.users SET
 		   failed_logins = CASE WHEN failed_logins + 1 >= $2 THEN 0 ELSE failed_logins + 1 END,
 		   locked_until  = CASE WHEN failed_logins + 1 >= $2 THEN $3 ELSE locked_until END,
@@ -70,21 +83,25 @@ func (s PgUsers) RecordFailure(ctx context.Context, userID int64, now time.Time)
 
 // ResetFailures zera o contador depois de um login certo.
 func (s PgUsers) ResetFailures(ctx context.Context, userID int64) error {
-	_, err := s.Pool.Exec(ctx,
+	return resetFailures(ctx, s.Pool, userID)
+}
+
+func resetFailures(ctx context.Context, q querier, userID int64) error {
+	_, err := q.Exec(ctx,
 		`UPDATE pmo.users SET failed_logins = 0, locked_until = NULL, updated_at = now()
 		 WHERE id = $1 AND (failed_logins <> 0 OR locked_until IS NOT NULL)`, userID)
 	return err
 }
 
-// ReplaceRootPassword implementa a troca da senha do root. A condição sobre o hash antigo impede que duas
+// ReplacePassword implementa a troca da senha do root e dos usuários locais. A condição sobre o hash antigo impede que duas
 // trocas ao mesmo tempo, ou um "break-glass reset" no meio, sejam sobrescritos.
-func (s PgUsers) ReplaceRootPassword(ctx context.Context, userID int64, oldHash, newHash string) (bool, error) {
+func (s PgUsers) ReplacePassword(ctx context.Context, userID int64, oldHash, newHash string) (bool, error) {
 	changed := false
 	err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx,
-			`UPDATE pmo.users SET password_hash = $3, must_change_password = false,
+			`UPDATE pmo.users SET password_hash = $3, must_change_password = false, password_expires_at = NULL,
 			   failed_logins = 0, locked_until = NULL, updated_at = now()
-			 WHERE id = $1 AND is_break_glass AND password_hash = $2`, userID, oldHash, newHash)
+			 WHERE id = $1 AND (is_break_glass OR local_login) AND password_hash = $2`, userID, oldHash, newHash)
 		if err != nil || tag.RowsAffected() == 0 {
 			return err
 		}
@@ -126,9 +143,9 @@ type PgSessions struct{ Pool *pgxpool.Pool }
 // Create grava a sessão nova.
 func (s PgSessions) Create(ctx context.Context, sess Session) error {
 	_, err := s.Pool.Exec(ctx,
-		`INSERT INTO pmo.sessions (id_hash, user_id, csrf_token, created_at, last_seen_at, expires_at)
-		 VALUES ($1, $2, $3, $4, $5, $6)`,
-		sess.IDHash, sess.UserID, sess.CSRF, sess.CreatedAt, sess.LastSeenAt, sess.ExpiresAt)
+		`INSERT INTO pmo.sessions (id_hash, user_id, csrf_token, created_at, last_seen_at, expires_at, mfa_pending)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+		sess.IDHash, sess.UserID, sess.CSRF, sess.CreatedAt, sess.LastSeenAt, sess.ExpiresAt, sess.MFAPending)
 	return err
 }
 
@@ -136,9 +153,9 @@ func (s PgSessions) Create(ctx context.Context, sess Session) error {
 func (s PgSessions) Get(ctx context.Context, idHash []byte) (Session, bool, error) {
 	var sess Session
 	err := s.Pool.QueryRow(ctx,
-		`SELECT id_hash, user_id, csrf_token, created_at, last_seen_at, expires_at, reauth_at, tv_only
+		`SELECT id_hash, user_id, csrf_token, created_at, last_seen_at, expires_at, reauth_at, tv_only, mfa_pending
 		 FROM pmo.sessions WHERE id_hash = $1`, idHash).
-		Scan(&sess.IDHash, &sess.UserID, &sess.CSRF, &sess.CreatedAt, &sess.LastSeenAt, &sess.ExpiresAt, &sess.ReauthAt, &sess.TVOnly)
+		Scan(&sess.IDHash, &sess.UserID, &sess.CSRF, &sess.CreatedAt, &sess.LastSeenAt, &sess.ExpiresAt, &sess.ReauthAt, &sess.TVOnly, &sess.MFAPending)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Session{}, false, nil
 	}

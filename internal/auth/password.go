@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 )
@@ -98,18 +99,21 @@ func RandomPassword(n int) (string, error) {
 	return string(out), nil
 }
 
-// Regra da senha do root (dono, 2026-12-22): sem MFA, guardada em cofre.
+// Regra da senha do root (dono, 2026-12-22): sem MFA, guardada em cofre. Vale também para os usuários locais (F9).
 const (
 	RootPasswordMin = 14
 	rootPasswordLen = 32
+	provisionalLen  = 24
+	// ProvisionalTTL é a validade da senha provisória do usuário local.
+	ProvisionalTTL = 72 * time.Hour
 )
 
 // InitialRootPassword é a senha inicial fixa, escrita na documentação (F5.2, D1, decisão do dono).
 // Só vale até o primeiro acesso: não cumpre CheckRootPassword, então nunca pode ser escolhida de novo.
 const InitialRootPassword = "root"
 
-// ErrWeakRootPassword indica senha fora da regra do root.
-var ErrWeakRootPassword = errors.New("a senha do root precisa de 14 caracteres ou mais, com maiúscula, minúscula, número e caractere especial")
+// ErrWeakRootPassword indica senha fora da regra do root e dos usuários locais.
+var ErrWeakRootPassword = errors.New("a senha precisa de 14 caracteres ou mais, com maiúscula, minúscula, número e caractere especial")
 
 // CheckRootPassword exige o tamanho mínimo e os quatro tipos de caractere.
 func CheckRootPassword(password string) error {
@@ -132,10 +136,16 @@ func CheckRootPassword(password string) error {
 	return nil
 }
 
-// RandomRootPassword sorteia até a senha cumprir a regra. Sortear a senha inteira de novo não cria viés de posição.
-func RandomRootPassword() (string, error) {
+// RandomRootPassword sorteia uma senha para o root.
+func RandomRootPassword() (string, error) { return randomStrong(rootPasswordLen) }
+
+// RandomProvisional sorteia a senha provisória do usuário local, que será digitada uma vez.
+func RandomProvisional() (string, error) { return randomStrong(provisionalLen) }
+
+// randomStrong sorteia até a senha cumprir a regra. Sortear a senha inteira de novo não cria viés de posição.
+func randomStrong(n int) (string, error) {
 	for {
-		pw, err := RandomPassword(rootPasswordLen)
+		pw, err := RandomPassword(n)
 		if err != nil {
 			return "", err
 		}

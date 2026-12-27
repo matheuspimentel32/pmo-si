@@ -8,15 +8,16 @@
 <section class="card">
   <h2>{{t "ssocfg.status"}}</h2>
   <dl class="summary">
-    <dt>{{t "ssocfg.login"}}</dt><dd>{{if .Active}}<strong>{{t "ssocfg.is_on"}}</strong>{{else}}{{t "ssocfg.is_off"}}{{end}}</dd>
+    <dt>{{t "ssocfg.login"}}</dt><dd>{{if .Active}}<strong>{{t "ssocfg.is_on"}}</strong>{{else if .Enabled}}<strong>{{t "ssocfg.is_broken"}}</strong>{{else}}{{t "ssocfg.is_off"}}{{end}}</dd>
     <dt>{{t "ssocfg.last_test"}}</dt><dd>{{with .TestedAt}}{{datetime .}}{{else}}{{t "ssocfg.no_test"}}{{end}}</dd>
     <dt>{{t "ssocfg.secret"}}</dt><dd>{{if .HasSecret}}{{t "ssocfg.secret_ok"}} {{date .ExpiresOn}}{{else}}{{t "ssocfg.secret_none"}}{{end}}</dd>
     <dt>{{t "ssocfg.redirect"}}</dt><dd>{{if .RedirectURL}}<code>{{.RedirectURL}}</code>{{else}}{{t "ssocfg.redirect_none"}}{{end}}</dd>
   </dl>
-  {{if .Ready}}
-  <p class="muted">{{t "ssocfg.test_hint"}}</p>
+  {{if or .Ready .Enabled}}
+  {{if .Ready}}<p class="muted">{{t "ssocfg.test_hint"}}</p>{{end}}
+  {{if .LocalUsers}}<div class="alert warn">{{if .Enabled}}{{t "ssocfg.locals_return"}}{{else}}{{t "ssocfg.locals_stop"}}{{end}} <strong>{{.LocalUsers}}</strong></div>{{end}}
   <div class="actions">
-    <a class="button{{if .TestedAt}} secondary{{end}}" href="/admin/login-microsoft/testar">{{t "ssocfg.test"}}</a>
+    {{if .Ready}}<a class="button{{if .TestedAt}} secondary{{end}}" href="/admin/login-microsoft/testar">{{t "ssocfg.test"}}</a>{{end}}
     {{if or .TestedAt .Enabled}}
     <form method="post" action="/admin/login-microsoft/ligar">
       <input type="hidden" name="csrf" value="{{$.CSRF}}">

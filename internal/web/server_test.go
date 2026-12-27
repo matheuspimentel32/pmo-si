@@ -16,9 +16,11 @@ import (
 	"pmo-si/internal/audit"
 	"pmo-si/internal/auth"
 	"pmo-si/internal/identity"
+	"pmo-si/internal/mfa"
 	"pmo-si/internal/notify"
 	"pmo-si/internal/overview"
 	"pmo-si/internal/project"
+	"pmo-si/internal/qr"
 	"pmo-si/internal/rbac"
 	"pmo-si/internal/settings"
 )
@@ -29,6 +31,8 @@ type memUsers struct {
 	mu    sync.Mutex
 	users map[int64]*auth.UserRecord
 	perms map[int64][]string
+	mfa   map[int64]*memMFA
+	sess  *memSessions
 }
 
 func (m *memUsers) find(f func(auth.UserRecord) bool) (auth.UserRecord, bool, error) {
@@ -59,14 +63,15 @@ func (m *memUsers) RecordFailure(context.Context, int64, time.Time) (auth.Failur
 }
 func (m *memUsers) ResetFailures(context.Context, int64) error { return nil }
 
-func (m *memUsers) ReplaceRootPassword(_ context.Context, id int64, oldHash, newHash string) (bool, error) {
+func (m *memUsers) ReplacePassword(_ context.Context, id int64, oldHash, newHash string) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	u := m.users[id]
-	if !u.BreakGlass || u.PasswordHash != oldHash {
+	if !(u.BreakGlass || u.Local) || u.PasswordHash != oldHash {
 		return false, nil
 	}
-	u.PasswordHash, u.MustChange = newHash, false
+	u.PasswordHash, u.MustChange, u.ExpiresAt = newHash, false, nil
+	m.sess.deleteUser(id)
 	return true, nil
 }
 
@@ -203,13 +208,19 @@ func newEnv(t *testing.T) *env {
 	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
 	au := &memAudit{}
 	clock := func() time.Time { return now }
-	a := &auth.Authenticator{Users: users, Audit: au, Now: clock}
+	box, err := mfa.NewBox(make([]byte, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := &auth.Authenticator{Users: users, Audit: au, Now: clock, Box: box,
+		LocalLogin: func(context.Context) (bool, error) { return true, nil }}
 	sess := &memSessions{m: map[string]auth.Session{}}
+	users.sess = sess
 	ident := newMemIdentity()
 	proj := &memProjects{}
 	sets := newMemSettings()
 	alerts := &memNotify{prefs: map[int64]notify.Prefs{}}
-	s, err := New(Deps{Provider: auth.SimulatedProvider{A: a}, Auth: a, Users: users, Sessions: sess,
+	s, err := New(Deps{Provider: auth.PasswordProvider{A: a}, Auth: a, Users: users, Sessions: sess,
 		Perms: users, Audit: au, Identity: ident, Projects: proj, Settings: sets, Overview: memOverview{}, Notify: alerts, Now: clock})
 	if err != nil {
 		t.Fatal(err)
@@ -528,6 +539,15 @@ func TestStaticAndFavicon(t *testing.T) {
 	}
 }
 
+func sampleQR(t *testing.T) qr.Code {
+	t.Helper()
+	c, err := qr.Encode("otpauth://totp/PMO%20SI:lia.campos@example.com?secret=ABCDEFGH")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
 func TestEveryTemplateRendersInBothLanguages(t *testing.T) {
 	d, _ := LoadDicts()
 	r, err := NewRenderer(d)
@@ -538,9 +558,12 @@ func TestEveryTemplateRendersInBothLanguages(t *testing.T) {
 	data := map[string]any{
 		"login": loginData{}, "reauth": reauthData{}, "password": passwordData{Notice: &notice{"error", "password.weak"}, Current: true}, "home": sampleHome(), "my_items": sampleMine(),
 		"construction": nil, "me": meData{}, "admin": newAdminData(sampleOverview(), rbac.BreakGlassSet(), true), "admin_sso_off": nil, "admin_retention": overview.Retention{Total: 3}, "admin_roles": sampleRoles(), "sso_callback": "/sso/microsoft/finish?code=a", "admin_sso": sampleSSOConfig(), "error": errorData{Kind: "notfound"},
-		"admin_users":     usersData{Users: sampleUsers(), Statuses: userStatuses, Notice: &notice{"ok", "identity.ok.saved"}},
-		"admin_user_form": userFormData{User: sampleUsers()[0], Errors: identity.FieldErrors{"email": "identity.err.email"}},
-		"admin_groups":    groupsData{Groups: []identity.Group{{ID: 1, Name: "Equipe SI", Roles: []string{"member"}}, {ID: 2, Name: "Vazio"}}},
+		"admin_users":         usersData{Users: sampleUsers(), Statuses: userStatuses, Notice: &notice{"ok", "identity.ok.saved"}},
+		"admin_user_form":     userFormData{User: sampleUsers()[0], Errors: identity.FieldErrors{"email": "identity.err.email"}},
+		"mfa_code":            codeData{Notice: &notice{"error", "mfa.code.error"}},
+		"mfa_enroll":          enrollData{QR: sampleQR(t), Key: "ABCD EFGH"},
+		"admin_user_password": provisionalData{ID: 7, Email: "lia.campos@example.com", Password: sampleProvisional.Password, ExpiresAt: sampleProvisional.ExpiresAt, SSOOn: true},
+		"admin_groups":        groupsData{Groups: []identity.Group{{ID: 1, Name: "Equipe SI", Roles: []string{"member"}}, {ID: 2, Name: "Vazio"}}},
 		"admin_group_form": groupFormData{Group: sampleGroup(), Roles: roleRows([]string{"admin"}),
 			Notice: &notice{"warn", "identity.warn.admin_approver"}},
 		"admin_identity_config": settingsData{Settings: identity.Settings{AllowSelfAssign: true}},
@@ -564,15 +587,30 @@ func TestEveryTemplateRendersInBothLanguages(t *testing.T) {
 		"approvals":         approvalsData{Items: []project.Pending{{Project: sampleProject(project.StatusPending), AsSubstitute: true}}},
 		"admin_substitutes": substitutesData{Rows: sampleSubstitutes(), Approvers: samplePeople()},
 	}
+	type sample struct {
+		name string
+		data any
+	}
+	samples := []sample{ // variações do usuário local (F9)
+		{"login", loginData{SSO: true, Local: true}}, {"login", loginData{SSO: true, SSOActive: true, Emergency: true}},
+		{"reauth", reauthData{Code: true}}, {"password", passwordData{Current: true, Local: true}}, {"me", meData{SSO: true}},
+		{"admin_user_form", userFormData{New: true, SSO: true, User: identity.User{Active: true, Local: true}}},
+		{"admin_user_form", userFormData{SSO: true, SSOOn: true, User: sampleUsers()[2], Errors: identity.FieldErrors{"subject": "identity.err.subject"}}},
+		{"admin_user_password", provisionalData{ID: 7, Reset: true}},
+	}
+	for _, name := range pages {
+		samples = append(samples, sample{name, data[name]})
+	}
 	for _, lang := range []string{LangPT, LangEN} {
-		for _, name := range pages {
+		for _, sm := range samples {
+			name := sm.name
 			w := httptest.NewRecorder()
-			r.Render(w, 200, name, Page{Lang: lang, P: p, Menu: visibleMenu(p, "/admin/usuarios"), Data: data[name]})
+			r.Render(w, 200, name, Page{Lang: lang, P: p, Menu: visibleMenu(p, "/admin/usuarios"), Data: sm.data})
 			body := w.Body.String()
 			if w.Code != 200 || !strings.Contains(body, `rel="icon"`) {
 				t.Fatalf("%s/%s não renderizou", lang, name)
 			}
-			if regexp.MustCompile(`>(menu|login|password|bg|sso|home|me|admin|error|role|construction|identity|project|approvals|status|history|subst|plan|stage|activity|mine|list|health|dash|report|params|chart|deps|notify|template|reference|events|siem|teams|ssocfg|details|risk|comments|evidence|export|import|access)\.[a-z_.]+<`).MatchString(body) {
+			if regexp.MustCompile(`>(mfa|menu|login|password|bg|sso|home|me|admin|error|role|construction|identity|project|approvals|status|history|subst|plan|stage|activity|mine|list|health|dash|report|params|chart|deps|notify|template|reference|events|siem|teams|ssocfg|details|risk|comments|evidence|export|import|access)\.[a-z_.]+<`).MatchString(body) {
 				t.Fatalf("%s/%s mostra chave sem tradução", lang, name)
 			}
 		}

@@ -1,12 +1,12 @@
 {{define "content"}}
 <h1>{{t "me.title"}}</h1>
 <p><a class="button secondary" href="/alertas">{{t "notify.mine"}}</a></p>
-{{if .Data.PasswordChanged}}<div class="alert ok" role="status">{{t "password.ok"}}</div>{{end}}
+{{if .Data.PasswordChanged}}<div class="alert ok" role="status">{{if .P.Local}}{{t "password.ok.local"}}{{else}}{{t "password.ok"}}{{end}}</div>{{end}}
 <p>{{t "me.intro"}}</p>
 {{if .P.BreakGlass}}<div class="alert warn">{{t "me.break_glass"}}</div>{{end}}
 <section class="card">
   <h2>{{t "me.password"}}</h2>
-  {{if .P.BreakGlass}}<p>{{t "me.password.root"}}</p>
+  {{if or .P.BreakGlass .P.Local}}<p>{{if .P.Local}}{{t "me.password.local"}}{{else}}{{t "me.password.root"}}{{end}}</p>
   <p><a class="button" href="/trocar-senha">{{t "password.link"}}</a></p>
   {{else if .Data.SSO}}<p>{{t "me.password.sso"}}</p>
   {{else}}<p>{{t "me.password.test"}}</p>{{end}}

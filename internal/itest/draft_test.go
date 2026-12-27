@@ -36,7 +36,7 @@ func newSite(t *testing.T, p pools, users auth.PgUsers, creds []seed.Credential)
 	rec := audit.PgRecorder{Pool: p.app}
 	a := &auth.Authenticator{Users: users, Audit: rec}
 	st := project.Store{Pool: p.app}
-	h, err := web.New(web.Deps{Provider: auth.SimulatedProvider{A: a}, Auth: a, Users: users, Sessions: auth.PgSessions{Pool: p.app},
+	h, err := web.New(web.Deps{Provider: auth.PasswordProvider{A: a}, Auth: a, Users: users, Sessions: auth.PgSessions{Pool: p.app},
 		Perms: rbac.Resolver{Pool: p.app}, Audit: rec, Logger: log, Projects: st, Settings: settings.Store{Pool: p.app},
 		Notify: notify.Store{Pool: p.app, Projects: st}})
 	if err != nil {

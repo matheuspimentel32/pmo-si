@@ -33,7 +33,7 @@ func allRoutes(t *testing.T) []string {
 	t.Helper()
 	files, _ := filepath.Glob("*.go")
 	routes := []string{"GET " + paramsPath, "POST " + paramsPath + "/health", "GET " + templatesPath, "POST " + templatesPath,
-		"GET " + ssoReauth, "GET " + ssoConfigPath}
+		"GET " + ssoReauth, "GET " + codePath, "POST " + codePath, "GET " + enrollPath, "POST " + enrollPath, "GET " + ssoConfigPath}
 	re := regexp.MustCompile(`"((?:GET|POST) /[^"]+|/(?:admin|projetos)[^"]*)"`)
 	for _, f := range files {
 		if strings.HasSuffix(f, "_test.go") {

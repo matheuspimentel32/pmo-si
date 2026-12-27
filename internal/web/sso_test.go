@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
@@ -30,6 +31,7 @@ type fakeSSO struct {
 	saved    sso.Input
 	saveErrs map[string]string
 	attempt  oidc.Attempt
+	stErr    error
 }
 
 func (f *fakeSSO) Status(context.Context) (sso.Status, error) { return f.st, nil }
@@ -70,7 +72,8 @@ func newSSOEnv(t *testing.T) (*env, *fakeSSO) {
 	f := &fakeSSO{oid: carlaOID, st: sso.Status{HasSecret: true, RedirectURL: "https://pmo.example.com/sso/microsoft/callback",
 		SSO: settings.SSO{PublicURL: "https://pmo.example.com", TenantID: carlaOID, ClientID: fabioOID, ExpiresOn: &exp, Enabled: true, Version: 7}}}
 	d := e.srv.Config.Handler.(*Server).d
-	d.SSO, d.Auth.RootOnly, d.Provider = f, true, auth.NoPasswordProvider{A: d.Auth}
+	d.SSO, d.Auth.LocalOnly = f, true
+	d.Auth.LocalLogin = func(context.Context) (bool, error) { return !f.st.Enabled, f.stErr }
 	s, err := New(d)
 	if err != nil {
 		t.Fatal(err)
@@ -313,9 +316,14 @@ func TestSSOFirstAccess(t *testing.T) {
 	f.st = sso.Status{}
 	c := e.client(t)
 	_, page := get(t, c, e.srv.URL+"/login")
-	if strings.Contains(page, `href="/sso/microsoft"`) || !strings.Contains(page, " open>") {
-		t.Fatal("sem SSO ligado, a tela deveria mostrar só a conta de emergência")
+	if strings.Contains(page, `href="/sso/microsoft"`) || strings.Contains(page, "<details") || !strings.Contains(page, `name="password"`) {
+		t.Fatal("sem SSO ligado, a tela deveria mostrar só o login por senha")
 	}
+	f.st.Enabled = true // ligado, mas sem o client secret (banco restaurado): só a conta de emergência
+	if _, page = get(t, c, e.srv.URL+"/login"); strings.Contains(page, `href="/sso/microsoft"`) || !strings.Contains(page, " open>") {
+		t.Fatal("SSO incompleto deveria mostrar a conta de emergência aberta")
+	}
+	f.st.Enabled = false
 	rootReady(t, e, c)
 	if code, page := get(t, c, e.srv.URL+ssoConfigPath); code != http.StatusOK || strings.Contains(page, "/testar") {
 		t.Fatalf("tela vazia: %d, ou botão de teste sem dados", code)
@@ -432,4 +440,29 @@ func sampleSSOConfig() ssoConfigData {
 	return ssoConfigData{Notice: &notice{"error", "ssocfg.err.form"}, Errors: map[string]string{"tenant_id": "ssocfg.err.guid"},
 		Status: sso.Status{HasSecret: true, Expiring: true, RedirectURL: "https://pmo.example.com/sso/microsoft/callback",
 			SSO: settings.SSO{PublicURL: "https://pmo.example.com", TenantID: carlaOID, ClientID: fabioOID, SecretSetAt: &exp, ExpiresOn: &exp, TestedAt: &exp, Enabled: true}}}
+}
+
+// Segredo perdido com o login ligado (backup restaurado): os usuários locais continuam bloqueados, e a
+// tela precisa dizer isso e permitir desligar.
+func TestSSOConfigSecretLostStillShowsOn(t *testing.T) {
+	d, _ := LoadDicts()
+	r, err := NewRenderer(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := sampleSSOConfig()
+	c.Status.HasSecret, c.Status.LocalUsers = false, 3
+	for _, lang := range []string{LangPT, LangEN} {
+		w := httptest.NewRecorder()
+		r.Render(w, 200, "admin_sso", Page{Lang: lang, Data: c})
+		body := w.Body.String()
+		for _, want := range []string{d[lang]["ssocfg.is_broken"], d[lang]["ssocfg.locals_return"], `name="enabled" value="0"`, "<strong>3</strong>"} {
+			if want == "" || !strings.Contains(body, want) {
+				t.Errorf("%s: faltou %q", lang, want)
+			}
+		}
+		if strings.Contains(body, ">"+d[lang]["ssocfg.is_off"]+"<") || strings.Contains(body, "login-microsoft/testar") {
+			t.Errorf("%s: a tela não pode dizer que está desligado nem oferecer o teste", lang)
+		}
+	}
 }

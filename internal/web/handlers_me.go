@@ -27,5 +27,5 @@ func (s *Server) myAccess(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, r, err)
 		return
 	}
-	s.render(w, r, http.StatusOK, "me", "me.title", meData{PasswordChanged: p.BreakGlass && r.URL.Query().Get("m") == "password", SSO: s.d.SSO != nil, Groups: groups, Perms: sortedPerms(p.Perms)})
+	s.render(w, r, http.StatusOK, "me", "me.title", meData{PasswordChanged: ownsPassword(p) && r.URL.Query().Get("m") == "password", SSO: s.d.SSO != nil, Groups: groups, Perms: sortedPerms(p.Perms)})
 }

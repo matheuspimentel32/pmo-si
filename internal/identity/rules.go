@@ -25,6 +25,7 @@ var (
 	ErrInvalid   = errors.New("identity: dados inválidos")
 	ErrDuplicate = errors.New("identity: já existe registro com esse valor")
 	ErrNoChange  = errors.New("identity: nada a mudar")
+	ErrNotLocal  = errors.New("identity: a pessoa não entra com senha do sistema")
 )
 
 // Erros de regra: viram evento com resultado "denied".
@@ -86,8 +87,8 @@ type guardState struct {
 	activeAdmins   int
 }
 
-// joinIDs escreve ids para o detalhe do evento (ids, nunca nome ou e-mail: S5).
-func joinIDs(ids []int64) string {
+// JoinIDs escreve ids para o detalhe do evento (ids, nunca nome ou e-mail: S5).
+func JoinIDs(ids []int64) string {
 	parts := make([]string, 0, len(ids))
 	for _, id := range ids {
 		parts = append(parts, strconv.FormatInt(id, 10))

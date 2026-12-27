@@ -16,7 +16,7 @@ import (
 //go:embed templates/*.html
 var templateFS embed.FS
 
-var pages = []string{"login", "sso_callback", "admin_sso", "reauth", "password", "home", "construction", "me", "admin", "error",
+var pages = []string{"login", "sso_callback", "admin_sso", "reauth", "password", "mfa_code", "mfa_enroll", "admin_user_password", "home", "construction", "me", "admin", "error",
 	"admin_users", "admin_user_form", "admin_groups", "admin_group_form", "admin_identity_config",
 	"project_form", "project_view", "project_access", "project_edit", "project_export", "project_import", "approvals", "admin_substitutes", "project_list",
 	"stage_form", "activity_form", "my_items", "dashboard", "admin_params", "dependencies", "blocked", "alerts", "outbox", "admin_templates", "events", "siem_queue", "admin_roles", "admin_retention", "admin_sso_off"}

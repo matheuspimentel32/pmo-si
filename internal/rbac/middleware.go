@@ -12,7 +12,9 @@ type Principal struct {
 	UserID      int64
 	DisplayName string
 	BreakGlass  bool
-	MustChange  bool // root com senha provisória: só pode trocar a senha ou sair
+	Local       bool   // entra com senha do sistema e código (F9)
+	MustChange  bool   // senha provisória
+	Step        string // única tela liberada antes de concluir o acesso, além do sair; vazio = acesso completo
 	Perms       Set
 }
 

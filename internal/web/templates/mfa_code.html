@@ -1,0 +1,14 @@
+{{define "content"}}
+<section class="card auth">
+  <h1>{{t "mfa.code.title"}}</h1>
+  <p>{{t "mfa.code.text"}}</p>
+  {{with .Data.Notice}}<div class="alert {{.Class}}" role="alert">{{t .Key}}</div>{{end}}
+  <form method="post" action="/codigo">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    {{template "code_field"}}
+    <button type="submit">{{t "reauth.submit"}}</button>
+  </form>
+  <p class="muted">{{t "mfa.lost"}}</p>
+  {{template "leave" .}}
+</section>
+{{end}}

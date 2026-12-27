@@ -21,6 +21,8 @@ const (
 	EvUserActivate     = "identity.user.activate"
 	EvUserDeactivate   = "identity.user.deactivate"
 	EvUserDelete       = "identity.user.delete"
+	EvUserReset        = "identity.user.reset_access"
+	EvUserLink         = "identity.user.link"
 	EvGroupCreate      = "identity.group.create"
 	EvGroupUpdate      = "identity.group.update"
 	EvMembershipAdd    = "identity.membership.add"
@@ -56,6 +58,10 @@ type User struct {
 	Groups      []string
 	CreatedAt   time.Time
 	LastLogin   *time.Time // nil = nunca entrou
+	Local       bool       // entra com senha do próprio sistema (F9)
+	MFA         bool       // aplicativo autenticador cadastrado
+	MustChange  bool       // senha provisória
+	ExpiresAt   *time.Time // fim da senha provisória
 }
 
 // UnusedDays é o prazo sem login a partir do qual a conta merece revisão.
@@ -107,14 +113,17 @@ type Store struct {
 
 const userSelect = `SELECT u.id, u.subject, u.display_name, u.email, u.active, u.is_break_glass,
 	coalesce(array_agg(g.name ORDER BY g.name) FILTER (WHERE g.name IS NOT NULL), '{}'),
-	u.created_at, ` + LastLogin + `
+	u.created_at, ` + LastLogin + `, u.local_login,
+	EXISTS (SELECT 1 FROM pmo.user_mfa m WHERE m.user_id = u.id AND m.confirmed_at IS NOT NULL),
+	u.must_change_password, u.password_expires_at
 	FROM pmo.users u
 	LEFT JOIN pmo.user_groups ug ON ug.user_id = u.id
 	LEFT JOIN pmo.groups g       ON g.id = ug.group_id `
 
 func scanUserRow(row pgx.CollectableRow) (User, error) {
 	var u User
-	err := row.Scan(&u.ID, &u.Subject, &u.DisplayName, &u.Email, &u.Active, &u.BreakGlass, &u.Groups, &u.CreatedAt, &u.LastLogin)
+	err := row.Scan(&u.ID, &u.Subject, &u.DisplayName, &u.Email, &u.Active, &u.BreakGlass, &u.Groups, &u.CreatedAt, &u.LastLogin,
+		&u.Local, &u.MFA, &u.MustChange, &u.ExpiresAt)
 	return u, err
 }
 
@@ -202,7 +211,7 @@ func (s Store) members(ctx context.Context, exists string, groupID int64) ([]Mem
 
 // --- gravação: usuários ------------------------------------------------------
 
-// CreateUser cria usuário sem senha local (D3 = C: entra pelo SSO no G5).
+// CreateUser cria usuário sem senha local: entra pela Microsoft. O usuário local é criado por CreateLocalUser.
 func (s Store) CreateUser(ctx context.Context, a Actor, in UserInput) (int64, Result, error) {
 	in = in.Clean()
 	if len(ValidateUser(in, true)) > 0 {
@@ -304,12 +313,14 @@ func (s Store) DeleteUser(ctx context.Context, a Actor, id int64) (Result, error
 		}
 		for _, sql := range []string{
 			`DELETE FROM pmo.sessions WHERE user_id = $1`,
+			`DELETE FROM pmo.user_mfa WHERE user_id = $1`,
 			`DELETE FROM pmo.user_groups WHERE user_id = $1`,
 			`DELETE FROM pmo.project_access WHERE user_id = $1`,
 			`DELETE FROM pmo.notification_preferences WHERE user_id = $1`,
 			`DELETE FROM pmo.approver_substitutes WHERE $1 IN (approver_user_id, substitute_user_id)`,
 			`UPDATE pmo.users SET subject = 'excluido-' || id, display_name = 'Usuário excluído ' || id,
 				email = 'excluido-' || id || '@excluido.invalid', password_hash = NULL, failed_logins = 0, locked_until = NULL,
+				local_login = false, must_change_password = false, password_expires_at = NULL,
 				active = false, deleted_at = now(), updated_at = now() WHERE id = $1`,
 		} {
 			if _, err := tx.Exec(ctx, sql, id); err != nil {
@@ -556,7 +567,7 @@ func (s Store) inTx(ctx context.Context, a Actor, ev string, d map[string]string
 		return Result{}, err
 	}
 	if len(res.AdminApprover) > 0 {
-		d["admin_approver_users"] = joinIDs(res.AdminApprover)
+		d["admin_approver_users"] = JoinIDs(res.AdminApprover)
 	}
 	if err := s.event(ctx, tx, a, ev, audit.Success, d); err != nil {
 		return Result{}, err

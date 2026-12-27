@@ -1,6 +1,6 @@
 # F9: usuários locais com MFA, para empresa sem SSO (2026-12-27)
 
-**G1 e G3 pendentes.** Sem código: mexe em autenticação (zona proibida) e tem migração. A aprovação antecipada da fase 8 não cobre este pedido.
+**G1 e G3 aprovados pelo dono em 2026-12-27** ("aprovo o plano F9 e a migração 0022, pode codificar"). Código completo; **G4 aprovado em 2026-12-27**, com os riscos aceitos.
 
 ## Pedido do dono
 "Quero que para uma empresa que não tem SSO [...] seja criado usuários dentro do próprio sistema. E quando ativar o SSO, esses usuários não vão mais funcionar."

@@ -26,6 +26,10 @@ const (
 	LoginSuccess    = "auth.login"
 	LoginFailure    = "auth.login_failed"
 	Lockout         = "auth.lockout"
+	PasswordStep    = "auth.password_step" // usuário local: senha certa, falta o código
+	CodeRefused     = "auth.mfa_failed"
+	MFAEnroll       = "auth.mfa_enroll"
+	PasswordChange  = "auth.password_change"
 	Logout          = "auth.logout"
 	SessionExpired  = "auth.session_expired"
 	ReauthEvent     = "auth.reauth"

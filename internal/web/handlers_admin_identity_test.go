@@ -36,9 +36,12 @@ func sampleUsers() []identity.User {
 	return []identity.User{
 		{ID: 3, Subject: "carla", DisplayName: "Carla Nunes", Email: "carla.nunes@example.com", Active: true, Groups: []string{"Equipe SI"}},
 		{ID: 6, Subject: "fabio", DisplayName: "Fábio Lins", Email: "fabio.lins@example.com", Active: true, Groups: []string{"Administração"}},
+		{ID: 7, Subject: "local-1", DisplayName: "Lia Campos", Email: "lia.campos@example.com", Active: true, Local: true, MFA: true},
 		{ID: 9, Subject: "root", DisplayName: "root", Email: "root@local", Active: true, BreakGlass: true},
 	}
 }
+
+var sampleProvisional = identity.Provisional{Password: "Provisoria-Sintetica-1", ExpiresAt: time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)}
 
 func sampleGroup() identity.GroupDetail {
 	return identity.GroupDetail{
@@ -84,6 +87,17 @@ func (m *memIdentity) UpdateUser(_ context.Context, a identity.Actor, id int64, 
 }
 func (m *memIdentity) DeleteUser(_ context.Context, a identity.Actor, id int64) (identity.Result, error) {
 	return m.record("delete_user", a, id, "")
+}
+func (m *memIdentity) CreateLocalUser(_ context.Context, a identity.Actor, in identity.UserInput) (int64, identity.Provisional, identity.Result, error) {
+	res, err := m.record("create_local", a, 0, in.Email)
+	return 43, sampleProvisional, res, err
+}
+func (m *memIdentity) ResetAccess(_ context.Context, a identity.Actor, id int64) (identity.Provisional, identity.Result, error) {
+	res, err := m.record("reset_access", a, id, "")
+	return sampleProvisional, res, err
+}
+func (m *memIdentity) LinkMicrosoft(_ context.Context, a identity.Actor, id int64, oid string) (identity.Result, error) {
+	return m.record("link", a, id, oid)
 }
 func (m *memIdentity) SetActive(_ context.Context, a identity.Actor, id int64, active bool) (identity.Result, error) {
 	arg := "0"

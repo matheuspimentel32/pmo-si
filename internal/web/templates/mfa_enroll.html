@@ -1,0 +1,20 @@
+{{define "content"}}
+<section class="card auth">
+  <h1>{{t "mfa.enroll.title"}}</h1>
+  <p>{{t "mfa.enroll.text"}}</p>
+  {{with .Data.Notice}}<div class="alert {{.Class}}" role="alert">{{t .Key}}</div>{{end}}
+  <ol>
+    <li>{{t "mfa.enroll.step1"}}</li>
+    <li>{{t "mfa.enroll.step2"}}
+      {{with .Data.QR}}<svg class="qr" viewBox="0 0 {{.Side}} {{.Side}}" role="img" aria-label="{{t "mfa.enroll.qr"}}" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="{{.Path}}" fill="#000"/></svg>{{end}}
+      <p>{{t "mfa.enroll.key"}} <code class="mfa-key">{{.Data.Key}}</code></p></li>
+    <li>{{t "mfa.enroll.step3"}}</li>
+  </ol>
+  <form method="post" action="/autenticador">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    {{template "code_field"}}
+    <button type="submit">{{t "mfa.enroll.submit"}}</button>
+  </form>
+  {{template "leave" .}}
+</section>
+{{end}}

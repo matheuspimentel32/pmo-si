@@ -29,6 +29,7 @@ type Session struct {
 	LastSeenAt time.Time
 	ExpiresAt  time.Time
 	ReauthAt   *time.Time
+	MFAPending bool // usuário local sem o segundo fator: só abre a próxima tela do acesso e o sair
 	TVOnly     bool // travada no modo TV: só o painel, sem tempo de inatividade
 }
 

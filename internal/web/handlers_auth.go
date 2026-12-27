@@ -15,6 +15,7 @@ type loginData struct {
 	Email     string
 	SSO       bool // modo Entra ID: e-mail e senha só para a conta de emergência
 	SSOActive bool // login da Microsoft configurado e ligado
+	Local     bool // SSO desligado: os usuários locais entram com e-mail e senha (F9)
 	Emergency bool // abre o bloco da conta de emergência
 }
 
@@ -22,6 +23,7 @@ type reauthData struct {
 	Notice *notice
 	Next   string
 	SSO    bool // confirma pela Microsoft em vez da senha
+	Code   bool // usuário local: senha e código do aplicativo
 }
 
 var loginNotices = map[string]notice{
@@ -85,7 +87,7 @@ func (s *Server) loginForm(w http.ResponseWriter, r *http.Request) {
 	s.renderLogin(w, r, http.StatusOK, d)
 }
 
-// renderLogin completa a tela com a situação do SSO. Desligado (primeiro acesso), só o root entra.
+// renderLogin completa a tela com a situação do SSO. Desligado, entram o root e os usuários locais.
 func (s *Server) renderLogin(w http.ResponseWriter, r *http.Request, status int, d loginData) {
 	if s.d.SSO != nil {
 		st, err := s.d.SSO.Status(r.Context())
@@ -93,7 +95,7 @@ func (s *Server) renderLogin(w http.ResponseWriter, r *http.Request, status int,
 			s.internal(w, r, err)
 			return
 		}
-		d.SSO, d.SSOActive = true, st.Active()
+		d.SSO, d.SSOActive, d.Local = true, st.Active(), !st.Enabled
 		d.Emergency = d.Emergency || !d.SSOActive
 	}
 	s.renderAnon(w, r, status, "login", "login.title", d)
@@ -105,7 +107,7 @@ func (s *Server) loginSubmit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	email := r.PostFormValue("email")
-	userID, err := s.authenticate(r, email, r.PostFormValue("password"))
+	user, err := s.authenticate(r, email, r.PostFormValue("password"))
 	if errors.Is(err, auth.ErrInvalidCredentials) {
 		d := loginData{Notice: &notice{"error", "login.error"}, Emergency: true}
 		if len(email) <= 254 {
@@ -115,7 +117,7 @@ func (s *Server) loginSubmit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err == nil {
-		err = s.startSession(w, r, userID)
+		err = s.startSession(w, r, user.ID, user.Local) // a senha do usuário local é só a primeira etapa
 	}
 	if err != nil {
 		s.internal(w, r, err)
@@ -126,20 +128,19 @@ func (s *Server) loginSubmit(w http.ResponseWriter, r *http.Request) {
 
 // authenticate desvia o e-mail reservado do root para o break glass, fora do
 // provedor: o SSO nunca autentica a conta de emergência (adendo de 2026-12-20).
-func (s *Server) authenticate(r *http.Request, email, password string) (int64, error) {
+func (s *Server) authenticate(r *http.Request, email, password string) (auth.UserRecord, error) {
 	if norm, ok := auth.NormalizeEmail(email); ok && norm == auth.BreakGlassEmail {
-		u, err := s.d.Auth.BreakGlassLogin(r.Context(), password)
-		return u.ID, err
+		return s.d.Auth.BreakGlassLogin(r.Context(), password)
 	}
 	id, err := s.d.Provider.Authenticate(r.Context(), auth.Credentials{Email: email, Password: password})
 	if err != nil {
-		return 0, err
+		return auth.UserRecord{}, err
 	}
 	user, found, err := s.d.Users.BySubject(r.Context(), id.Subject)
 	if err == nil && !found {
 		err = errors.New("usuário autenticado sem registro local")
 	}
-	return user.ID, err
+	return user, err
 }
 
 func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
@@ -154,9 +155,15 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 	s.toLogin(w, r, "out")
 }
 
+// newReauthData escolhe como a pessoa confirma a identidade: Microsoft, senha ou senha e código.
+func (s *Server) newReauthData(r *http.Request, next string) reauthData {
+	p := principal(r)
+	return reauthData{Next: next, SSO: s.d.SSO != nil && !p.BreakGlass && !p.Local, Code: p.Local}
+}
+
 func (s *Server) reauthForm(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	d := reauthData{Next: safeNext(q.Get("next")), SSO: s.d.SSO != nil && !principal(r).BreakGlass}
+	d := s.newReauthData(r, safeNext(q.Get("next")))
 	title := "reauth.title"
 	if d.SSO {
 		title = "reauth.sso.title"
@@ -171,10 +178,14 @@ func (s *Server) reauthForm(w http.ResponseWriter, r *http.Request) {
 func (s *Server) reauthSubmit(w http.ResponseWriter, r *http.Request) {
 	p := principal(r)
 	next := safeNext(r.PostFormValue("next"))
-	err := s.d.Auth.Reauthenticate(r.Context(), p.UserID, r.PostFormValue("password"))
+	err := s.d.Auth.Reauthenticate(r.Context(), p.UserID, r.PostFormValue("password"), r.PostFormValue("code"))
 	if errors.Is(err, auth.ErrInvalidCredentials) {
-		s.render(w, r, http.StatusUnauthorized, "reauth", "reauth.title", reauthData{Notice: &notice{"error", "reauth.error"}, Next: next,
-			SSO: s.d.SSO != nil && !p.BreakGlass})
+		d := s.newReauthData(r, next)
+		d.Notice = &notice{"error", "reauth.error"}
+		if d.Code {
+			d.Notice.Key = "reauth.error.code"
+		}
+		s.render(w, r, http.StatusUnauthorized, "reauth", "reauth.title", d)
 		return
 	}
 	if err == nil {

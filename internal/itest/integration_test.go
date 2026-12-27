@@ -202,7 +202,7 @@ func TestIntegration(t *testing.T) {
 
 	t.Run("login, bloqueio e sessão ponta a ponta", func(t *testing.T) {
 		a := &auth.Authenticator{Users: users, Audit: rec}
-		p2 := auth.SimulatedProvider{A: a}
+		p2 := auth.PasswordProvider{A: a}
 		carla := creds[2]
 		if _, err := p2.Authenticate(ctx, auth.Credentials{Email: carla.Email, Password: carla.Password}); err != nil {
 			t.Fatalf("login do seed falhou: %v", err)

@@ -6,11 +6,19 @@
   <form method="post" action="{{if .Data.New}}/admin/usuarios/novo{{else}}/admin/usuarios/{{.Data.User.ID}}{{end}}" novalidate>
     <input type="hidden" name="csrf" value="{{.CSRF}}">
     {{if .Data.New}}
-    <label class="field">{{t "identity.user.subject"}}
+    <fieldset class="choices"><legend>{{t "identity.user.access"}}</legend>
+      <label class="choice"><input type="radio" name="access" value="local"{{if .Data.User.Local}} checked{{end}}> {{t "identity.user.access.local"}}</label>
+      <p class="hint">{{t "identity.user.access.local.hint"}}{{if .Data.SSOOn}} {{t "identity.user.local.sso_on"}}{{end}}</p>
+      <label class="choice"><input type="radio" name="access" value="microsoft"{{if not .Data.User.Local}} checked{{end}}> {{t "identity.user.access.microsoft"}}</label>
+      <p class="hint">{{t "identity.user.access.microsoft.hint"}}</p>
+    </fieldset>
+    <label class="field only-microsoft">{{t "identity.user.subject"}}
       <input type="text" name="subject" value="{{.Data.User.Subject}}" required maxlength="255" autocomplete="off" aria-describedby="h-subject">
       <span class="hint" id="h-subject">{{if .Data.SSO}}{{t "identity.user.subject.hint_sso"}}{{else}}{{t "identity.user.subject.hint"}}{{end}}</span>
       {{with index .Data.Errors "subject"}}<span class="field-error">{{t .}}</span>{{end}}
     </label>
+    {{else if .Data.User.Local}}
+    <p><strong>{{t "identity.user.access"}}:</strong> {{t "identity.user.access.local"}}</p>
     {{else}}
     <p><strong>{{t "identity.user.subject"}}:</strong> <code>{{.Data.User.Subject}}</code> <span class="muted">{{t "identity.user.subject.fixed"}}</span></p>
     {{end}}
@@ -22,7 +30,6 @@
       <input type="email" name="email" value="{{.Data.User.Email}}" required maxlength="254" autocomplete="off">
       {{with index .Data.Errors "email"}}<span class="field-error">{{t .}}</span>{{end}}
     </label>
-    {{if .Data.New}}<p class="muted">{{t "identity.user.no_password"}}</p>{{end}}
     <button type="submit">{{t "identity.save"}}</button>
   </form>
 </section>
@@ -32,6 +39,32 @@
   <ul class="tags">{{range .Data.User.Groups}}<li>{{.}}</li>{{else}}<li class="empty">{{t "me.none"}}</li>{{end}}</ul>
   <p class="muted">{{t "identity.user.groups_hint"}} <a href="/admin/grupos">{{t "identity.groups.title"}}</a></p>
 </section>
+{{if .Data.User.Local}}
+<section class="card">
+  <h2>{{t "identity.user.access.local"}}</h2>
+  <dl class="summary">
+    <dt>{{t "identity.user.password"}}</dt><dd>{{if .Data.User.MustChange}}{{t "identity.user.password.provisional"}}{{with .Data.User.ExpiresAt}} {{datetime .}}{{end}}{{else}}{{t "identity.user.password.own"}}{{end}}</dd>
+    <dt>{{t "identity.user.mfa"}}</dt><dd>{{if .Data.User.MFA}}{{t "identity.user.mfa.on"}}{{else}}{{t "identity.user.mfa.off"}}{{end}}</dd>
+  </dl>
+  {{if .Data.SSOOn}}<p class="muted">{{t "identity.user.local.sso_on"}}</p>{{end}}
+  <h3>{{t "identity.user.reset"}}</h3>
+  <p class="muted">{{t "identity.user.reset.hint"}}</p>
+  <form method="post" action="/admin/usuarios/{{.Data.User.ID}}/redefinir">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <button type="submit" class="danger">{{t "identity.user.reset"}}</button>
+  </form>
+  <h3>{{t "identity.user.link"}}</h3>
+  <p class="muted">{{t "identity.user.link.hint"}}</p>
+  <form method="post" action="/admin/usuarios/{{.Data.User.ID}}/vincular" novalidate>
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label class="field">{{t "identity.user.object_id"}}
+      <input type="text" name="object_id" value="{{.Data.Link}}" required maxlength="36" autocomplete="off">
+      {{with index .Data.Errors "object_id"}}<span class="field-error">{{t .}}</span>{{end}}
+    </label>
+    <button type="submit" class="danger">{{t "identity.user.link"}}</button>
+  </form>
+</section>
+{{end}}
 <section class="card">
   <h2>{{t "identity.status"}}</h2>
   <p>{{if .Data.User.Active}}{{t "identity.active"}}{{else}}<strong>{{t "identity.inactive"}}</strong>{{end}}</p>

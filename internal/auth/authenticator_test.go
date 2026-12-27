@@ -12,10 +12,11 @@ import (
 type fakeUsers struct {
 	byID   map[int64]*UserRecord
 	failed map[int64]int
+	mfa    map[int64]*fakeMFA
 }
 
 func newFakeUsers(users ...UserRecord) *fakeUsers {
-	f := &fakeUsers{byID: map[int64]*UserRecord{}, failed: map[int64]int{}}
+	f := &fakeUsers{byID: map[int64]*UserRecord{}, failed: map[int64]int{}, mfa: map[int64]*fakeMFA{}}
 	for i := range users {
 		u := users[i]
 		f.byID[u.ID] = &u
@@ -60,12 +61,12 @@ func (f *fakeUsers) ResetFailures(_ context.Context, id int64) error {
 	return nil
 }
 
-func (f *fakeUsers) ReplaceRootPassword(_ context.Context, id int64, oldHash, newHash string) (bool, error) {
+func (f *fakeUsers) ReplacePassword(_ context.Context, id int64, oldHash, newHash string) (bool, error) {
 	u := f.byID[id]
-	if !u.BreakGlass || u.PasswordHash != oldHash {
+	if !(u.BreakGlass || u.Local) || u.PasswordHash != oldHash {
 		return false, nil
 	}
-	u.PasswordHash, u.MustChange = newHash, false
+	u.PasswordHash, u.MustChange, u.ExpiresAt = newHash, false, nil
 	return true, nil
 }
 
@@ -109,7 +110,7 @@ func setup(t *testing.T) (*Authenticator, *fakeUsers, *fakeAudit, *time.Time) {
 
 func TestSimulatedLoginSuccess(t *testing.T) {
 	a, _, au, _ := setup(t)
-	id, err := SimulatedProvider{A: a}.Authenticate(context.Background(), Credentials{" Carla.Nunes@Example.com ", pw})
+	id, err := PasswordProvider{A: a}.Authenticate(context.Background(), Credentials{" Carla.Nunes@Example.com ", pw})
 	if err != nil {
 		t.Fatalf("login válido recusado: %v", err)
 	}
@@ -123,7 +124,7 @@ func TestSimulatedLoginSuccess(t *testing.T) {
 
 func TestSameErrorForUnknownUserAndWrongPassword(t *testing.T) {
 	a, _, au, _ := setup(t)
-	p := SimulatedProvider{A: a}
+	p := PasswordProvider{A: a}
 	_, e1 := p.Authenticate(context.Background(), Credentials{"ninguem@example.com", pw})
 	_, e2 := p.Authenticate(context.Background(), Credentials{"carla.nunes@example.com", "errada"})
 	_, e3 := p.Authenticate(context.Background(), Credentials{"inativo@example.com", pw})
@@ -146,7 +147,7 @@ func TestSameErrorForUnknownUserAndWrongPassword(t *testing.T) {
 
 func TestLockoutAfterFiveFailures(t *testing.T) {
 	a, _, au, now := setup(t)
-	p := SimulatedProvider{A: a}
+	p := PasswordProvider{A: a}
 	ctx := context.Background()
 	for range MaxFailures {
 		_, _ = p.Authenticate(ctx, Credentials{"carla.nunes@example.com", "errada"})
@@ -165,7 +166,7 @@ func TestLockoutAfterFiveFailures(t *testing.T) {
 
 func TestSimulatedRefusesBreakGlassAccount(t *testing.T) {
 	a, _, _, _ := setup(t)
-	if _, err := (SimulatedProvider{A: a}).Authenticate(context.Background(), Credentials{BreakGlassEmail, pw}); err == nil {
+	if _, err := (PasswordProvider{A: a}).Authenticate(context.Background(), Credentials{BreakGlassEmail, pw}); err == nil {
 		t.Fatal("root não pode entrar pelo login comum")
 	}
 }
@@ -193,10 +194,10 @@ func TestBreakGlassLoginAlwaysAudited(t *testing.T) {
 func TestReauthenticate(t *testing.T) {
 	a, _, au, _ := setup(t)
 	ctx := context.Background()
-	if err := a.Reauthenticate(ctx, 1, "errada"); err == nil {
+	if err := a.Reauthenticate(ctx, 1, "errada", ""); err == nil {
 		t.Fatal("reautenticação com senha errada aceita")
 	}
-	if err := a.Reauthenticate(ctx, 1, pw); err != nil {
+	if err := a.Reauthenticate(ctx, 1, pw, ""); err != nil {
 		t.Fatalf("reautenticação válida recusada: %v", err)
 	}
 	if au.count(audit.ReauthEvent, audit.Success) != 1 || au.count(audit.ReauthEvent, audit.Failure) != 1 {
@@ -210,7 +211,7 @@ func TestInputLimits(t *testing.T) {
 	for i := range long {
 		long[i] = 'a'
 	}
-	p := SimulatedProvider{A: a}
+	p := PasswordProvider{A: a}
 	if _, err := p.Authenticate(context.Background(), Credentials{"carla.nunes@example.com", string(long)}); err == nil {
 		t.Fatal("senha acima do limite aceita")
 	}

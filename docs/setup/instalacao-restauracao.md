@@ -14,7 +14,7 @@ Atualizando de uma versão anterior à 5.2: o `serve` recusa subir até o primei
 
 ## 2. Backup
 
-O arquivo contém dados pessoais e hashes de senha: proteja como o próprio banco.
+O arquivo contém dados pessoais, hashes de senha e os segredos do MFA dos usuários locais, cifrados com uma chave que não está nele: proteja como o próprio banco.
 
 ```bash
 export PGSSLMODE=verify-full PGSSLROOTCERT=~/.config/pmo-si/root.crt
@@ -38,3 +38,4 @@ pg_restore -h localhost -U pmo_migrator -d pmo_si --no-owner --exit-on-error --s
 4. **Rode `pmo-si install`, sempre.** Em outro servidor, o `serve` recusa subir sem isso. No **mesmo** servidor, o sistema pode não perceber a restauração, e as sessões e a senha antigas do backup voltariam a valer.
 5. Faça o primeiro acesso e troque a senha (seção 1, passos 3 a 5).
 6. Em servidor novo, cole de novo o client secret em **Administração > Login da Microsoft**.
+7. Em servidor novo, se houver usuários locais (F9), a chave do MFA é outra e os códigos antigos não funcionam. Entre com a root e use **Redefinir acesso** no cadastro de cada um.

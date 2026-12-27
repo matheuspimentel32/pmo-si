@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"pmo-si/internal/audit"
+	"pmo-si/internal/mfa"
 )
 
 // Limites de entrada do formulário de login.
@@ -19,8 +20,19 @@ type Authenticator struct {
 	Users UserStore
 	Audit audit.Recorder
 	Now   func() time.Time
-	// RootOnly recusa senha de qualquer conta que não seja o root (modo oidc, S5).
-	RootOnly bool
+	// LocalOnly recusa senha de quem não é o root nem usuário local (modo oidc).
+	LocalOnly bool
+	// LocalLogin diz se os usuários locais podem entrar agora: só com o SSO desligado (F9). nil = nunca.
+	LocalLogin func(ctx context.Context) (bool, error)
+	Box        *mfa.Box // cifra os segredos do aplicativo autenticador
+}
+
+// LocalAllowed é conferido a cada login e a cada requisição do usuário local.
+func (a *Authenticator) LocalAllowed(ctx context.Context) (bool, error) {
+	if a.LocalLogin == nil {
+		return false, nil
+	}
+	return a.LocalLogin(ctx)
 }
 
 func (a *Authenticator) now() time.Time {
@@ -43,28 +55,67 @@ var (
 	reauthAttempt     = attempt{false, audit.ReauthEvent, audit.ReauthEvent}
 )
 
-// verify confere senha e bloqueio. Toda falha vira o mesmo erro genérico.
+// refusal diz por que a conta não pode se autenticar agora, antes de conferir senha ou código.
+func (a *Authenticator) refusal(ctx context.Context, u UserRecord) (string, error) {
+	if u.Local {
+		ok, err := a.LocalAllowed(ctx)
+		if err != nil {
+			return "", err
+		}
+		if !ok {
+			return "sso_enabled", nil
+		}
+		if u.Expired(a.now()) {
+			return "provisional_expired", nil
+		}
+	} else if a.LocalOnly && !u.BreakGlass {
+		return "password_disabled", nil
+	}
+	if IsLocked(u.LockedUntil, a.now()) {
+		return "locked", nil
+	}
+	return "", nil
+}
+
+// verify confere a senha de quem não tem segundo fator e conclui a tentativa.
 func (a *Authenticator) verify(ctx context.Context, u UserRecord, found bool, password string, at attempt) error {
+	if err := a.checkPassword(ctx, u, found, password, at); err != nil {
+		return err
+	}
+	return a.succeed(ctx, u, at)
+}
+
+// checkPassword confere senha e bloqueio. Toda falha vira o mesmo erro genérico. A senha certa não zera
+// o contador de falhas: para o usuário local, ele só zera com o código certo.
+func (a *Authenticator) checkPassword(ctx context.Context, u UserRecord, found bool, password string, at attempt) error {
 	if !found || !u.Active {
 		burnTime(password)
 		return a.fail(ctx, nil, at, "unknown_or_inactive")
 	}
-	id := audit.ID(u.ID)
-	if a.RootOnly && !u.BreakGlass {
-		burnTime(password)
-		return a.fail(ctx, id, at, "password_disabled")
+	reason, err := a.refusal(ctx, u)
+	if err != nil {
+		return err
 	}
-	if IsLocked(u.LockedUntil, a.now()) {
+	if reason != "" {
 		burnTime(password)
-		return a.fail(ctx, id, at, "locked")
+		return a.fail(ctx, audit.ID(u.ID), at, reason)
 	}
 	if !CheckPassword(u.PasswordHash, password) {
 		return a.wrongPassword(ctx, u, at)
 	}
+	return nil
+}
+
+// succeed zera o contador de falhas e registra o sucesso.
+func (a *Authenticator) succeed(ctx context.Context, u UserRecord, at attempt) error {
 	if err := a.Users.ResetFailures(ctx, u.ID); err != nil {
 		return err
 	}
-	return a.Audit.Record(ctx, audit.Event{ActorID: id, BreakGlass: at.breakGlass, Type: at.success, Result: audit.Success})
+	e := audit.Event{ActorID: audit.ID(u.ID), BreakGlass: at.breakGlass, Type: at.success, Result: audit.Success}
+	if u.Local {
+		e.Detail = map[string]string{"provider": "local"}
+	}
+	return a.Audit.Record(ctx, e)
 }
 
 func (a *Authenticator) wrongPassword(ctx context.Context, u UserRecord, at attempt) error {
