@@ -1,5 +1,5 @@
 {{define "content"}}
-<p class="crumbs"><a href="/admin">{{t "admin.title"}}</a> › <a href="/admin/grupos">{{t "identity.groups.title"}}</a></p>
+<p class="crumbs"><a href="/admin">{{t "admin.title"}}</a> <span>› {{t "admin.group.identity"}} ›</span> <a href="/admin/grupos">{{t "identity.groups.title"}}</a></p>
 <h1>{{if .Data.New}}{{t "identity.group.new"}}{{else}}{{.Data.Group.Name}}{{end}}</h1>
 {{with .Data.Notice}}<div class="alert {{.Class}}" role="status">{{t .Key}}</div>{{end}}
 <section class="card form">
@@ -20,7 +20,7 @@
 {{$csrf := .CSRF}}{{$gid := .Data.Group.ID}}
 <section class="card">
   <h2>{{t "me.roles"}}</h2>
-  <p class="muted">{{t "identity.group.roles_hint"}}</p>
+  <p class="muted">{{t "identity.group.roles_hint"}} <a href="/admin/papeis">{{t "admin.roles.title"}}</a></p>
   <ul class="rows">{{range .Data.Roles}}
     <li><span>{{t (printf "role.%s" .Code)}}{{if .Granted}} <strong class="badge">{{t "identity.granted"}}</strong>{{end}}</span>
       <form method="post" action="/admin/grupos/{{$gid}}/papeis">

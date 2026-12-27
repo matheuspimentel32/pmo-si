@@ -1,9 +1,22 @@
 {{define "content"}}
-<p class="crumbs"><a href="/admin">{{t "admin.title"}}</a></p>
-<h1>{{t "siem.queue"}}</h1>
+{{template "admin_crumbs" .}}
+<h1>{{t "siem.title"}}</h1>
+{{with .Data.Notice}}<div class="alert {{.Class}}" role="status">{{t .Key}}</div>{{end}}
 <p class="alert warn">{{t "siem.simulated"}}</p>
+<section class="card form">
+  <h2>{{t "siem.settings"}}</h2>
+  <form method="post" action="/admin/siem">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label class="choice"><input type="checkbox" name="enabled" value="1"{{if .Data.SIEM.Enabled}} checked{{end}}> {{t "siem.enabled"}}</label>
+    <label class="field">{{t "siem.format"}}<select name="format"><option value="json"{{if eq .Data.SIEM.Format "json"}} selected{{end}}>JSON</option><option value="syslog"{{if eq .Data.SIEM.Format "syslog"}} selected{{end}}>Syslog (RFC 5424)</option></select></label>
+    <fieldset class="choices"><legend>{{t "siem.categories"}}</legend>{{range .Data.Categories}}
+      <label class="choice"><input type="checkbox" name="category" value="{{.}}"{{if $.Data.SIEM.Has .}} checked{{end}}> {{t (printf "events.cat.%s" .)}}</label>{{end}}</fieldset>
+    <button type="submit">{{t "plan.save"}}</button>
+  </form>
+</section>
 <section class="card">
-  {{if .Data}}<ul class="rows">{{range .Data}}<li><code class="payload">{{.Payload}}</code><span class="muted">{{datetime .At}}</span></li>{{end}}</ul>
+  <h2>{{t "siem.queue"}}</h2>
+  {{if .Data.Queue}}<ul class="rows">{{range .Data.Queue}}<li><code class="payload">{{.Payload}}</code><span class="muted">{{datetime .At}}</span></li>{{end}}</ul>
   {{else}}<p class="muted">{{t "siem.none"}}</p>{{end}}
 </section>
 {{end}}

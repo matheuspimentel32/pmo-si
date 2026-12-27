@@ -127,7 +127,7 @@ textarea { resize: vertical; }
 .filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem; }
 .filters .field { flex: 1 1 12rem; margin-bottom: 0; min-width: 0; }
 .filters .search { flex-basis: 100%; }
-table.stack td { overflow-wrap: anywhere; }
+table.stack td { overflow-wrap: anywhere; vertical-align: middle; }
 table.stack .label { display: none; }
 @media (max-width: 699px) {
   table.stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
@@ -239,3 +239,17 @@ input[type=file] { display: block; width: 100%; max-width: 100%; min-height: var
   h2, h3 { break-after: avoid; }
   .changes > summary { display: none; }
 }
+
+/* Administração por assunto (8.1) */
+.sidebar .nav-admin > summary { display: flex; align-items: center; min-height: var(--toque); padding: .5rem 1.25rem; cursor: pointer; list-style: none; }
+.nav-admin > summary::after { content: "▸"; margin-left: auto; color: #5a6573; }
+.nav-admin[open] > summary::after { content: "▾"; }
+.nav-admin[open] > summary { font-weight: 600; }
+.nav-admin > summary:hover { background: #f0f4f9; }
+.nav-admin h2 { font-size: .75rem; letter-spacing: .04em; text-transform: uppercase; color: #5a6573; margin: .75rem 0 .1rem; padding: 0 1.25rem 0 1.75rem; }
+.nav-admin ul a { padding-left: 1.75rem; font-size: .95rem; line-height: 1.25; }
+.crumbs span { color: #5a6573; }
+.link-list { list-style: none; margin: 0; padding: 0; }
+.link-list a, .tile > a { display: inline-flex; align-items: center; min-height: var(--toque); }
+.grid > .card { margin-bottom: 0; }
+.alert-tile > strong { color: #a4262c; }

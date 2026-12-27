@@ -10,7 +10,7 @@ import (
 	"pmo-si/internal/settings"
 )
 
-// Parâmetros do sistema: uma tela, uma seção por assunto, cada uma com a sua permissão.
+// Parâmetros do sistema: uma tela por assunto, cada uma com a sua permissão.
 // Toda mudança pede a senha de novo e vira evento de segurança.
 
 // Settings é o que a tela precisa ler e gravar.
@@ -30,28 +30,31 @@ type Settings interface {
 }
 
 type paramsData struct {
-	Notice     *notice
-	Health     settings.Health
-	Teams      bool
-	Jira       string
-	SIEM       settings.SIEM
-	Categories []string
+	Notice  *notice
+	Section string
+	Health  settings.Health
+	Teams   bool
+	Jira    string
 }
 
-const paramsPath = "/admin/parametros"
+const (
+	paramsPath       = "/admin/parametros"
+	healthParamsPath = paramsPath + "/saude"
+	teamsParamsPath  = paramsPath + "/teams"
+	jiraParamsPath   = paramsPath + "/jira"
+)
+
+// paramTitles são as telas de parâmetro e o título de cada uma.
+var paramTitles = map[string]string{healthParamsPath: "params.health", teamsParamsPath: "teams.title", jiraParamsPath: "jira.title"}
 
 func (s *Server) paramsRoutes() {
 	if s.d.Settings == nil {
 		return
 	}
-	s.mux.Handle("GET "+paramsPath, s.authed(s.require(rbac.AdminAccess, s.RequireReauth(http.HandlerFunc(s.paramsForm)))))
-	post := func(section string, perm rbac.Permission, h http.HandlerFunc) {
-		s.mux.Handle("POST "+paramsPath+"/"+section, s.authed(s.require(perm, s.reauthPost(h))))
+	for path, save := range map[string]http.HandlerFunc{healthParamsPath: s.healthUpdate, teamsParamsPath: s.teamsUpdate, jiraParamsPath: s.jiraUpdate} {
+		s.mux.Handle("GET "+path, s.authed(s.require(rbac.AdminParamsManage, s.RequireReauth(http.HandlerFunc(s.paramsForm)))))
+		s.mux.Handle("POST "+path, s.authed(s.require(rbac.AdminParamsManage, s.reauthPost(save))))
 	}
-	post("saude", rbac.AdminParamsManage, s.healthUpdate)
-	post("teams", rbac.AdminParamsManage, s.teamsUpdate)
-	post("jira", rbac.AdminParamsManage, s.jiraUpdate)
-	post("siem", rbac.AdminSIEM, s.siemUpdate)
 	s.templateRoutes()
 	s.auditRoutes()
 }
@@ -61,36 +64,32 @@ func (s *Server) paramsForm(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) renderParams(w http.ResponseWriter, r *http.Request, status int, n *notice) {
-	d := paramsData{Notice: n, Categories: settings.SIEMCategories}
+	d := paramsData{Notice: n, Section: r.URL.Path}
 	var err error
-	if d.Health, err = s.d.Settings.GetHealth(r.Context()); err != nil {
+	switch d.Section {
+	case healthParamsPath:
+		d.Health, err = s.d.Settings.GetHealth(r.Context())
+	case teamsParamsPath:
+		d.Teams, err = s.d.Settings.GetTeams(r.Context())
+	case jiraParamsPath:
+		d.Jira, err = s.d.Settings.GetJira(r.Context())
+	}
+	if err != nil {
 		s.internal(w, r, err)
 		return
 	}
-	if d.Teams, err = s.d.Settings.GetTeams(r.Context()); err != nil {
-		s.internal(w, r, err)
-		return
-	}
-	if d.Jira, err = s.d.Settings.GetJira(r.Context()); err != nil {
-		s.internal(w, r, err)
-		return
-	}
-	if d.SIEM, err = s.d.Settings.GetSIEM(r.Context()); err != nil {
-		s.internal(w, r, err)
-		return
-	}
-	s.render(w, r, status, "admin_params", "params.title", d)
+	s.render(w, r, status, "admin_params", paramTitles[d.Section], d)
 }
 
-// paramSaved responde à gravação de qualquer seção.
-func (s *Server) paramSaved(w http.ResponseWriter, r *http.Request, err error) {
+// paramSaved responde à gravação de qualquer parâmetro. again desenha a tela de novo no erro.
+func (s *Server) paramSaved(w http.ResponseWriter, r *http.Request, err error, again func(http.ResponseWriter, *http.Request, int, *notice)) {
 	switch {
 	case err == nil:
-		http.Redirect(w, r, paramsPath+"?m=saved", http.StatusSeeOther)
+		http.Redirect(w, r, r.URL.Path+"?m=saved", http.StatusSeeOther)
 	case errors.Is(err, settings.ErrNoChange):
-		http.Redirect(w, r, paramsPath+"?m=nochange", http.StatusSeeOther)
+		http.Redirect(w, r, r.URL.Path+"?m=nochange", http.StatusSeeOther)
 	case errors.Is(err, settings.ErrInvalid):
-		s.renderParams(w, r, http.StatusBadRequest, &notice{"error", "params.err.invalid"})
+		again(w, r, http.StatusBadRequest, &notice{"error", "params.err.invalid"})
 	default:
 		s.internal(w, r, err)
 	}
@@ -111,10 +110,10 @@ func formInt(r *http.Request, name string) int {
 }
 
 func (s *Server) teamsUpdate(w http.ResponseWriter, r *http.Request) {
-	s.paramSaved(w, r, s.d.Settings.SetTeams(r.Context(), settingsActor(r), r.PostFormValue("enabled") == "1"))
+	s.paramSaved(w, r, s.d.Settings.SetTeams(r.Context(), settingsActor(r), r.PostFormValue("enabled") == "1"), s.renderParams)
 }
 
 func (s *Server) healthUpdate(w http.ResponseWriter, r *http.Request) {
 	s.paramSaved(w, r, s.d.Settings.SetHealth(r.Context(), settingsActor(r), settings.Health{
-		StalledDays: formInt(r, "stalled_days"), Tolerance: formInt(r, "tolerance"), SoonDays: formInt(r, "soon_days")}))
+		StalledDays: formInt(r, "stalled_days"), Tolerance: formInt(r, "tolerance"), SoonDays: formInt(r, "soon_days")}), s.renderParams)
 }

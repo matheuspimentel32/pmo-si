@@ -88,7 +88,7 @@ func (s *Server) templateApply(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) jiraUpdate(w http.ResponseWriter, r *http.Request) {
-	s.paramSaved(w, r, s.d.Settings.SetJira(r.Context(), settingsActor(r), r.PostFormValue("base_url")))
+	s.paramSaved(w, r, s.d.Settings.SetJira(r.Context(), settingsActor(r), r.PostFormValue("base_url")), s.renderParams)
 }
 
 // --- modelos na Administração ----------------------------------------------------

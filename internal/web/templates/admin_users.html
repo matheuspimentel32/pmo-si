@@ -1,22 +1,32 @@
 {{define "content"}}
-<p class="crumbs"><a href="/admin">{{t "admin.title"}}</a></p>
+{{template "admin_crumbs" .}}
 <h1>{{t "identity.users.title"}}</h1>
 {{with .Data.Notice}}<div class="alert {{.Class}}" role="status">{{t .Key}}</div>{{end}}
 <p><a class="button" href="/admin/usuarios/novo">{{t "identity.user.new"}}</a></p>
+<form class="card filters" method="get" action="/admin/usuarios">
+  <label class="field">{{t "admin.users.search"}}<input type="search" name="q" maxlength="100" value="{{.Data.Query}}"></label>
+  <label class="field">{{t "identity.status"}}<select name="status"><option value="">{{t "list.all"}}</option>{{range .Data.Statuses}}<option value="{{.}}"{{if eq . $.Data.Status}} selected{{end}}>{{t (printf "admin.users.status.%s" .)}}</option>{{end}}</select></label>
+  <button type="submit">{{t "list.filter"}}</button>
+</form>
 <section class="card">
+  <p class="muted">{{len .Data.Users}} {{t "admin.users.of"}} {{.Data.Total}}</p>
+  {{if .Data.Users}}
   <table class="stack">
     <thead><tr>
       <th scope="col">{{t "identity.user.display_name"}}</th>
       <th scope="col">{{t "identity.user.email"}}</th>
       <th scope="col">{{t "me.groups"}}</th>
+      <th scope="col">{{t "admin.users.last_login"}}</th>
       <th scope="col">{{t "identity.status"}}</th>
     </tr></thead>
     <tbody>{{range .Data.Users}}<tr>
       <td>{{if .BreakGlass}}{{.DisplayName}} <span class="muted">({{t "identity.user.break_glass"}})</span>{{else}}<a href="/admin/usuarios/{{.ID}}">{{.DisplayName}}</a>{{end}}</td>
       <td><span class="label">{{t "identity.user.email"}}: </span>{{.Email}}</td>
       <td><span class="label">{{t "me.groups"}}: </span>{{if .BreakGlass}}<span class="muted">{{t "identity.user.break_glass_groups"}}</span>{{else}}<ul class="tags">{{range .Groups}}<li>{{.}}</li>{{else}}<li class="empty">{{t "me.none"}}</li>{{end}}</ul>{{end}}</td>
+      <td><span class="label">{{t "admin.users.last_login"}}: </span>{{with .LastLogin}}{{datetime .}}{{else}}<span class="muted">{{t "admin.users.never"}}</span>{{end}}</td>
       <td><span class="label">{{t "identity.status"}}: </span>{{if .Active}}{{t "identity.active"}}{{else}}<strong>{{t "identity.inactive"}}</strong>{{end}}</td>
     </tr>{{end}}</tbody>
   </table>
+  {{else}}<p class="muted">{{t "admin.users.none"}}</p>{{end}}
 </section>
 {{end}}

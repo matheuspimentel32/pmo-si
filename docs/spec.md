@@ -180,3 +180,12 @@ Depois de ver a prévia das telas. Plano: F6.
 Planos: F7.5 e F7.4.
 - Rascunho só abre para quem cadastrou, o responsável, o aprovador indicado e o root; o substituto só depois do envio.
 - Três perguntas de sim ou não. Tudo "não": as seções de detalhes são opcionais. Algum "sim": são obrigatórias no envio (**muda a D3 da F6**, que as exigia sempre).
+
+## Adendo do dono: retorno do teste (2026-12-27)
+Plano: F8. Depois de testar com a conta root.
+- Cada projeto é aberto a todos ou restrito a poucas pessoas. Quem cadastra define e o aprovador confere e pode mudar (**muda a §9**, "todos veem todos", e a §11). Pessoas ou grupos são adicionados com o nível "acompanhar" ou "acompanhar e comentar". Depois da aprovação, mudam o acesso o responsável e o aprovador.
+- O ticket do Jira vira "Referência", "um texto livre, só isso" (**muda as §6, §11 e §12**).
+- Administração com submenu por assunto e visão geral; trilha de auditoria conforme a OWASP, com IP de origem.
+- Início com os projetos da pessoa: status, saúde e gráfico ao expandir.
+- Textos formais em todo o sistema.
+- Só a conta root troca a senha no sistema; as demais pessoas usam a senha da Microsoft.

@@ -19,15 +19,21 @@ var templateFS embed.FS
 var pages = []string{"login", "sso_callback", "admin_sso", "reauth", "password", "home", "construction", "me", "admin", "error",
 	"admin_users", "admin_user_form", "admin_groups", "admin_group_form", "admin_identity_config",
 	"project_form", "project_view", "project_edit", "project_export", "project_import", "approvals", "admin_substitutes", "project_list",
-	"stage_form", "activity_form", "my_items", "dashboard", "admin_params", "dependencies", "blocked", "alerts", "outbox", "admin_templates", "events", "siem_queue"}
+	"stage_form", "activity_form", "my_items", "dashboard", "admin_params", "dependencies", "blocked", "alerts", "outbox", "admin_templates", "events", "siem_queue", "admin_roles", "admin_retention", "admin_sso_off"}
 
 // MenuItem é uma aba do menu lateral. Perm vazio = qualquer pessoa logada.
 type MenuItem struct {
 	Href    string
 	Key     string
 	Perm    rbac.Permission
-	Prefix  bool // marca a aba também nas telas abaixo dela (ex.: /admin/usuarios)
 	Current bool
+	Groups  []MenuGroup // submenu da Administração
+}
+
+// MenuGroup é um assunto do submenu. Key vazio = item solto, sem título.
+type MenuGroup struct {
+	Key   string
+	Items []MenuItem
 }
 
 // menu segue a spec §3. A aba só aparece com a permissão, e a rota também exige (S13).
@@ -39,8 +45,31 @@ var menu = []MenuItem{
 	{Href: "/aprovacoes", Key: "menu.approvals", Perm: rbac.ProjectApprove},
 	{Href: "/arquivados", Key: "menu.archived", Perm: rbac.ProjectView},
 	{Href: "/painel", Key: "menu.dashboard", Perm: rbac.TeamDashboardView},
-	{Href: "/admin", Key: "menu.admin", Perm: rbac.AdminAccess, Prefix: true},
+	{Href: adminPath, Key: "menu.admin", Perm: rbac.AdminAccess, Groups: adminMenu},
 	{Href: "/meu-acesso", Key: "menu.my_access"},
+}
+
+// adminMenu separa a Administração por assunto. Cada item exige a mesma permissão da rota.
+var adminMenu = []MenuGroup{
+	{Items: []MenuItem{{Href: adminPath, Key: "admin.overview", Perm: rbac.AdminAccess}}},
+	{Key: "admin.group.identity", Items: []MenuItem{
+		{Href: "/admin/usuarios", Key: "identity.users.title", Perm: rbac.AdminIdentityManage},
+		{Href: "/admin/grupos", Key: "identity.groups.title", Perm: rbac.AdminIdentityManage},
+		{Href: rolesPath, Key: "admin.roles.title", Perm: rbac.AdminIdentityManage},
+		{Href: "/admin/substitutos", Key: "subst.title", Perm: rbac.AdminIdentityManage},
+		{Href: ssoConfigPath, Key: "ssocfg.title", Perm: rbac.AdminIdentityManage},
+		{Href: "/admin/identidade/config", Key: "identity.config.title", Perm: rbac.AdminIdentityManage}}},
+	{Key: "admin.group.security", Items: []MenuItem{
+		{Href: "/admin/eventos", Key: "events.title", Perm: rbac.AdminAuditView},
+		{Href: retentionPath, Key: "admin.retention.title", Perm: rbac.AdminAuditView},
+		{Href: siemPath, Key: "siem.title", Perm: rbac.AdminSIEM}}},
+	{Key: "admin.group.projects", Items: []MenuItem{
+		{Href: templatesPath, Key: "template.title", Perm: rbac.AdminParamsManage},
+		{Href: healthParamsPath, Key: "params.health", Perm: rbac.AdminParamsManage},
+		{Href: jiraParamsPath, Key: "jira.title", Perm: rbac.AdminParamsManage}}},
+	{Key: "admin.group.notifications", Items: []MenuItem{
+		{Href: "/admin/alertas", Key: "notify.outbox", Perm: rbac.AdminParamsManage},
+		{Href: teamsParamsPath, Key: "teams.title", Perm: rbac.AdminParamsManage}}},
 }
 
 // visibleMenu filtra as abas pela permissão do principal.
@@ -50,12 +79,49 @@ func visibleMenu(p *rbac.Principal, path string) []MenuItem {
 	}
 	var out []MenuItem
 	for _, m := range menu {
-		if m.Perm == "" || p.Perms.Has(m.Perm) {
-			m.Current = m.Href == path || (m.Prefix && strings.HasPrefix(path, m.Href+"/"))
-			out = append(out, m)
+		if m.Perm != "" && !p.Perms.Has(m.Perm) {
+			continue
+		}
+		m.Current = m.Href == path
+		if m.Groups != nil {
+			m.Current = m.Current || strings.HasPrefix(path, m.Href+"/")
+			m.Groups = visibleGroups(m.Groups, p, path)
+		}
+		out = append(out, m)
+	}
+	return out
+}
+
+// visibleGroups filtra o submenu. O item fica marcado também nas telas abaixo dele (ex.: /admin/usuarios/3).
+func visibleGroups(groups []MenuGroup, p *rbac.Principal, path string) []MenuGroup {
+	var out []MenuGroup
+	for _, g := range groups {
+		vis := MenuGroup{Key: g.Key}
+		for _, m := range g.Items {
+			if p.Perms.Has(m.Perm) {
+				m.Current = m.Href == path || (m.Href != adminPath && strings.HasPrefix(path, m.Href+"/"))
+				vis.Items = append(vis.Items, m)
+			}
+		}
+		if len(vis.Items) > 0 {
+			out = append(out, vis)
 		}
 	}
 	return out
+}
+
+// Section é o assunto da tela atual na Administração, para o caminho no topo da página.
+func (p Page) Section() string {
+	for _, m := range p.Menu {
+		for _, g := range m.Groups {
+			for _, i := range g.Items {
+				if i.Current {
+					return g.Key
+				}
+			}
+		}
+	}
+	return ""
 }
 
 // Page é o que todo template recebe.

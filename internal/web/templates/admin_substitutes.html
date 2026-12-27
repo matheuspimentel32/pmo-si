@@ -1,5 +1,5 @@
 {{define "content"}}
-<p class="crumbs"><a href="/admin">{{t "admin.title"}}</a></p>
+{{template "admin_crumbs" .}}
 <h1>{{t "subst.title"}}</h1>
 {{with .Data.Notice}}<div class="alert {{.Class}}" role="status">{{t .Key}}</div>{{end}}
 <p class="muted">{{t "subst.hint"}}</p>

@@ -1,5 +1,5 @@
 {{define "content"}}{{$d := .Data}}
-<p class="crumbs"><a href="/admin">{{t "admin.title"}}</a></p>
+{{template "admin_crumbs" .}}
 <h1>{{t "events.title"}}</h1>
 <form class="card filters" method="get" action="/admin/eventos">
   <label class="field">{{t "events.category"}}<select name="category"><option value="">{{t "list.all_f"}}</option>{{range $d.Categories}}<option value="{{.}}"{{if eq . $d.Filter.Category}} selected{{end}}>{{t (printf "events.cat.%s" .)}}</option>{{end}}</select></label>

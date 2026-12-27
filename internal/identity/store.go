@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"strconv"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -53,7 +54,25 @@ type User struct {
 	Active      bool
 	BreakGlass  bool
 	Groups      []string
+	CreatedAt   time.Time
+	LastLogin   *time.Time // nil = nunca entrou
 }
+
+// UnusedDays é o prazo sem login a partir do qual a conta merece revisão.
+const UnusedDays = 90
+
+// Unused diz se a conta ativa está sem login há UnusedDays dias. Quem nunca entrou conta desde o cadastro.
+func (u User) Unused(now time.Time) bool {
+	last := u.CreatedAt
+	if u.LastLogin != nil {
+		last = *u.LastLogin
+	}
+	return u.Active && !u.BreakGlass && last.Before(now.AddDate(0, 0, -UnusedDays))
+}
+
+// LastLogin é a expressão SQL do último login com sucesso do usuário u.
+const LastLogin = `(SELECT max(e.occurred_at) FROM pmo.security_events e WHERE e.actor_user_id = u.id
+	AND e.event_type IN ('auth.login', 'breakglass.login') AND e.result = 'success')`
 
 // Group é uma linha da lista de grupos.
 type Group struct {
@@ -87,14 +106,15 @@ type Store struct {
 // --- leitura -----------------------------------------------------------------
 
 const userSelect = `SELECT u.id, u.subject, u.display_name, u.email, u.active, u.is_break_glass,
-	coalesce(array_agg(g.name ORDER BY g.name) FILTER (WHERE g.name IS NOT NULL), '{}')
+	coalesce(array_agg(g.name ORDER BY g.name) FILTER (WHERE g.name IS NOT NULL), '{}'),
+	u.created_at, ` + LastLogin + `
 	FROM pmo.users u
 	LEFT JOIN pmo.user_groups ug ON ug.user_id = u.id
 	LEFT JOIN pmo.groups g       ON g.id = ug.group_id `
 
 func scanUserRow(row pgx.CollectableRow) (User, error) {
 	var u User
-	err := row.Scan(&u.ID, &u.Subject, &u.DisplayName, &u.Email, &u.Active, &u.BreakGlass, &u.Groups)
+	err := row.Scan(&u.ID, &u.Subject, &u.DisplayName, &u.Email, &u.Active, &u.BreakGlass, &u.Groups, &u.CreatedAt, &u.LastLogin)
 	return u, err
 }
 

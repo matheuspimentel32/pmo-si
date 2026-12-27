@@ -1,34 +1,21 @@
+{{define "admin_tiles"}}<ul class="tiles">{{range .}}
+    <li class="tile{{if .Alert}} alert-tile{{end}}"><strong>{{.Count}}</strong>{{if .Href}}<a href="{{.Href}}">{{t (printf "admin.kpi.%s" .Key)}}</a>{{else}}<span>{{t (printf "admin.kpi.%s" .Key)}}</span>{{end}}</li>{{end}}
+  </ul>{{end}}
 {{define "content"}}
 <h1>{{t "admin.title"}}</h1>
-{{if .P.Perms.Has "admin.identity.manage"}}
+<p class="muted">{{t "admin.intro"}}</p>
+{{if or .Data.Identity .Data.Security}}
 <section class="card">
-  <h2>{{t "identity.section"}}</h2>
-  <p class="muted">{{t "identity.section.text"}}</p>
-  {{if .Data.SSOExpiring}}<div class="alert warn" role="status">{{t "ssocfg.expiring_admin"}}</div>{{end}}
-  <ul class="links">
-    <li><a class="button" href="/admin/usuarios">{{t "identity.users.title"}}</a></li>
-    <li><a class="button" href="/admin/grupos">{{t "identity.groups.title"}}</a></li>
-    {{if .Data.SSO}}<li><a class="button" href="/admin/login-microsoft">{{t "ssocfg.title"}}</a></li>{{end}}
-    <li><a class="button" href="/admin/identidade/config">{{t "identity.config.title"}}</a></li>
-    <li><a class="button" href="/admin/substitutos">{{t "subst.title"}}</a></li>
-  </ul>
+  <h2>{{t "admin.pending"}}</h2>
+  {{if .Data.Pending}}<ul class="rows">{{range .Data.Pending}}
+    <li><span>{{t (printf "admin.pending.%s" .Key)}}{{if ne .Key "secret"}}: <strong>{{.Count}}</strong>{{end}}</span><a class="button secondary" href="{{.Href}}">{{t "admin.review"}}</a></li>{{end}}
+  </ul>{{else}}<p class="muted">{{t "admin.pending.none"}}</p>{{end}}
 </section>
 {{end}}
-<section class="card">
-  <h2>{{t "admin.system"}}</h2>
-  <ul class="links">
-    <li><a class="button" href="/admin/parametros">{{t "params.title"}}</a></li>
-    {{if .P.Perms.Has "admin.params.manage"}}<li><a class="button" href="/admin/modelos">{{t "template.title"}}</a></li>
-    <li><a class="button" href="/admin/alertas">{{t "notify.outbox"}}</a></li>{{end}}
-    {{if .P.Perms.Has "admin.audit.view"}}<li><a class="button" href="/admin/eventos">{{t "events.title"}}</a></li>{{end}}
-    {{if .P.Perms.Has "admin.siem.manage"}}<li><a class="button" href="/admin/siem">{{t "siem.queue"}}</a></li>{{end}}
-  </ul>
-</section>
-<section class="card">
-  <h2>{{t "admin.groups"}}</h2>
-  <div class="table-wrap"><table>
-    <thead><tr><th scope="col">{{t "me.group"}}</th><th scope="col">{{t "me.roles"}}</th></tr></thead>
-    <tbody>{{range .Data.Groups}}<tr><td>{{.Group}}</td><td><ul class="tags">{{range .Roles}}<li>{{t (printf "role.%s" .)}}</li>{{end}}</ul></td></tr>{{end}}</tbody>
-  </table></div>
-</section>
+{{with .Data.Identity}}<section class="card"><h2>{{t "admin.accounts"}}</h2>{{template "admin_tiles" .}}</section>{{end}}
+{{with .Data.Security}}<section class="card"><h2>{{t "admin.security"}}</h2>{{template "admin_tiles" .}}</section>{{end}}
+<div class="grid">{{range .Menu}}{{range .Groups}}{{if .Key}}
+  <section class="card"><h2>{{t .Key}}</h2><p class="muted">{{t (printf "%s.text" .Key)}}</p>
+    <ul class="link-list">{{range .Items}}<li><a href="{{.Href}}">{{t .Key}}</a></li>{{end}}</ul></section>{{end}}{{end}}{{end}}
+</div>
 {{end}}

@@ -1,0 +1,16 @@
+{{define "content"}}
+{{template "admin_crumbs" .}}
+<h1>{{t "admin.retention.title"}}</h1>
+<section class="card">
+  <h2>{{t "admin.retention.current"}}</h2>
+  <dl class="summary">
+    <dt>{{t "admin.retention.period"}}</dt><dd>{{t "admin.retention.forever"}}</dd>
+    <dt>{{t "admin.retention.total"}}</dt><dd>{{.Data.Total}}</dd>
+    <dt>{{t "admin.retention.oldest"}}</dt><dd>{{with .Data.Oldest}}{{datetime .}}{{else}}{{t "events.none"}}{{end}}</dd>
+  </dl>
+</section>
+<section class="card">
+  <h2>{{t "admin.retention.protection"}}</h2>
+  <ul class="lines"><li>{{t "admin.retention.rule1"}}</li><li>{{t "admin.retention.rule2"}}</li><li>{{t "admin.retention.rule3"}}</li></ul>
+</section>
+{{end}}

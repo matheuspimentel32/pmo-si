@@ -69,11 +69,13 @@ func newSSOEnv(t *testing.T) (*env, *fakeSSO) {
 	exp := time.Now().Add(365 * 24 * time.Hour)
 	f := &fakeSSO{oid: carlaOID, st: sso.Status{HasSecret: true, RedirectURL: "https://pmo.example.com/sso/microsoft/callback",
 		SSO: settings.SSO{PublicURL: "https://pmo.example.com", TenantID: carlaOID, ClientID: fabioOID, ExpiresOn: &exp, Enabled: true, Version: 7}}}
-	s := e.srv.Config.Handler.(*Server)
-	s.d.SSO = f
-	s.ssoConfigRoutes()
-	s.d.Auth.RootOnly = true
-	s.d.Provider = auth.NoPasswordProvider{A: s.d.Auth}
+	d := e.srv.Config.Handler.(*Server).d
+	d.SSO, d.Auth.RootOnly, d.Provider = f, true, auth.NoPasswordProvider{A: d.Auth}
+	s, err := New(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.srv.Config.Handler = s
 	return e, f
 }
 

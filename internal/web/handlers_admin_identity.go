@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"pmo-si/internal/identity"
 	"pmo-si/internal/oidc"
@@ -76,9 +77,6 @@ func (s *Server) reauthPost(next http.Handler) http.Handler {
 
 // backPath tira o sufixo de ação para chegar à tela de origem.
 func backPath(p string) string {
-	if strings.HasPrefix(p, paramsPath+"/") {
-		return paramsPath
-	}
 	for _, suf := range []string{"/ligar", "/ativo", "/excluir", "/membros", "/papeis"} {
 		if strings.HasSuffix(p, suf) {
 			return strings.TrimSuffix(p, suf)
@@ -152,6 +150,28 @@ func errNotice(err error) (notice, int, bool) {
 type usersData struct {
 	Notice *notice
 	Users  []identity.User
+	Query  string
+	Status string
+	Total  int
+
+	Statuses []string
+}
+
+// userStatuses são os filtros da lista de usuários.
+var userStatuses = []string{"active", "inactive", "unused", "no_group"}
+
+func matchStatus(u identity.User, status string, now time.Time) bool {
+	switch status {
+	case "active":
+		return u.Active
+	case "inactive":
+		return !u.Active
+	case "unused":
+		return u.Unused(now)
+	case "no_group":
+		return u.Active && !u.BreakGlass && len(u.Groups) == 0
+	}
+	return true // sem filtro ou filtro desconhecido
 }
 
 func (s *Server) usersList(w http.ResponseWriter, r *http.Request) {
@@ -160,7 +180,14 @@ func (s *Server) usersList(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, r, err)
 		return
 	}
-	s.render(w, r, http.StatusOK, "admin_users", "identity.users.title", usersData{Notice: noticeFromQuery(r), Users: users})
+	d := usersData{Notice: noticeFromQuery(r), Query: strings.TrimSpace(r.URL.Query().Get("q")), Status: r.URL.Query().Get("status"), Total: len(users), Statuses: userStatuses}
+	q := strings.ToLower(d.Query)
+	for _, u := range users {
+		if matchStatus(u, d.Status, s.d.Now()) && strings.Contains(strings.ToLower(u.DisplayName+" "+u.Email), q) {
+			d.Users = append(d.Users, u)
+		}
+	}
+	s.render(w, r, http.StatusOK, "admin_users", "identity.users.title", d)
 }
 
 type userFormData struct {

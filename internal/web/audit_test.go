@@ -73,7 +73,7 @@ func TestEventsScreen(t *testing.T) {
 
 func TestSIEMSettings(t *testing.T) {
 	e, c, tok := adminEnv(t)
-	u := e.srv.URL + "/admin/parametros/siem"
+	u := e.srv.URL + "/admin/siem"
 	post(t, c, u, url.Values{"csrf": {tok}, "enabled": {"1"}, "format": {"syslog"}, "category": {"auth", "breakglass"}})
 	if s := e.settings.siem; !s.Enabled || s.Format != "syslog" || len(s.Categories) != 2 {
 		t.Errorf("SIEM: %+v", s)

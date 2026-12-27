@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
 	"time"
 
 	"pmo-si/internal/audit"
@@ -152,12 +153,20 @@ func clearCookie(w http.ResponseWriter, name string) {
 		HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode})
 }
 
+// nextParam é a tela para onde voltar, com os filtros dela.
+func nextParam(r *http.Request) string {
+	if r.URL.RawQuery == "" {
+		return r.URL.Path
+	}
+	return url.QueryEscape(r.URL.RequestURI())
+}
+
 // RequireReauth protege ação crítica: sem reautenticação recente, pede a senha.
 func (s *Server) RequireReauth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		sess := sessionFrom(r.Context())
 		if sess == nil || !sess.ReauthValid(s.d.Now()) {
-			http.Redirect(w, r, "/reauth?next="+r.URL.Path, http.StatusSeeOther)
+			http.Redirect(w, r, "/reauth?next="+nextParam(r), http.StatusSeeOther)
 			return
 		}
 		next.ServeHTTP(w, r)

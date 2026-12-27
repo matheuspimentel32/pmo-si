@@ -114,7 +114,7 @@ func TestParamsNeedPermissionAndReauth(t *testing.T) {
 		t.Fatalf("sem reautenticação não grava: %d", resp.StatusCode)
 	}
 	reauth(t, e, c, tok)
-	if code, body := get(t, c, e.srv.URL+"/admin/parametros"); code != http.StatusOK || !strings.Contains(body, `name="stalled_days"`) {
+	if code, body := get(t, c, e.srv.URL+"/admin/parametros/saude"); code != http.StatusOK || !strings.Contains(body, `name="stalled_days"`) {
 		t.Fatalf("tela: %d", code)
 	}
 	post(t, c, e.srv.URL+"/admin/parametros/saude", form)

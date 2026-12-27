@@ -21,8 +21,11 @@
 {{if and .P (not .TV)}}
 <nav class="sidebar" id="sidebar" aria-label="{{t "nav.label"}}">
   <ul>
-  {{range .Menu}}<li><a href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{t .Key}}</a></li>
-  {{end}}</ul>
+  {{range .Menu}}{{if .Groups}}<li><details class="nav-admin"{{if .Current}} open{{end}}><summary>{{t .Key}}</summary>
+    {{range .Groups}}{{with .Key}}<h2>{{t .}}</h2>{{end}}<ul>{{range .Items}}<li><a href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{t .Key}}</a></li>{{end}}</ul>
+    {{end}}</details></li>
+  {{else}}<li><a href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{t .Key}}</a></li>
+  {{end}}{{end}}</ul>
   <div class="who">{{.P.DisplayName}}</div>
   <form method="post" action="/logout">
     <input type="hidden" name="csrf" value="{{.CSRF}}">
@@ -79,3 +82,4 @@
 {{define "evidence"}}<span class="evidence"><strong>{{t "evidence.title"}}:</strong> {{with .E.Comment}}<span class="text">{{.}}</span>{{end}}
             {{if .E.FileName}}{{if .Link}}<a href="/projetos/{{.ProjectID}}/evidencias/{{.E.ID}}">{{.E.FileName}}</a>{{else}}{{.E.FileName}}{{end}} ({{.E.KB}} KB){{end}}
             <span class="muted">{{.E.By}} · {{datetime .E.At}}</span>{{if not .Link}}{{with .E.SHA256}}<code class="block">SHA-256 {{.}}</code>{{end}}{{end}}</span>{{end}}
+{{define "admin_crumbs"}}<p class="crumbs"><a href="/admin">{{t "admin.title"}}</a>{{with .Section}} <span>› {{t .}}</span>{{end}}</p>{{end}}

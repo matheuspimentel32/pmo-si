@@ -85,3 +85,20 @@ func (r Resolver) groupRoles(ctx context.Context, sql string, args ...any) ([]Gr
 		return g, err
 	})
 }
+
+// RolePerms são as permissões fixas de um papel.
+type RolePerms struct {
+	Role  string
+	Perms []string
+}
+
+// RolePermissions lista os papéis e o que cada um libera.
+func (r Resolver) RolePermissions(ctx context.Context) ([]RolePerms, error) {
+	rows, err := r.Pool.Query(ctx, `SELECT ro.code, coalesce(array_agg(rp.permission_code ORDER BY rp.permission_code)
+		FILTER (WHERE rp.permission_code IS NOT NULL), '{}')
+		FROM pmo.roles ro LEFT JOIN pmo.role_permissions rp ON rp.role_id = ro.id GROUP BY ro.id ORDER BY ro.id`)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[RolePerms])
+}

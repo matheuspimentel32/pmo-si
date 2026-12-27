@@ -65,23 +65,41 @@ func (s *Server) eventsList(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, http.StatusOK, "events", "events.title", d)
 }
 
-func (s *Server) siemList(w http.ResponseWriter, r *http.Request) {
-	items, err := s.d.Settings.SIEMQueue(r.Context(), siemRows)
+const siemPath = "/admin/siem"
+
+type siemData struct {
+	Notice     *notice
+	SIEM       settings.SIEM
+	Categories []string
+	Queue      []settings.SIEMMessage
+}
+
+func (s *Server) siemForm(w http.ResponseWriter, r *http.Request) {
+	s.renderSIEM(w, r, http.StatusOK, noticeFromQuery(r))
+}
+
+func (s *Server) renderSIEM(w http.ResponseWriter, r *http.Request, status int, n *notice) {
+	d := siemData{Notice: n, Categories: settings.SIEMCategories}
+	var err error
+	if d.SIEM, err = s.d.Settings.GetSIEM(r.Context()); err == nil {
+		d.Queue, err = s.d.Settings.SIEMQueue(r.Context(), siemRows)
+	}
 	if err != nil {
 		s.internal(w, r, err)
 		return
 	}
-	s.render(w, r, http.StatusOK, "siem_queue", "siem.queue", items)
+	s.render(w, r, status, "siem_queue", "siem.title", d)
 }
 
 func (s *Server) auditRoutes() {
 	s.mux.Handle("GET /admin/eventos", s.authed(s.require(rbac.AdminAuditView, http.HandlerFunc(s.eventsList))))
-	s.mux.Handle("GET /admin/siem", s.authed(s.require(rbac.AdminSIEM, http.HandlerFunc(s.siemList))))
+	s.mux.Handle("GET "+siemPath, s.authed(s.require(rbac.AdminSIEM, s.RequireReauth(http.HandlerFunc(s.siemForm)))))
+	s.mux.Handle("POST "+siemPath, s.authed(s.require(rbac.AdminSIEM, s.reauthPost(http.HandlerFunc(s.siemUpdate)))))
 }
 
 func (s *Server) siemUpdate(w http.ResponseWriter, r *http.Request) {
 	c := settings.SIEM{Enabled: r.PostFormValue("enabled") == "1", Format: r.PostFormValue("format"), Categories: r.PostForm["category"]}
-	s.paramSaved(w, r, s.d.Settings.SetSIEM(r.Context(), settingsActor(r), c))
+	s.paramSaved(w, r, s.d.Settings.SetSIEM(r.Context(), settingsActor(r), c), s.renderSIEM)
 }
 
 // tvEnter trava a sessão no modo TV: só o painel abre, sem tempo de inatividade, e sair pede a senha.

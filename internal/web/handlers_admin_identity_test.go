@@ -184,7 +184,7 @@ func TestIdentityAdminSeesLinks(t *testing.T) {
 	if !strings.Contains(body, `href="/admin/usuarios"`) || !strings.Contains(body, `href="/admin/grupos"`) {
 		t.Fatal("administrador deveria ver os links de usuários e grupos")
 	}
-	if !strings.Contains(body, `aria-current="page">Administração`) {
+	if !strings.Contains(body, `<details class="nav-admin" open><summary>Administração`) {
 		t.Fatal("aba Administração deveria estar marcada")
 	}
 }

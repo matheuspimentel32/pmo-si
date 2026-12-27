@@ -17,6 +17,7 @@ import (
 	"pmo-si/internal/auth"
 	"pmo-si/internal/identity"
 	"pmo-si/internal/notify"
+	"pmo-si/internal/overview"
 	"pmo-si/internal/project"
 	"pmo-si/internal/rbac"
 	"pmo-si/internal/settings"
@@ -209,7 +210,7 @@ func newEnv(t *testing.T) *env {
 	sets := newMemSettings()
 	alerts := &memNotify{prefs: map[int64]notify.Prefs{}}
 	s, err := New(Deps{Provider: auth.SimulatedProvider{A: a}, Auth: a, Users: users, Sessions: sess,
-		Perms: users, Audit: au, Identity: ident, Projects: proj, Settings: sets, Notify: alerts, Now: clock})
+		Perms: users, Audit: au, Identity: ident, Projects: proj, Settings: sets, Overview: memOverview{}, Notify: alerts, Now: clock})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -536,8 +537,8 @@ func TestEveryTemplateRendersInBothLanguages(t *testing.T) {
 	p := &rbac.Principal{UserID: 1, DisplayName: "Teste", Perms: rbac.BreakGlassSet(), BreakGlass: true}
 	data := map[string]any{
 		"login": loginData{}, "reauth": reauthData{}, "password": passwordData{&notice{"error", "password.weak"}}, "home": sampleHome(), "my_items": sampleMine(),
-		"construction": nil, "me": meData{}, "admin": adminData{SSO: true, SSOExpiring: true}, "sso_callback": "/sso/microsoft/finish?code=a", "admin_sso": sampleSSOConfig(), "error": errorData{Kind: "notfound"},
-		"admin_users":     usersData{Users: sampleUsers(), Notice: &notice{"ok", "identity.ok.saved"}},
+		"construction": nil, "me": meData{}, "admin": newAdminData(sampleOverview(), rbac.BreakGlassSet(), true), "admin_sso_off": nil, "admin_retention": overview.Retention{Total: 3}, "admin_roles": sampleRoles(), "sso_callback": "/sso/microsoft/finish?code=a", "admin_sso": sampleSSOConfig(), "error": errorData{Kind: "notfound"},
+		"admin_users":     usersData{Users: sampleUsers(), Statuses: userStatuses, Notice: &notice{"ok", "identity.ok.saved"}},
 		"admin_user_form": userFormData{User: sampleUsers()[0], Errors: identity.FieldErrors{"email": "identity.err.email"}},
 		"admin_groups":    groupsData{Groups: []identity.Group{{ID: 1, Name: "Equipe SI", Roles: []string{"member"}}, {ID: 2, Name: "Vazio"}}},
 		"admin_group_form": groupFormData{Group: sampleGroup(), Roles: roleRows([]string{"admin"}),
@@ -554,8 +555,8 @@ func TestEveryTemplateRendersInBothLanguages(t *testing.T) {
 			Notice: &notice{"ok", "project.ok.submitted"}, Plan: samplePlanView()},
 		"project_list": projectListData{Items: healthRows([]project.Project{sampleProject(project.StatusInProgress), sampleProject(project.StatusPaused)},
 			nil, ""), Statuses: project.ListStatuses, Healths: project.HealthLevels},
-		"dashboard": sampleDashboard(), "dependencies": sampleDeps(), "blocked": sampleBlocked(), "alerts": alertsData{Approver: true, Messages: sampleMessages()}, "outbox": sampleMessages(), "admin_templates": templatesData{Items: sampleTemplates(), Failed: sampleTemplates()[1]}, "events": sampleEvents(), "siem_queue": []settings.SIEMMessage{{Payload: "<b>"}},
-		"admin_params": paramsData{Notice: &notice{"error", "params.err.invalid"}, Categories: settings.SIEMCategories},
+		"dashboard": sampleDashboard(), "dependencies": sampleDeps(), "blocked": sampleBlocked(), "alerts": alertsData{Approver: true, Messages: sampleMessages()}, "outbox": sampleMessages(), "admin_templates": templatesData{Items: sampleTemplates(), Failed: sampleTemplates()[1]}, "events": sampleEvents(), "siem_queue": siemData{Categories: settings.SIEMCategories, Queue: []settings.SIEMMessage{{Payload: "<b>"}}},
+		"admin_params": paramsData{Notice: &notice{"error", "params.err.invalid"}, Section: healthParamsPath},
 		"stage_form":   stageFormData{Project: sampleProject(project.StatusInProgress), Stage: project.Stage{ID: 12, Name: "Vazia"}},
 		"activity_form": activityFormData{Project: sampleProject(project.StatusInProgress), Activity: project.Activity{ID: 21},
 			Errors: project.FieldErrors{"weight": "activity.err.weight"}},
@@ -565,7 +566,7 @@ func TestEveryTemplateRendersInBothLanguages(t *testing.T) {
 	for _, lang := range []string{LangPT, LangEN} {
 		for _, name := range pages {
 			w := httptest.NewRecorder()
-			r.Render(w, 200, name, Page{Lang: lang, P: p, Menu: visibleMenu(p, "/"), Data: data[name]})
+			r.Render(w, 200, name, Page{Lang: lang, P: p, Menu: visibleMenu(p, "/admin/usuarios"), Data: data[name]})
 			body := w.Body.String()
 			if w.Code != 200 || !strings.Contains(body, `rel="icon"`) {
 				t.Fatalf("%s/%s não renderizou", lang, name)

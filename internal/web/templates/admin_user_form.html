@@ -1,5 +1,5 @@
 {{define "content"}}
-<p class="crumbs"><a href="/admin">{{t "admin.title"}}</a> › <a href="/admin/usuarios">{{t "identity.users.title"}}</a></p>
+<p class="crumbs"><a href="/admin">{{t "admin.title"}}</a> <span>› {{t "admin.group.identity"}} ›</span> <a href="/admin/usuarios">{{t "identity.users.title"}}</a></p>
 <h1>{{if .Data.New}}{{t "identity.user.new"}}{{else}}{{.Data.User.DisplayName}}{{end}}</h1>
 {{with .Data.Notice}}<div class="alert {{.Class}}" role="status">{{t .Key}}</div>{{end}}
 <section class="card form">

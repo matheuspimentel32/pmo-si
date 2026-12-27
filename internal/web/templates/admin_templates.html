@@ -7,7 +7,7 @@
   <button type="submit">{{t "plan.save"}}</button>
 </form>{{end}}
 {{define "content"}}
-<p class="crumbs"><a href="/admin">{{t "admin.title"}}</a></p>
+{{template "admin_crumbs" .}}
 <h1>{{t "template.title"}}</h1>
 <p class="muted">{{t "template.text"}}</p>
 {{with .Data.Notice}}<div class="alert {{.Class}}" role="status">{{t .Key}}</div>{{end}}

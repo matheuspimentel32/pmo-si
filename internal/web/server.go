@@ -47,6 +47,7 @@ type Perms interface {
 	Permissions(ctx context.Context, userID int64, breakGlass bool) (rbac.Set, error)
 	UserGroupRoles(ctx context.Context, userID int64) ([]rbac.GroupRoles, error)
 	AllGroupRoles(ctx context.Context) ([]rbac.GroupRoles, error)
+	RolePermissions(ctx context.Context) ([]rbac.RolePerms, error)
 }
 
 // Deps reúne as dependências do servidor.
@@ -61,6 +62,7 @@ type Deps struct {
 	Identity Identity                    // edição de usuários e grupos (1.1b); nil desliga as telas
 	Projects Projects                    // cadastro e aprovação (1.2); nil deixa as abas "em construção"
 	Notify   Notify                      // alertas simulados (2.3); nil desliga as telas
+	Overview Overview                    // indicadores da Administração (8.1); nil = zeros
 	Settings Settings                    // parâmetros do sistema (2.1); nil desliga a tela
 	Ping     func(context.Context) error // banco, para o /health (7.3); nil = não confere
 	Logger   *slog.Logger
@@ -120,7 +122,7 @@ func (s *Server) routes() {
 	s.mux.Handle("POST /reauth", s.authed(http.HandlerFunc(s.reauthSubmit)))
 	s.mux.Handle("GET /{$}", s.authed(http.HandlerFunc(s.home)))
 	s.mux.Handle("GET /meu-acesso", s.authed(http.HandlerFunc(s.myAccess)))
-	s.mux.Handle("GET /admin", s.authed(s.require(rbac.AdminAccess, http.HandlerFunc(s.admin))))
+	s.adminRoutes()
 	s.identityRoutes()
 	s.projectRoutes()
 	s.paramsRoutes()

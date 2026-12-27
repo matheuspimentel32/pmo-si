@@ -1,5 +1,5 @@
 {{define "content"}}
-<p class="crumbs"><a href="/admin">{{t "admin.title"}}</a></p>
+{{template "admin_crumbs" .}}
 <h1>{{t "notify.outbox"}}</h1>
 <p class="alert warn">{{t "notify.simulated"}}</p>
 <section class="card">
