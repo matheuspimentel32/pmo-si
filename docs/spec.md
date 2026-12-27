@@ -187,3 +187,7 @@ Plano: F8. Depois de testar com a conta root.
 - Início com os projetos da pessoa: status, saúde e gráfico ao expandir.
 - Textos formais em todo o sistema.
 - Só a conta root troca a senha no sistema; as demais pessoas usam a senha da Microsoft.
+
+## Adendo do dono: usuários locais (2026-12-27)
+Plano: F9, à espera de aprovação.
+- "Quero que para uma empresa que não tem SSO [...] seja criado usuários dentro do próprio sistema [...] E quando ativar o SSO, esses usuários não vão mais funcionar" (**muda a §9** e a última linha do adendo anterior).
