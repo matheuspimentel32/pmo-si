@@ -191,3 +191,4 @@ Plano: F8. Depois de testar com a conta root.
 ## Adendo do dono: usuários locais (2026-12-27)
 Plano: F9, à espera de aprovação.
 - "Quero que para uma empresa que não tem SSO [...] seja criado usuários dentro do próprio sistema [...] E quando ativar o SSO, esses usuários não vão mais funcionar" (**muda a §9** e a última linha do adendo anterior).
+- Ao desligar o SSO, os usuários locais voltam a entrar. MFA obrigatório para eles.
