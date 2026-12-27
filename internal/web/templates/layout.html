@@ -34,7 +34,7 @@
 </nav>
 {{end}}
 <main{{if and .P (not .TV)}} class="with-nav"{{end}} id="conteudo">
-{{if and .P .P.BreakGlass}}<div class="alert warn" role="alert">{{t "bg.banner"}}</div>{{end}}
+{{if and .P .P.BreakGlass}}<div class="alert warn" role="alert">{{t "bg.banner"}} <a href="/trocar-senha">{{t "password.link"}}</a></div>{{end}}
 {{template "content" .}}
 </main>
 </body>

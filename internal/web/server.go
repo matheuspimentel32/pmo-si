@@ -123,7 +123,7 @@ func (s *Server) routes() {
 	s.mux.Handle("GET /reauth", s.authed(http.HandlerFunc(s.reauthForm)))
 	s.mux.Handle("POST /reauth", s.authed(http.HandlerFunc(s.reauthSubmit)))
 	s.mux.Handle("GET /{$}", s.authed(http.HandlerFunc(s.home)))
-	s.mux.Handle("GET /meu-acesso", s.authed(http.HandlerFunc(s.myAccess)))
+	s.mux.Handle("GET "+mePath, s.authed(http.HandlerFunc(s.myAccess)))
 	s.adminRoutes()
 	s.identityRoutes()
 	s.projectRoutes()

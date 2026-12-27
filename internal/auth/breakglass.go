@@ -7,10 +7,10 @@ import (
 	"pmo-si/internal/audit"
 )
 
-// Recusas da troca obrigatória da senha do root.
+// Recusas da troca da senha do root.
 var (
-	ErrSamePassword      = errors.New("a senha nova é igual à atual")
-	ErrChangeNotRequired = errors.New("a troca de senha não está pendente")
+	ErrSamePassword  = errors.New("a senha nova é igual à atual")
+	ErrChangeRefused = errors.New("a conta não é a root ou a senha mudou durante a troca")
 )
 
 // BreakGlassEmail é o e-mail reservado da conta root (G3-S5).
@@ -48,15 +48,21 @@ func (a *Authenticator) Reauthenticate(ctx context.Context, userID int64, passwo
 	return a.verify(ctx, u, found, password, at)
 }
 
-// ChangeRootPassword troca a senha provisória do root pela escolhida (5.2). Encerra todas as sessões
-// do root; quem chama abre uma nova.
-func (a *Authenticator) ChangeRootPassword(ctx context.Context, userID int64, password string) error {
+// ChangeRootPassword troca a senha do root pela escolhida: a provisória (5.2) ou, quando o root quiser (8.6),
+// a definitiva, que exige a senha atual com o mesmo bloqueio do login. Encerra todas as sessões do root;
+// quem chama abre uma nova.
+func (a *Authenticator) ChangeRootPassword(ctx context.Context, userID int64, current, password string) error {
 	u, found, err := a.Users.ByID(ctx, userID)
 	if err != nil {
 		return err
 	}
-	if !found || !u.BreakGlass || !u.MustChange {
-		return ErrChangeNotRequired
+	if !found || !u.BreakGlass {
+		return ErrChangeRefused
+	}
+	if !u.MustChange {
+		if err := a.Reauthenticate(ctx, userID, current); err != nil {
+			return err
+		}
 	}
 	if !validPassword(password) || CheckRootPassword(password) != nil {
 		return ErrWeakRootPassword
@@ -73,7 +79,7 @@ func (a *Authenticator) ChangeRootPassword(ctx context.Context, userID int64, pa
 		return err
 	}
 	if !changed {
-		return ErrChangeNotRequired
+		return ErrChangeRefused
 	}
 	return a.Audit.Record(ctx, audit.Event{ActorID: audit.ID(userID), BreakGlass: true,
 		Type: audit.RootPassword, Result: audit.Success})

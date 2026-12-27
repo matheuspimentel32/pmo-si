@@ -62,7 +62,7 @@ func (f *fakeUsers) ResetFailures(_ context.Context, id int64) error {
 
 func (f *fakeUsers) ReplaceRootPassword(_ context.Context, id int64, oldHash, newHash string) (bool, error) {
 	u := f.byID[id]
-	if !u.BreakGlass || !u.MustChange || u.PasswordHash != oldHash {
+	if !u.BreakGlass || u.PasswordHash != oldHash {
 		return false, nil
 	}
 	u.PasswordHash, u.MustChange = newHash, false

@@ -76,7 +76,7 @@ func (s PgUsers) ResetFailures(ctx context.Context, userID int64) error {
 	return err
 }
 
-// ReplaceRootPassword implementa a troca obrigatória. A condição sobre o hash antigo impede que duas
+// ReplaceRootPassword implementa a troca da senha do root. A condição sobre o hash antigo impede que duas
 // trocas ao mesmo tempo, ou um "break-glass reset" no meio, sejam sobrescritos.
 func (s PgUsers) ReplaceRootPassword(ctx context.Context, userID int64, oldHash, newHash string) (bool, error) {
 	changed := false
@@ -84,7 +84,7 @@ func (s PgUsers) ReplaceRootPassword(ctx context.Context, userID int64, oldHash,
 		tag, err := tx.Exec(ctx,
 			`UPDATE pmo.users SET password_hash = $3, must_change_password = false,
 			   failed_logins = 0, locked_until = NULL, updated_at = now()
-			 WHERE id = $1 AND is_break_glass AND must_change_password AND password_hash = $2`, userID, oldHash, newHash)
+			 WHERE id = $1 AND is_break_glass AND password_hash = $2`, userID, oldHash, newHash)
 		if err != nil || tag.RowsAffected() == 0 {
 			return err
 		}

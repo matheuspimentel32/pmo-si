@@ -29,7 +29,7 @@ pmo-si migrate down --to 0 --confirm-destroy   # só PMO_ENV=test; apaga tudo da
 
 ## Senha do root
 
-A conta root (`root@pmo-si.invalid`) não tem MFA. Depois do `install`, a senha inicial é **`root`**; depois do `break-glass reset`, é a gerada, que aparece uma vez. As duas são provisórias: no acesso seguinte, o sistema só deixa trocar a senha ou sair. **Guarde a senha escolhida num cofre de senhas.** Libere a rede só depois da troca. Passo a passo e restauração: `docs/setup/instalacao-restauracao.md`. Regra: no mínimo 14 caracteres, com maiúscula, minúscula, número e caractere especial. Trocar depois de cada uso.
+A conta root (`root@pmo-si.invalid`) não tem MFA. Depois do `install`, a senha inicial é **`root`**; depois do `break-glass reset`, é a gerada, que aparece uma vez. As duas são provisórias: no acesso seguinte, o sistema só deixa trocar a senha ou sair. **Guarde a senha escolhida num cofre de senhas.** Libere a rede só depois da troca. Passo a passo e restauração: `docs/setup/instalacao-restauracao.md`. Regra: no mínimo 14 caracteres, com maiúscula, minúscula, número e caractere especial. Trocar depois de cada uso, em **Meu acesso > Trocar a senha** (pede a senha atual e encerra as outras sessões do root).
 
 ## Login pelo Entra ID (`PMO_AUTH_MODE=oidc`)
 

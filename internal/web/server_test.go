@@ -63,7 +63,7 @@ func (m *memUsers) ReplaceRootPassword(_ context.Context, id int64, oldHash, new
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	u := m.users[id]
-	if !u.BreakGlass || !u.MustChange || u.PasswordHash != oldHash {
+	if !u.BreakGlass || u.PasswordHash != oldHash {
 		return false, nil
 	}
 	u.PasswordHash, u.MustChange = newHash, false
@@ -536,7 +536,7 @@ func TestEveryTemplateRendersInBothLanguages(t *testing.T) {
 	}
 	p := &rbac.Principal{UserID: 1, DisplayName: "Teste", Perms: rbac.BreakGlassSet(), BreakGlass: true}
 	data := map[string]any{
-		"login": loginData{}, "reauth": reauthData{}, "password": passwordData{&notice{"error", "password.weak"}}, "home": sampleHome(), "my_items": sampleMine(),
+		"login": loginData{}, "reauth": reauthData{}, "password": passwordData{Notice: &notice{"error", "password.weak"}, Current: true}, "home": sampleHome(), "my_items": sampleMine(),
 		"construction": nil, "me": meData{}, "admin": newAdminData(sampleOverview(), rbac.BreakGlassSet(), true), "admin_sso_off": nil, "admin_retention": overview.Retention{Total: 3}, "admin_roles": sampleRoles(), "sso_callback": "/sso/microsoft/finish?code=a", "admin_sso": sampleSSOConfig(), "error": errorData{Kind: "notfound"},
 		"admin_users":     usersData{Users: sampleUsers(), Statuses: userStatuses, Notice: &notice{"ok", "identity.ok.saved"}},
 		"admin_user_form": userFormData{User: sampleUsers()[0], Errors: identity.FieldErrors{"email": "identity.err.email"}},

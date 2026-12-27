@@ -28,8 +28,8 @@
   "reauth.text": "This action requires confirmation. Enter your password to continue.",
   "reauth.submit": "Confirm",
   "reauth.error": "Invalid password.",
-  "password.title": "Change the root password",
-  "password.text": "The password you just used is temporary. Choose a new one to continue.",
+  "password.title": "Change the root account password",
+  "password.text": "The current password is temporary. Choose a new password to continue.",
   "password.rule": "At least 14 characters, with uppercase, lowercase, a number and a special character. Store it in a password vault.",
   "password.new": "New password",
   "password.confirm": "Repeat the new password",
@@ -963,5 +963,16 @@
   "import.col.reference": "reference",
   "history.reference": "Reference changed",
   "history.field.reference": "Reference",
-  "event.project.reference": "Project reference changed"
+  "event.project.reference": "Project reference changed",
+  "password.title.own": "Change the root account password",
+  "password.text.own": "Enter the current password and choose the new one. Other root account sessions will be ended.",
+  "password.current": "Current password",
+  "password.link": "Change password",
+  "password.ok": "Password changed. Other root account sessions were ended.",
+  "password.wrong_current": "The current password is incorrect. After several failed attempts, the account is locked for a period.",
+  "me.password": "Password",
+  "me.password.root": "Change the password every time the account is used and store the new one in a password vault.",
+  "me.password.sso": "Your password is the one for your Microsoft account. PMO SI does not store it. To change it, use your Microsoft account page.",
+  "me.password.test": "This is a test environment that uses passwords generated at installation, which are not changed here. With Microsoft sign-in turned on, the password is the one for the Microsoft account.",
+  "password.cancel": "Cancel"
 }

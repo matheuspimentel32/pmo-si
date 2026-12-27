@@ -134,8 +134,42 @@ func TestProvisionalPasswordChange(t *testing.T) {
 	if !e.audit.has(audit.RootPassword) {
 		t.Fatal("faltou o evento da troca")
 	}
-	if loc := location(t, c, e.srv.URL+passwordPath); loc != "/" {
-		t.Fatalf("tela de troca sem pendência: %q", loc)
+}
+
+// 8.6: com a senha definitiva, o root troca quando quiser, informando a atual.
+func TestRootChangesOwnPassword(t *testing.T) {
+	e := newEnv(t)
+	c := e.client(t)
+	tok := e.login(t, c, auth.BreakGlassEmail)
+	_, me := get(t, c, e.srv.URL+mePath)
+	wantAll(t, me, `class="button" href="/trocar-senha"`)
+	_, page := get(t, c, e.srv.URL+passwordPath)
+	wantAll(t, page, `name="current"`, `id="sidebar"`)
+	change := func(current, pw, confirm string) (*http.Response, string) {
+		t.Helper()
+		return post(t, c, e.srv.URL+passwordPath, url.Values{"csrf": {tok}, "current": {current}, "password": {pw}, "confirm": {confirm}})
+	}
+	for _, tc := range []struct{ current, pw, confirm, msg string }{
+		{"", newRootPW, newRootPW, "senha atual não confere"},
+		{"errada", newRootPW, newRootPW, "senha atual não confere"},
+		{testPW, newRootPW, "outra", "não são iguais"},
+		{testPW, "curta", "curta", "não cumpre a regra"},
+	} {
+		if resp, body := change(tc.current, tc.pw, tc.confirm); resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, tc.msg) {
+			t.Errorf("%q: %d", tc.msg, resp.StatusCode)
+		}
+	}
+	if e.audit.has(audit.RootPassword) {
+		t.Fatal("recusa não registra troca")
+	}
+	resp, _ := change(testPW, newRootPW, newRootPW)
+	if loc := resp.Header.Get("Location"); resp.StatusCode != http.StatusSeeOther || loc != mePath+"?m=password" {
+		t.Fatalf("troca: %d %s", resp.StatusCode, loc)
+	}
+	_, me = get(t, c, e.srv.URL+mePath+"?m=password")
+	wantAll(t, me, "Senha alterada")
+	if !e.audit.has(audit.RootPassword) {
+		t.Fatal("faltou o evento da troca")
 	}
 }
 
@@ -144,7 +178,14 @@ func TestPasswordChangeOnlyForProvisionalRoot(t *testing.T) {
 	c := e.client(t)
 	tok := e.login(t, c, "carla.nunes@example.com")
 	resp, _ := post(t, c, e.srv.URL+passwordPath, url.Values{"csrf": {tok}, "password": {newRootPW}, "confirm": {newRootPW}})
-	if resp.Header.Get("Location") != "/" || e.users.users[3].PasswordHash != testHash {
+	if resp.Header.Get("Location") != mePath || e.users.users[3].PasswordHash != testHash {
 		t.Fatal("usuário comum não troca senha por esta tela")
+	}
+	if loc := location(t, c, e.srv.URL+passwordPath); loc != mePath {
+		t.Errorf("tela para usuário comum: %q", loc)
+	}
+	_, body := get(t, c, e.srv.URL+mePath)
+	if strings.Contains(body, passwordPath) || !strings.Contains(body, "conta Microsoft") {
+		t.Error("deveria explicar onde trocar a senha, sem o link")
 	}
 }
