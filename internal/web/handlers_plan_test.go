@@ -159,7 +159,7 @@ func TestStageActions(t *testing.T) {
 	}{
 		{"/projetos/5/etapas", url.Values{"name": {""}}, project.ErrInvalid, 400, "Informe um nome"},
 		{"/projetos/5/etapas", url.Values{"name": {"Digitada"}}, project.ErrLimit, 400, `value="Digitada"`},
-		{"/projetos/5/etapas/11/editar", url.Values{"name": {"X"}}, project.ErrItemChanged, 409, "Este item mudou"},
+		{"/projetos/5/etapas/11/editar", url.Values{"name": {"X"}}, project.ErrItemChanged, 409, "Este item foi alterado"},
 		{"/projetos/5/etapas/12/remover", url.Values{"reason": {"motivo"}}, project.ErrStageNotEmpty, 400, "sem atividades"},
 		{"/projetos/5/etapas/12/remover", url.Values{"reason": {""}}, nil, 400, "Escreva o motivo"},
 		{"/projetos/5/etapas/11/mover", url.Values{"dir": {"lado"}}, nil, 400, ""},
@@ -185,7 +185,7 @@ func TestActivityCreateAndUpdate(t *testing.T) {
 	if resp.StatusCode != http.StatusSeeOther {
 		t.Fatalf("criar: %d", resp.StatusCode)
 	}
-	if call, _ := e.proj.last(); call.Op != "act_create" || call.Arg != "{StageID:11 Title:Testar <x> AssigneeID:1 Due:2027-02-01 Weight:1 Jira:}" {
+	if call, _ := e.proj.last(); call.Op != "act_create" || call.Arg != "{StageID:11 Title:Testar <x> AssigneeID:1 Due:2027-02-01 Weight:1 Reference:}" {
 		t.Errorf("chamada %+v", call)
 	}
 	_, n := e.proj.last()

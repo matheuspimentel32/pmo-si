@@ -13,8 +13,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
-
-	"pmo-si/internal/settings"
 )
 
 // Importação de um projeto por CSV (6.5, plano F6). O arquivo é conferido por inteiro antes de gravar,
@@ -37,7 +35,7 @@ const maxImportErrors = 50
 var importColumns = []struct{ Key, PT, EN string }{
 	{"type", "tipo", "type"}, {"name", "nome", "name"}, {"text", "descricao", "description"}, {"stage", "etapa", "stage"},
 	{"owner", "responsavel", "owner"}, {"approver", "aprovador", "approver"}, {"due", "prazo", "due"},
-	{"weight", "peso", "weight"}, {"ticket", "ticket", "ticket"},
+	{"weight", "peso", "weight"}, {"reference", "referencia", "reference"},
 }
 
 // Tipos de linha.
@@ -82,7 +80,7 @@ type Import struct {
 	Input
 	OwnerEmail, ApproverEmail string
 	Owner, Approver           string // nomes, para a conferência
-	Jira                      string
+	Reference                 string
 	Stages                    []ImportStage
 	line                      int
 }
@@ -202,7 +200,7 @@ func importHeader(header []string) (map[string]int, bool) {
 	cols := map[string]int{}
 	for i, h := range header {
 		for _, c := range importColumns {
-			if n := fold(h); n == c.PT || n == c.EN {
+			if n := fold(h); n == c.PT || n == c.EN || c.Key == "reference" && n == "ticket" { // "ticket": modelo de antes da 8.5
 				if _, dup := cols[c.Key]; dup {
 					return nil, false
 				}
@@ -239,7 +237,7 @@ func (r *importReader) row(line int, col func(string) string, rec []string) {
 }
 
 // columnOf traduz o campo do formulário na coluna do arquivo.
-var columnOf = map[string]string{"title": "name", "objective": "text", "due": "due", "weight": "weight", "jira": "ticket"}
+var columnOf = map[string]string{"title": "name", "objective": "text", "due": "due", "weight": "weight", "reference": "reference"}
 
 func (r *importReader) fieldErrors(line int, errs FieldErrors, skip ...string) {
 	for _, f := range skip {
@@ -265,11 +263,11 @@ func (r *importReader) project(line int, col func(string) string) {
 	r.fieldErrors(line, Validate(in, r.now), "owner_id", "approver_id")
 	r.im.Title, r.im.Objective, r.im.Due = in.Title, in.Objective, in.Due
 	r.im.OwnerEmail, r.im.ApproverEmail = r.email(line, "owner", col), r.email(line, "approver", col)
-	key, ok := settings.CleanJiraKey(col("ticket"))
+	key, ok := CleanReference(col("reference"))
 	if !ok {
-		r.fail(line, "ticket", "jira.err.key")
+		r.fail(line, "reference", "reference.err.text")
 	}
-	r.im.Jira = key
+	r.im.Reference = key
 }
 
 func (r *importReader) email(line int, column string, col func(string) string) string {
@@ -352,7 +350,7 @@ func (r *importReader) stage(line int, column, name string) (int, bool) {
 }
 
 func (r *importReader) activity(line int, col func(string) string) {
-	in := ActivityInput{Title: col("name"), Due: importDate(col("due")), Weight: col("weight"), Jira: col("ticket")}.Clean()
+	in := ActivityInput{Title: col("name"), Due: importDate(col("due")), Weight: col("weight"), Reference: col("reference")}.Clean()
 	r.fieldErrors(line, ValidateActivity(in, "", r.now), "stage_id", "assignee_id")
 	a := ImportActivity{ActivityInput: in, Email: r.email(line, "owner", col), line: line}
 	if i, ok := r.stage(line, "stage", col("stage")); ok {
@@ -447,9 +445,9 @@ func (s Store) ImportProject(ctx context.Context, a Actor, data []byte) (int64, 
 		}
 		due, _ := ParseDue(im.Due)
 		if err := tx.QueryRow(ctx, `INSERT INTO pmo.projects
-			(title, objective, requester_user_id, owner_user_id, approver_user_id, due_date, status, jira_key)
+			(title, objective, requester_user_id, owner_user_id, approver_user_id, due_date, status, reference)
 			VALUES ($1, $2, $3, $4, $5, $6, 'draft', nullif($7, '')) RETURNING id`,
-			im.Title, im.Objective, a.ID, im.OwnerID, im.ApproverID, due, im.Jira).Scan(&id); err != nil {
+			im.Title, im.Objective, a.ID, im.OwnerID, im.ApproverID, due, im.Reference).Scan(&id); err != nil {
 			return err
 		}
 		d["project_id"] = idText(id)
@@ -476,9 +474,9 @@ func (s Store) ImportProject(ctx context.Context, a Actor, data []byte) (int64, 
 				due, _ := ParseDue(act.Due)
 				weight, _ := parseWeight(act.Weight)
 				if _, err := tx.Exec(ctx, `INSERT INTO pmo.activities
-					(project_id, stage_id, title, assignee_user_id, due_date, weight, jira_key)
+					(project_id, stage_id, title, assignee_user_id, due_date, weight, reference)
 					VALUES ($1, $2, $3, $4, $5, $6, nullif($7, ''))`,
-					id, stageID, act.Title, act.AssigneeID, due, weight, act.Jira); err != nil {
+					id, stageID, act.Title, act.AssigneeID, due, weight, act.Reference); err != nil {
 					return err
 				}
 			}

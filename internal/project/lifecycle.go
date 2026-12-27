@@ -78,7 +78,7 @@ func (s Store) List(ctx context.Context, f ListFilter) ([]Project, error) {
 	rows, err := s.Pool.Query(ctx, projectSelect+`WHERE p.archived = $1 AND p.status <> 'draft'
 		AND ($2::text = '' OR p.status = $2::text) AND ($3::bigint = 0 OR p.owner_user_id = $3::bigint)
 		AND NOT EXISTS (SELECT 1 FROM unnest($4::text[]) AS word
-			WHERE strpos(translate(lower(concat_ws(' ', p.title, p.objective, p.jira_key)), $5, $6),
+			WHERE strpos(translate(lower(concat_ws(' ', p.title, p.objective, p.reference)), $5, $6),
 				translate(lower(word), $5, $6)) = 0)
 		AND `+Visible("p", "$7::bigint", "$8::boolean")+`
 		ORDER BY p.due_date, p.id LIMIT `+strconv.Itoa(MaxList),

@@ -66,7 +66,7 @@ func (s Store) MyActivities(ctx context.Context, userID int64) ([]MyActivity, er
 }
 
 const myActivitySelect = `SELECT a.id, a.stage_id, a.title, a.assignee_user_id, u.display_name,
-	a.due_date, a.status, a.weight, a.version, coalesce(a.jira_key, ''), p.id, p.title, p.status
+	a.due_date, a.status, a.weight, a.version, coalesce(a.reference, ''), p.id, p.title, p.status
 	FROM pmo.activities a
 	JOIN pmo.users u    ON u.id = a.assignee_user_id
 	JOIN pmo.projects p ON p.id = a.project_id `
@@ -74,7 +74,7 @@ const myActivitySelect = `SELECT a.id, a.stage_id, a.title, a.assignee_user_id, 
 func collectMyActivity(row pgx.CollectableRow) (MyActivity, error) {
 	var m MyActivity
 	err := row.Scan(&m.ID, &m.StageID, &m.Title, &m.AssigneeID, &m.AssigneeName, &m.Due, &m.Status,
-		&m.Weight, &m.Version, &m.JiraKey, &m.ProjectID, &m.ProjectTitle, &m.ProjectStatus)
+		&m.Weight, &m.Version, &m.Reference, &m.ProjectID, &m.ProjectTitle, &m.ProjectStatus)
 	return m, err
 }
 

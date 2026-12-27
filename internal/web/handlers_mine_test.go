@@ -129,7 +129,7 @@ func TestHomeApproverAndEmptyBlocks(t *testing.T) {
 	c := e.client(t)
 	e.login(t, c, "ana.prado@example.com")
 	_, body := get(t, c, e.srv.URL+"/")
-	wantAll(t, body, `id="aprovacoes"`, `href="/aprovacoes#p5"`, "Nada atrasado nem para esta semana.", "Você ainda não participa de nenhum projeto.")
+	wantAll(t, body, `id="aprovacoes"`, `href="/aprovacoes#p5"`, "Nenhuma pendência atrasada ou para esta semana.", "Você ainda não participa de nenhum projeto.")
 }
 
 func TestMineWithoutProjectView(t *testing.T) {

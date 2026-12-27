@@ -124,9 +124,9 @@ func TestProjectActRuleErrors(t *testing.T) {
 		code int
 		msg  string
 	}{
-		{project.ErrNotManager, http.StatusForbidden, "Você não pode conduzir este projeto"},
+		{project.ErrNotManager, http.StatusForbidden, "Você não pode gerenciar este projeto"},
 		{project.ErrNotApprover, http.StatusForbidden, "Você não pode decidir este pedido"},
-		{project.ErrStatus, http.StatusConflict, "O projeto mudou de status"},
+		{project.ErrStatus, http.StatusConflict, "O status do projeto mudou"},
 	}
 	for _, cs := range cases {
 		e.proj.nextErr = cs.err
@@ -174,7 +174,7 @@ func TestProjectChangeDue(t *testing.T) {
 	}
 	e.proj.nextErr = project.ErrDueChanged // S5: outra aba mudou o prazo antes
 	resp, body = post(t, c, e.srv.URL+"/projetos/5/prazo", f)
-	if resp.StatusCode != http.StatusConflict || !strings.Contains(body, "O prazo mudou depois") {
+	if resp.StatusCode != http.StatusConflict || !strings.Contains(body, "O prazo foi alterado depois") {
 		t.Errorf("prazo desatualizado: %d", resp.StatusCode)
 	}
 }

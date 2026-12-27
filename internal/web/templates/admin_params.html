@@ -22,14 +22,5 @@
     <button type="submit">{{t "plan.save"}}</button>
   </form>
 </section>
-{{else}}
-<section class="card form">
-  <p class="muted">{{t "jira.text"}}</p>
-  <form method="post" action="/admin/parametros/jira">
-    <input type="hidden" name="csrf" value="{{.CSRF}}">
-    <label class="field">{{t "jira.base"}}<input type="url" name="base_url" maxlength="200" value="{{.Data.Jira}}" placeholder="https://jira.example.com"></label>
-    <button type="submit">{{t "plan.save"}}</button>
-  </form>
-</section>
 {{end}}
 {{end}}

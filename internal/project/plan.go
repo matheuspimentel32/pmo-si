@@ -85,12 +85,12 @@ func (s Store) Plan(ctx context.Context, projectID int64) (Plan, error) {
 }
 
 const activitySelect = `SELECT a.id, a.stage_id, a.title, a.assignee_user_id, u.display_name,
-	a.due_date, a.status, a.weight, a.version, coalesce(a.jira_key, '')
+	a.due_date, a.status, a.weight, a.version, coalesce(a.reference, '')
 	FROM pmo.activities a JOIN pmo.users u ON u.id = a.assignee_user_id `
 
 func scanActivity(row pgx.Row, a *Activity) error {
 	return row.Scan(&a.ID, &a.StageID, &a.Title, &a.AssigneeID, &a.AssigneeName,
-		&a.Due, &a.Status, &a.Weight, &a.Version, &a.JiraKey)
+		&a.Due, &a.Status, &a.Weight, &a.Version, &a.Reference)
 }
 
 // PlanRights diz o que o ator pode fazer agora nas etapas e atividades.
@@ -326,13 +326,13 @@ func (s Store) CreateActivity(ctx context.Context, a Actor, projectID int64, in 
 		}
 		var id int64
 		if err := tx.QueryRow(ctx, `INSERT INTO pmo.activities
-			(project_id, stage_id, title, assignee_user_id, due_date, weight, jira_key)
+			(project_id, stage_id, title, assignee_user_id, due_date, weight, reference)
 			VALUES ($1, $2, $3, $4, $5, $6, nullif($7, '')) RETURNING id`,
-			projectID, in.StageID, in.Title, in.AssigneeID, due, weight, in.Jira).Scan(&id); err != nil {
+			projectID, in.StageID, in.Title, in.AssigneeID, due, weight, in.Reference).Scan(&id); err != nil {
 			return err
 		}
 		return h.add(ctx, tx, "", map[string]string{"activity_id": idText(id), "item": in.Title,
-			"to_assignee_id": idText(in.AssigneeID), "to_due": in.Due, "to_weight": strconv.Itoa(weight), "to_jira": in.Jira})
+			"to_assignee_id": idText(in.AssigneeID), "to_due": in.Due, "to_weight": strconv.Itoa(weight), "to_reference": in.Reference})
 	})
 }
 
@@ -367,8 +367,8 @@ func (s Store) UpdateActivity(ctx context.Context, a Actor, projectID, id int64,
 		due, _ := ParseDue(in.Due)
 		weight, _ := parseWeight(in.Weight)
 		if _, err := tx.Exec(ctx, `UPDATE pmo.activities SET stage_id = $2, title = $3, assignee_user_id = $4,
-			due_date = $5, weight = $6, jira_key = nullif($7, ''), version = version + 1, updated_at = now() WHERE id = $1`,
-			id, in.StageID, in.Title, in.AssigneeID, due, weight, in.Jira); err != nil {
+			due_date = $5, weight = $6, reference = nullif($7, ''), version = version + 1, updated_at = now() WHERE id = $1`,
+			id, in.StageID, in.Title, in.AssigneeID, due, weight, in.Reference); err != nil {
 			return err
 		}
 		detail["activity_id"], detail["item"] = idText(id), in.Title
@@ -385,7 +385,7 @@ func activityDiff(cur Activity, in ActivityInput, fromStage, toStage string) map
 		}
 	}
 	put("title", cur.Title, in.Title)
-	put("jira", cur.JiraKey, in.Jira)
+	put("reference", cur.Reference, in.Reference)
 	put("assignee_id", idText(cur.AssigneeID), idText(in.AssigneeID))
 	put("due", cur.Due.Format(time.DateOnly), in.Due)
 	if w, ok := parseWeight(in.Weight); ok {

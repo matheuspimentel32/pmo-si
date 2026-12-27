@@ -110,7 +110,7 @@ func TestEvidenceFile(t *testing.T) {
 	}
 }
 
-const header = "tipo;nome;descricao;etapa;responsavel;aprovador;prazo;peso;ticket\n"
+const header = "tipo;nome;descricao;etapa;responsavel;aprovador;prazo;peso;referencia\n"
 const projectRow = "projeto;P;Objetivo;;A@example.com;b@example.com;2027-03-31;;SEC-1\n"
 
 func TestParseImportSample(t *testing.T) {
@@ -134,13 +134,16 @@ func TestParseImport(t *testing.T) {
 	if len(errs) != 0 {
 		t.Fatal(errs)
 	}
-	if im.OwnerEmail != "a@example.com" || im.Jira != "SEC-1" || im.Details["authentication"].Text != "linha 1\nlinha 2; com separador" || !im.Details["backup"].NA {
+	if im.OwnerEmail != "a@example.com" || im.Reference != "SEC-1" || im.Details["authentication"].Text != "linha 1\nlinha 2; com separador" || !im.Details["backup"].NA {
 		t.Errorf("%+v", im)
 	}
 	if a := im.Stages[0].Activities[0]; im.Stages[0].Name != "Nova" || a.Due != "2027-01-15" || a.Weight != "1" || a.line != 7 {
 		t.Errorf("%+v", a)
 	}
-	if _, errs := ParseImport([]byte("type,name,description,stage,owner,approver,due,weight,ticket\nproject,P,O,,a@x,b@x,2027-01-01,,\n"), now6); len(errs) != 0 {
+	if _, errs := ParseImport([]byte(strings.Replace(header, "referencia", "ticket", 1)+projectRow), now6); len(errs) != 0 {
+		t.Errorf("modelo antigo, com a coluna ticket: %v", errs)
+	}
+	if _, errs := ParseImport([]byte("type,name,description,stage,owner,approver,due,weight,reference\nproject,P,O,,a@x,b@x,2027-01-01,,\n"), now6); len(errs) != 0 {
 		t.Errorf("vírgula e inglês: %v", errs)
 	}
 }
@@ -161,7 +164,7 @@ func TestParseImportErrors(t *testing.T) {
 		"sem etapa":        {header + projectRow + "atividade;A;;;c@x;;2027-01-01\n", "stage.err.name", 3},
 		"sem e-mail":       {header + projectRow + "atividade;A;;E;;;2027-01-01\n", "import.err.email_missing", 3},
 		"peso":             {header + projectRow + "atividade;A;;E;c@x;;2027-01-01;0\n", "activity.err.weight", 3},
-		"ticket":           {header + projectRow + "atividade;A;;E;c@x;;2027-01-01;1;x\n", "jira.err.key", 3},
+		"referência":       {header + projectRow + "atividade;A;;E;c@x;;2027-01-01;1;" + strings.Repeat("x", 201) + "\n", "reference.err.text", 3},
 		"aspas":            {header + projectRow + "etapa;\"A\n", "import.err.csv", 3},
 		"etapas repetidas": {big, "import.err.stage_dup", 4},
 	}

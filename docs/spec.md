@@ -58,12 +58,10 @@ Menu lateral esquerdo fixo. Em tela pequena, ele vira menu recolhível. Abas:
 - **Atividade:** título, responsável, prazo, status (A fazer, Em andamento, Bloqueada, Concluída) e peso opcional (padrão 1).
 - **Quem cria atividades:** só o responsável pelo projeto. Os membros atualizam as próprias.
 - **Dependências:** uma atividade pode ser bloqueada por outra atividade, por outro projeto ou por algo externo (área ou fornecedor).
-  - Toda dependência tem o nome de quem está com a bola.
-  - Crie uma visão "O que está travando".
+  - Toda dependência tem o nome do responsável por resolvê-la.
+  - Crie uma visão "Impedimentos".
   - Evite dependência circular (valide no servidor).
-- **Ticket do Jira é opcional**, no projeto e na atividade.
-  - Guarde só a chave (por exemplo, SEC-123).
-  - O link é montado a partir de uma URL base configurável na Administração.
+- **Referência é opcional**, no projeto e na atividade: texto livre de até 200 caracteres (número de chamado, endereço ou observação). Endereço `https://` é exibido como link. (Adendo de 2026-12-27; antes era o ticket do Jira.)
   - Sem integração automática na v1, pois ela exigiria credencial e dependência extra.
 - **Modelos de projeto:** conjuntos padrão de etapas para acelerar o cadastro. Só a partir da Fase 2.
 

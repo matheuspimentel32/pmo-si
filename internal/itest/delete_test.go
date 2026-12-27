@@ -35,7 +35,7 @@ func deleteFlow(t *testing.T, p pools, users auth.PgUsers) {
 	w.ok(w.st.AddDependency(ctx, as(w.carla), id, acts["Atividade "+secret].ID, project.DepInput{Kind: project.DepExternal, Party: "Fornecedor " + secret, Note: "Nota " + secret}))
 	w.ok(w.st.AddDependency(ctx, as(w.carla), other, oacts["Espera"].ID, project.DepInput{Kind: project.DepActivity, TargetID: acts["Atividade "+secret].ID}))
 	w.ok(w.st.RemoveActivity(ctx, as(w.carla), id, acts["Removida "+secret].ID, acts["Removida "+secret].Version, "Motivo "+secret))
-	w.ok(w.st.SetJiraKey(ctx, as(w.carla), id, "XYZ-1"))
+	w.ok(w.st.SetReference(ctx, as(w.carla), id, "XYZ-1"))
 	w.ok(w.st.Act(ctx, as(w.carla), id, project.OpComplete, project.StatusInProgress, "Concluído "+secret))
 	time.Sleep(5500 * time.Millisecond) // a fila espera 5 s para não pular transação aberta
 	for range 2 {

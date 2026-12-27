@@ -26,7 +26,6 @@ type memSettings struct {
 	mu     sync.Mutex
 	health settings.Health
 	teams  bool
-	jira   string
 	saved  settings.Template
 	saveEr error
 	siem   settings.SIEM
@@ -93,7 +92,7 @@ func TestChartOnProjectView(t *testing.T) {
 	_, body := get(t, c, e.srv.URL+"/projetos/5")
 	wantAll(t, body, `id="andamento"`, "line-done", "Realizado: <strong>9</strong>", "?grafico=burndown")
 	_, body = get(t, c, e.srv.URL+"/projetos/5?grafico=burndown")
-	wantAll(t, body, "Falta fazer: <strong>3</strong>")
+	wantAll(t, body, "Restante: <strong>3</strong>")
 }
 
 // reauth confirma a senha da sessão, como a tela /reauth.

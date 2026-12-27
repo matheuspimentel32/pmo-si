@@ -5,8 +5,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"pmo-si/internal/settings"
 )
 
 // Etapas e atividades (funcionalidade 1.4, plano F1.4): tipos, validação e regras puras.
@@ -71,7 +69,7 @@ type Activity struct {
 	Status       string
 	Weight       int
 	Version      int
-	JiraKey      string // ticket opcional (3.4)
+	Reference    string // referência opcional (8.5)
 }
 
 // Late diz se a atividade venceu sem ser concluída.
@@ -120,13 +118,13 @@ type ActivityInput struct {
 	AssigneeID int64
 	Due        string // AAAA-MM-DD
 	Weight     string // vazio = 1
-	Jira       string // chave do ticket, opcional
+	Reference  string // opcional
 }
 
 // Clean tira espaços das pontas e aplica o peso padrão.
 func (in ActivityInput) Clean() ActivityInput {
 	in.Title = strings.TrimSpace(in.Title)
-	in.Jira = strings.ToUpper(strings.TrimSpace(in.Jira))
+	in.Reference = strings.TrimSpace(in.Reference)
 	in.Due = strings.TrimSpace(in.Due)
 	in.Weight = strings.TrimSpace(in.Weight)
 	if in.Weight == "" {
@@ -163,8 +161,8 @@ func ValidateActivity(in ActivityInput, keepDue string, now time.Time) FieldErro
 	if _, ok := parseWeight(in.Weight); !ok {
 		errs["weight"] = "activity.err.weight"
 	}
-	if _, ok := settings.CleanJiraKey(in.Jira); !ok {
-		errs["jira"] = "jira.err.key"
+	if _, ok := CleanReference(in.Reference); !ok {
+		errs["reference"] = "reference.err.text"
 	}
 	return errs
 }

@@ -10,29 +10,20 @@ import (
 	"pmo-si/internal/settings"
 )
 
-// Modelos de projeto (2.4), ticket do Jira (3.4) e troca do responsável.
+// Modelos de projeto (2.4), referência (8.5) e troca do responsável.
 
-var errJiraKey = errors.New("chave do Jira inválida")
+var errReference = errors.New("referência inválida")
 
 // extrasView é o que essas funções acrescentam à ficha do projeto.
 type extrasView struct {
-	JiraBase  string
 	Templates []settings.Template // só quando o projeto ainda não tem etapas
 	CanOwner  bool
 	NewOwners []project.Person
 }
 
-// jiraView é a chave com o link, se houver endereço configurado.
-type jiraView struct{ Key, URL string }
-
-func newJiraView(base, key string) jiraView { return jiraView{key, settings.JiraLink(base, key)} }
-
 func (s *Server) loadExtras(r *http.Request, d *projectViewData) error {
 	var err error
 	if s.d.Settings != nil {
-		if d.JiraBase, err = s.d.Settings.GetJira(r.Context()); err != nil {
-			return err
-		}
 		if d.Plan.CanEdit && len(d.Plan.Stages) == 0 {
 			if d.Templates, err = s.d.Settings.Templates(r.Context(), true); err != nil {
 				return err
@@ -54,7 +45,7 @@ func (s *Server) loadExtras(r *http.Request, d *projectViewData) error {
 func (s *Server) extrasRoutes(h func(string, rbac.Permission, http.HandlerFunc)) {
 	// Quem pode é conferido no store, na transação.
 	h("POST /projetos/{id}/responsavel", rbac.ProjectView, s.ownerChange)
-	h("POST /projetos/{id}/jira", rbac.ProjectCreate, s.jiraKeyUpdate)
+	h("POST /projetos/{id}/referencia", rbac.ProjectCreate, s.referenceUpdate)
 	h("POST /projetos/{id}/modelo", rbac.ProjectCreate, s.templateApply)
 }
 
@@ -70,11 +61,11 @@ func (s *Server) ownerChange(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (s *Server) jiraKeyUpdate(w http.ResponseWriter, r *http.Request) {
-	s.planAction(w, r, "jira", planError{}, func(a project.Actor, id int64) error {
-		err := s.d.Projects.SetJiraKey(r.Context(), a, id, r.PostFormValue("key"))
+func (s *Server) referenceUpdate(w http.ResponseWriter, r *http.Request) {
+	s.planAction(w, r, "reference", planError{}, func(a project.Actor, id int64) error {
+		err := s.d.Projects.SetReference(r.Context(), a, id, r.PostFormValue("reference"))
 		if errors.Is(err, project.ErrInvalid) {
-			return errJiraKey
+			return errReference
 		}
 		return err
 	})
@@ -85,10 +76,6 @@ func (s *Server) templateApply(w http.ResponseWriter, r *http.Request) {
 	s.planAction(w, r, "template", planError{}, func(a project.Actor, id int64) error {
 		return s.d.Projects.ApplyTemplate(r.Context(), a, id, tid)
 	})
-}
-
-func (s *Server) jiraUpdate(w http.ResponseWriter, r *http.Request) {
-	s.paramSaved(w, r, s.d.Settings.SetJira(r.Context(), settingsActor(r), r.PostFormValue("base_url")), s.renderParams)
 }
 
 // --- modelos na Administração ----------------------------------------------------

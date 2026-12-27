@@ -19,8 +19,6 @@ type Settings interface {
 	SetHealth(ctx context.Context, a settings.Actor, h settings.Health) error
 	GetTeams(ctx context.Context) (bool, error)
 	SetTeams(ctx context.Context, a settings.Actor, on bool) error
-	GetJira(ctx context.Context) (string, error)
-	SetJira(ctx context.Context, a settings.Actor, base string) error
 	Templates(ctx context.Context, onlyActive bool) ([]settings.Template, error)
 	SaveTemplate(ctx context.Context, a settings.Actor, t settings.Template) error
 	GetSIEM(ctx context.Context) (settings.SIEM, error)
@@ -35,24 +33,22 @@ type paramsData struct {
 	Section string
 	Health  settings.Health
 	Teams   bool
-	Jira    string
 }
 
 const (
 	paramsPath       = "/admin/parametros"
 	healthParamsPath = paramsPath + "/saude"
 	teamsParamsPath  = paramsPath + "/teams"
-	jiraParamsPath   = paramsPath + "/jira"
 )
 
 // paramTitles são as telas de parâmetro e o título de cada uma.
-var paramTitles = map[string]string{healthParamsPath: "params.health", teamsParamsPath: "teams.title", jiraParamsPath: "jira.title"}
+var paramTitles = map[string]string{healthParamsPath: "params.health", teamsParamsPath: "teams.title"}
 
 func (s *Server) paramsRoutes() {
 	if s.d.Settings == nil {
 		return
 	}
-	for path, save := range map[string]http.HandlerFunc{healthParamsPath: s.healthUpdate, teamsParamsPath: s.teamsUpdate, jiraParamsPath: s.jiraUpdate} {
+	for path, save := range map[string]http.HandlerFunc{healthParamsPath: s.healthUpdate, teamsParamsPath: s.teamsUpdate} {
 		s.mux.Handle("GET "+path, s.authed(s.require(rbac.AdminParamsManage, s.RequireReauth(http.HandlerFunc(s.paramsForm)))))
 		s.mux.Handle("POST "+path, s.authed(s.require(rbac.AdminParamsManage, s.reauthPost(save))))
 	}
@@ -72,8 +68,6 @@ func (s *Server) renderParams(w http.ResponseWriter, r *http.Request, status int
 		d.Health, err = s.d.Settings.GetHealth(r.Context())
 	case teamsParamsPath:
 		d.Teams, err = s.d.Settings.GetTeams(r.Context())
-	case jiraParamsPath:
-		d.Jira, err = s.d.Settings.GetJira(r.Context())
 	}
 	if err != nil {
 		s.internal(w, r, err)

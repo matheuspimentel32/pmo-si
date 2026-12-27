@@ -12,7 +12,7 @@ import (
 var errSameText = errors.New("nada mudou no texto")
 
 // editActions são as ações feitas na tela Editar projeto: no erro, a pessoa volta a ela.
-var editActions = map[string]bool{"edited": true, "due": true, "owner": true, "jira": true}
+var editActions = map[string]bool{"edited": true, "due": true, "owner": true, "reference": true}
 
 // detailField é uma seção dos detalhes num formulário ou na leitura.
 type detailField struct {

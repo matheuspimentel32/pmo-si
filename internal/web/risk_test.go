@@ -85,7 +85,7 @@ func TestRiskIsShown(t *testing.T) {
 		}
 	}
 	_, body := get(t, c, e.srv.URL+"/projetos/5/exportar.csv")
-	wantAll(t, body, question+";Sim", "ou algo que não pode parar?;Não")
+	wantAll(t, body, question+";Sim", "ou serviço crítico?;Não")
 	e.proj.risk = nil
 	_, body = get(t, c, e.srv.URL+"/projetos/5/exportar.csv")
 	wantAll(t, body, question+";Não informado")

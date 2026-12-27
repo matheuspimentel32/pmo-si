@@ -163,7 +163,7 @@ func phase6Flow(t *testing.T, p pools, users auth.PgUsers) {
 	t.Run("importação", func(t *testing.T) {
 		day := project.Today(time.Now()).AddDate(0, 0, 20).Format("02/01/2006")
 		file := func(owner, approver, person string) []byte {
-			return []byte("tipo;nome;descricao;etapa;responsavel;aprovador;prazo;peso;ticket\n" +
+			return []byte("tipo;nome;descricao;etapa;responsavel;aprovador;prazo;peso;referencia\n" +
 				"projeto;F6: importado;Objetivo;;" + owner + ";" + approver + ";" + day + ";;SEC-9\n" +
 				"risco;dados;sim\nrisco;fornecedor;não\nrisco;acesso;não\ndetalhe;backup;Diário\netapa;Primeira\n" +
 				"atividade;A;;Primeira;" + person + ";;" + day + ";4;\natividade;B;;Segunda;" + person + ";;" + day + "\n")
@@ -197,7 +197,7 @@ func phase6Flow(t *testing.T, p pools, users auth.PgUsers) {
 		pr, _, err := st.Get(ctx, id)
 		w.ok(err)
 		acts := w.activities(id)
-		if pr.Status != project.StatusDraft || pr.RequesterID != w.carla || pr.JiraKey != "SEC-9" || pr.Risk.Answer("data") != "yes" || pr.Risk.Answer("access") != "no" || len(acts) != 2 || acts["A"].Weight != 4 || history(id).Action != "import" {
+		if pr.Status != project.StatusDraft || pr.RequesterID != w.carla || pr.Reference != "SEC-9" || pr.Risk.Answer("data") != "yes" || pr.Risk.Answer("access") != "no" || len(acts) != 2 || acts["A"].Weight != 4 || history(id).Action != "import" {
 			t.Errorf("importado: %+v %+v", pr, acts)
 		}
 		w.want("não pula os detalhes", st.Submit(ctx, as(w.carla), id), project.ErrDetailsMissing)

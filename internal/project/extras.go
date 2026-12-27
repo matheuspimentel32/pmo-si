@@ -8,20 +8,19 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"pmo-si/internal/identity"
-	"pmo-si/internal/settings"
 )
 
-// Modelos de projeto (2.4), chave do Jira (3.4) e troca do responsável.
+// Modelos de projeto (2.4), referência (8.5) e troca do responsável.
 
 const (
 	EvTemplateApply = "project.template_apply"
-	EvJira          = "project.jira"
+	EvReference     = "project.reference"
 	EvChangeOwner   = "project.change_owner"
 )
 
 func init() {
 	breakGlassMarked[EvTemplateApply] = true
-	breakGlassMarked[EvJira] = true
+	breakGlassMarked[EvReference] = true
 }
 
 // ErrHasStages: o modelo só entra em projeto que ainda não tem etapas.
@@ -58,25 +57,25 @@ func (s Store) ApplyTemplate(ctx context.Context, a Actor, projectID, templateID
 	})
 }
 
-// SetJiraKey muda a chave do ticket do projeto; vazia, tira.
-func (s Store) SetJiraKey(ctx context.Context, a Actor, projectID int64, key string) error {
-	key, ok := settings.CleanJiraKey(key)
+// SetReference muda a referência do projeto; vazia, tira.
+func (s Store) SetReference(ctx context.Context, a Actor, projectID int64, key string) error {
+	key, ok := CleanReference(key)
 	if !ok {
 		return ErrInvalid
 	}
-	return s.changePlan(ctx, a, projectID, EvJira, func(tx pgx.Tx, h planHistory) error {
+	return s.changePlan(ctx, a, projectID, EvReference, func(tx pgx.Tx, h planHistory) error {
 		var cur string
-		if err := tx.QueryRow(ctx, `SELECT coalesce(jira_key, '') FROM pmo.projects WHERE id = $1`, projectID).Scan(&cur); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT coalesce(reference, '') FROM pmo.projects WHERE id = $1`, projectID).Scan(&cur); err != nil {
 			return err
 		}
 		if cur == key {
 			return ErrNoChange
 		}
-		if _, err := tx.Exec(ctx, `UPDATE pmo.projects SET jira_key = nullif($2, ''), updated_at = now() WHERE id = $1`,
+		if _, err := tx.Exec(ctx, `UPDATE pmo.projects SET reference = nullif($2, ''), updated_at = now() WHERE id = $1`,
 			projectID, key); err != nil {
 			return err
 		}
-		return h.add(ctx, tx, "", map[string]string{"from_jira": cur, "to_jira": key})
+		return h.add(ctx, tx, "", map[string]string{"from_reference": cur, "to_reference": key})
 	})
 }
 

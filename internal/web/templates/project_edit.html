@@ -36,11 +36,11 @@
 </section>
 {{end}}
 {{if $d.Plan.CanEdit}}
-<section class="card form" id="jira">
-  <h2>{{t "jira.key"}}</h2>
-  <form method="post" action="/projetos/{{$p.ID}}/jira">
+<section class="card form" id="referencia">
+  <h2>{{t "reference.key"}}</h2>
+  <form method="post" action="/projetos/{{$p.ID}}/referencia">
     <input type="hidden" name="csrf" value="{{.CSRF}}">
-    <label class="field">{{t "jira.project_key"}}<input type="text" name="key" value="{{$p.JiraKey}}" maxlength="31" autocomplete="off" placeholder="SEC-123"><span class="hint">{{t "jira.key_hint"}}</span></label>
+    <label class="field">{{t "reference.key"}}<input type="text" name="reference" value="{{$p.Reference}}" maxlength="200" autocomplete="off"><span class="hint">{{t "reference.hint"}}</span></label>
     <button type="submit">{{t "plan.save"}}</button>
   </form>
 </section>

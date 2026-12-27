@@ -78,7 +78,7 @@ type Project struct {
 	Status        string
 	Archived      bool
 	CreatedAt     time.Time
-	JiraKey       string // ticket opcional (3.4)
+	Reference     string // referência opcional (8.5)
 	Risk          Risk   // respostas de risco (7.4); vazio = não informado
 	Restricted    bool   // só participantes e quem foi adicionado (8.3)
 }
@@ -209,7 +209,7 @@ func (s Store) Approvers(ctx context.Context) ([]Person, error) {
 
 const projectSelect = `SELECT p.id, p.title, p.objective, p.requester_user_id, rq.display_name,
 	p.owner_user_id, ow.display_name, p.approver_user_id, ap.display_name,
-	p.due_date, p.baseline_due_date, p.status, p.archived, p.created_at, coalesce(p.jira_key, ''),
+	p.due_date, p.baseline_due_date, p.status, p.archived, p.created_at, coalesce(p.reference, ''),
 	p.risk_data, p.risk_vendor, p.risk_access, p.restricted
 	FROM pmo.projects p
 	JOIN pmo.users rq ON rq.id = p.requester_user_id
@@ -220,7 +220,7 @@ func scanProject(row pgx.Row, p *Project) error {
 	var data, vendor, access *bool
 	err := row.Scan(&p.ID, &p.Title, &p.Objective, &p.RequesterID, &p.RequesterName,
 		&p.OwnerID, &p.OwnerName, &p.ApproverID, &p.ApproverName,
-		&p.Due, &p.Baseline, &p.Status, &p.Archived, &p.CreatedAt, &p.JiraKey, &data, &vendor, &access, &p.Restricted)
+		&p.Due, &p.Baseline, &p.Status, &p.Archived, &p.CreatedAt, &p.Reference, &data, &vendor, &access, &p.Restricted)
 	p.Risk = riskFrom(data, vendor, access)
 	return err
 }
@@ -348,7 +348,8 @@ func (h *HistoryEntry) fill(d map[string]string, names historyNames) {
 		{Field: "stage", From: d["from_stage"], To: d["to_stage"]},
 		{Field: "weight", From: d["from_weight"], To: d["to_weight"]},
 		dep,
-		{Field: "jira", From: d["from_jira"], To: d["to_jira"]},
+		{Field: "reference", From: d["from_reference"], To: d["to_reference"]},
+		{Field: "reference", From: d["from_jira"], To: d["to_jira"]}, // linhas de antes da 0021
 		{Field: "evidence", To: d["to_evidence"]},
 		{Field: "access", To: names.access},
 		{Field: "level", From: d["from_level"], To: d["to_level"], Coded: true},

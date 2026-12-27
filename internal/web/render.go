@@ -65,8 +65,7 @@ var adminMenu = []MenuGroup{
 		{Href: siemPath, Key: "siem.title", Perm: rbac.AdminSIEM}}},
 	{Key: "admin.group.projects", Items: []MenuItem{
 		{Href: templatesPath, Key: "template.title", Perm: rbac.AdminParamsManage},
-		{Href: healthParamsPath, Key: "params.health", Perm: rbac.AdminParamsManage},
-		{Href: jiraParamsPath, Key: "jira.title", Perm: rbac.AdminParamsManage}}},
+		{Href: healthParamsPath, Key: "params.health", Perm: rbac.AdminParamsManage}}},
 	{Key: "admin.group.notifications", Items: []MenuItem{
 		{Href: "/admin/alertas", Key: "notify.outbox", Perm: rbac.AdminParamsManage},
 		{Href: teamsParamsPath, Key: "teams.title", Perm: rbac.AdminParamsManage}}},
@@ -148,7 +147,7 @@ type Renderer struct {
 func NewRenderer(d Dicts) (*Renderer, error) {
 	r := &Renderer{dicts: d, sets: map[string]*template.Template{}}
 	stub := template.FuncMap{"t": func(string) string { return "" },
-		"date": func(time.Time) string { return "" }, "isodate": func(string) string { return "" }, "datetime": func(time.Time) string { return "" }, "rows": newRowsView, "jira": newJiraView, "join": strings.Join, "tform": newTemplateForm, "dfields": newDetailFields, "dopen": detailsOpen, "rfields": newRiskFields, "textfield": textField, "evidence": newEvidenceView, "evprint": newEvidencePrint, "histview": newHistoryView,
+		"date": func(time.Time) string { return "" }, "isodate": func(string) string { return "" }, "datetime": func(time.Time) string { return "" }, "rows": newRowsView, "reflink": project.ReferenceLink, "join": strings.Join, "tform": newTemplateForm, "dfields": newDetailFields, "dopen": detailsOpen, "rfields": newRiskFields, "textfield": textField, "evidence": newEvidenceView, "evprint": newEvidencePrint, "histview": newHistoryView,
 		"tl": func(string, string) string { return "" }}
 	for _, name := range pages {
 		t, err := template.New(name).Funcs(stub).ParseFS(templateFS, "templates/layout.html", "templates/"+name+".html")

@@ -9,7 +9,7 @@ import (
 	"pmo-si/internal/settings"
 )
 
-// extrasFlow cobre modelos (2.4), Jira (3.4) e troca do responsável.
+// extrasFlow cobre modelos (2.4), referência (8.5) e troca do responsável.
 func extrasFlow(t *testing.T, p pools, users auth.PgUsers) {
 	ctx := context.Background()
 	w := newWorld(t, p, users)
@@ -44,27 +44,24 @@ func extrasFlow(t *testing.T, p pools, users auth.PgUsers) {
 	}
 	w.ok(w.st.MoveStage(ctx, as(w.carla), id, pl[1].ID, pl[1].Version, true))
 
-	// Jira.
-	w.ok(w.st.SetJiraKey(ctx, as(w.carla), id, " sec-12 "))
-	w.want("igual", w.st.SetJiraKey(ctx, as(w.carla), id, "SEC-12"), project.ErrNoChange)
-	w.want("inválida", w.st.SetJiraKey(ctx, as(w.carla), id, "x"), project.ErrInvalid)
-	in := project.ActivityInput{StageID: pl[0].ID, Title: "Com ticket", AssigneeID: w.diego, Due: w.due, Jira: "sec-13"}
+	// Referência.
+	w.ok(w.st.SetReference(ctx, as(w.carla), id, " Chamado 12 "))
+	w.want("igual", w.st.SetReference(ctx, as(w.carla), id, "Chamado 12"), project.ErrNoChange)
+	w.want("inválida", w.st.SetReference(ctx, as(w.carla), id, "duas\nlinhas"), project.ErrInvalid)
+	in := project.ActivityInput{StageID: pl[0].ID, Title: "Com referência", AssigneeID: w.diego, Due: w.due, Reference: "https://chamados.example.com/13"}
 	w.ok(w.st.CreateActivity(ctx, as(w.carla), id, in))
-	act := w.activities(id)["Com ticket"]
+	act := w.activities(id)["Com referência"]
 	pr, _, err := w.st.Get(ctx, id)
 	w.ok(err)
-	if pr.JiraKey != "SEC-12" || act.JiraKey != "SEC-13" {
-		t.Errorf("chaves: %q %q", pr.JiraKey, act.JiraKey)
+	if pr.Reference != "Chamado 12" || act.Reference != "https://chamados.example.com/13" {
+		t.Errorf("chaves: %q %q", pr.Reference, act.Reference)
 	}
-	in.Jira = ""
+	in.Reference = ""
 	w.ok(w.st.UpdateActivity(ctx, as(w.carla), id, act.ID, act.Version, in))
-	if h, err := w.st.History(ctx, w.root, id); err != nil || h[len(h)-1].Changes[0] != (project.Change{Field: "jira", From: "SEC-13", To: "—"}) {
+	if h, err := w.st.History(ctx, w.root, id); err != nil || h[len(h)-1].Changes[0] != (project.Change{Field: "reference", From: "https://chamados.example.com/13", To: "—"}) {
 		t.Errorf("histórico da retirada: %v", err)
 	}
-	mustFail(t, p.app, "chave fora do formato", `UPDATE pmo.projects SET jira_key = 'javascript:x' WHERE id = $1`, id)
-	w.ok(set.SetJira(ctx, admin, "https://jira.example.com"))
-	w.want("sem mudança", set.SetJira(ctx, admin, "https://jira.example.com/"), settings.ErrNoChange)
-	mustFail(t, p.app, "endereço sem https", `UPDATE pmo.jira_settings SET base_url = 'http://x'`)
+	mustFail(t, p.app, "referência com quebra de linha", `UPDATE pmo.projects SET reference = E'a\nb' WHERE id = $1`, id)
 
 	// Troca do responsável: Carla sai, Ana (aprovadora) passa para Diego.
 	const run = project.StatusInProgress

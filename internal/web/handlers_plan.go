@@ -162,7 +162,7 @@ func planNotice(err error) (notice, int, bool) {
 		project.ErrStageNotEmpty: "stage.err.not_empty",
 		project.ErrLimit:         "activity.err.limit",
 		project.ErrHasStages:     "template.err.has_stages",
-		errJiraKey:               "jira.err.key",
+		errReference:             "reference.err.text",
 		project.ErrEvidence:      "evidence.err.missing",
 		project.ErrEvidenceFile:  "evidence.err.file",
 	} {
@@ -345,7 +345,7 @@ type activityFormData struct {
 }
 
 func activityInput(r *http.Request) project.ActivityInput {
-	in := project.ActivityInput{Title: r.PostFormValue("title"), Due: r.PostFormValue("due"), Weight: r.PostFormValue("weight"), Jira: r.PostFormValue("jira")}
+	in := project.ActivityInput{Title: r.PostFormValue("title"), Due: r.PostFormValue("due"), Weight: r.PostFormValue("weight"), Reference: r.PostFormValue("reference")}
 	in.StageID, _ = parseID(r.PostFormValue("stage_id"))
 	in.AssigneeID, _ = parseID(r.PostFormValue("assignee_id"))
 	return in.Clean()
@@ -414,7 +414,7 @@ func (s *Server) loadActivity(w http.ResponseWriter, r *http.Request) (activityF
 		return activityFormData{}, false
 	}
 	in := project.ActivityInput{StageID: a.StageID, Title: a.Title, AssigneeID: a.AssigneeID,
-		Due: a.Due.Format("2006-01-02"), Weight: strconv.Itoa(a.Weight), Jira: a.JiraKey}
+		Due: a.Due.Format("2006-01-02"), Weight: strconv.Itoa(a.Weight), Reference: a.Reference}
 	return activityFormData{Project: p, Activity: a, Stages: plan, In: in}, true
 }
 

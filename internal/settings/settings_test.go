@@ -16,32 +16,6 @@ func TestHealthValid(t *testing.T) {
 	}
 }
 
-func TestJira(t *testing.T) {
-	for in, want := range map[string]string{" sec-123 ": "SEC-123", "": "", "A2_B-9": "A2_B-9"} {
-		if got, ok := CleanJiraKey(in); !ok || got != want {
-			t.Errorf("chave %q: %q %v", in, got, ok)
-		}
-	}
-	for _, in := range []string{"SEC", "SEC-0", "S-1", "1SEC-1", "SEC-1/../x", "SEC-1\nX", "<b>-1"} {
-		if _, ok := CleanJiraKey(in); ok {
-			t.Errorf("chave %q deveria ser recusada", in)
-		}
-	}
-	for in, want := range map[string]string{"https://jira.example.com/": "https://jira.example.com", "https://x.example.com/jira": "https://x.example.com/jira", "": ""} {
-		if got, ok := CleanJiraURL(in); !ok || got != want {
-			t.Errorf("endereço %q: %q %v", in, got, ok)
-		}
-	}
-	for _, in := range []string{"http://jira.example.com", "javascript:alert(1)", "https://", "https://u:p@x.com", "https://x.com?a=1", "https://x.com/#a", "https://" + strings.Repeat("a", 200)} {
-		if _, ok := CleanJiraURL(in); ok {
-			t.Errorf("endereço %q deveria ser recusado", in)
-		}
-	}
-	if JiraLink("https://x.com", "SEC-1") != "https://x.com/browse/SEC-1" || JiraLink("", "SEC-1") != "" || JiraLink("https://x.com", "") != "" {
-		t.Error("link")
-	}
-}
-
 func TestTemplateValid(t *testing.T) {
 	st := ParseStages(" Um \r\n\r\nDois\n")
 	if len(st) != 2 || st[0] != "Um" || st[1] != "Dois" {

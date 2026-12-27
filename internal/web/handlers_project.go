@@ -39,9 +39,9 @@ type Projects interface {
 	// Healths calcula a saúde dos projetos em andamento (1.6).
 	Healths(ctx context.Context, projects []project.Project) (map[int64]project.Health, error)
 	Dependencies // dependências entre atividades (2.2)
-	// Modelos (2.4), ticket do Jira (3.4) e troca do responsável.
+	// Modelos (2.4), referência (8.5) e troca do responsável.
 	ApplyTemplate(ctx context.Context, a project.Actor, projectID, templateID int64) error
-	SetJiraKey(ctx context.Context, a project.Actor, projectID int64, key string) error
+	SetReference(ctx context.Context, a project.Actor, projectID int64, key string) error
 	ChangeOwner(ctx context.Context, a project.Actor, id int64, seen string, seenOwner, newOwner int64, reason string) error
 	// Snapshots lista os retratos diários do projeto (2.1).
 	Snapshots(ctx context.Context, projectID int64) ([]project.Snapshot, error)
@@ -136,7 +136,7 @@ var projectNotices = map[string]notice{
 	"activity_removed": {"ok", "activity.ok.removed"},
 	"activity_status":  {"ok", "activity.ok.status"},
 	"owner":            {"ok", "owner.ok"},
-	"jira":             {"ok", "jira.ok"},
+	"reference":        {"ok", "reference.ok"},
 	"template":         {"ok", "template.ok.applied"},
 	"edited":           {"ok", "project.ok.edited"},
 	"imported":         {"ok", "import.ok"},

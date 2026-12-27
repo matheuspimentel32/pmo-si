@@ -240,7 +240,7 @@ func TestIntegration(t *testing.T) {
 	t.Run("retratos e limites (2.1)", func(t *testing.T) { snapshotFlow(t, p, users) })
 	t.Run("dependências (2.2)", func(t *testing.T) { depsFlow(t, p, users) })
 	t.Run("alertas (2.3 e 3.2)", func(t *testing.T) { notifyFlow(t, p, users) })
-	t.Run("modelos, Jira e responsável (2.4 e 3.4)", func(t *testing.T) { extrasFlow(t, p, users) })
+	t.Run("modelos, referência e responsável (2.4 e 8.5)", func(t *testing.T) { extrasFlow(t, p, users) })
 	t.Run("visão geral da Administração (8.1)", func(t *testing.T) { overviewFlow(t, p, users) })
 	t.Run("trilha de auditoria (8.2)", func(t *testing.T) { auditFlow(t, p, users) })
 	t.Run("SIEM, eventos, TV e exclusão (4.1 e 4.2)", func(t *testing.T) { deleteFlow(t, p, users) })

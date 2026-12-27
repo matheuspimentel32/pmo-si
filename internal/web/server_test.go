@@ -460,7 +460,7 @@ func TestSSOMicrosoftNotConfigured(t *testing.T) {
 		t.Fatal("SSO não configurado deveria voltar ao login com evento")
 	}
 	_, page := get(t, c, e.srv.URL+"/login?m=sso")
-	if !strings.Contains(page, "SSO ainda não configurado") {
+	if !strings.Contains(page, "SSO não está configurado") {
 		t.Fatal("aviso de SSO não configurado ausente")
 	}
 }
@@ -572,7 +572,7 @@ func TestEveryTemplateRendersInBothLanguages(t *testing.T) {
 			if w.Code != 200 || !strings.Contains(body, `rel="icon"`) {
 				t.Fatalf("%s/%s não renderizou", lang, name)
 			}
-			if regexp.MustCompile(`>(menu|login|password|bg|sso|home|me|admin|error|role|construction|identity|project|approvals|status|history|subst|plan|stage|activity|mine|list|health|dash|report|params|chart|deps|notify|template|jira|events|siem|teams|ssocfg|details|risk|comments|evidence|export|import|access)\.[a-z_.]+<`).MatchString(body) {
+			if regexp.MustCompile(`>(menu|login|password|bg|sso|home|me|admin|error|role|construction|identity|project|approvals|status|history|subst|plan|stage|activity|mine|list|health|dash|report|params|chart|deps|notify|template|reference|events|siem|teams|ssocfg|details|risk|comments|evidence|export|import|access)\.[a-z_.]+<`).MatchString(body) {
 				t.Fatalf("%s/%s mostra chave sem tradução", lang, name)
 			}
 		}

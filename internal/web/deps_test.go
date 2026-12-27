@@ -49,7 +49,7 @@ const depsPath = "/projetos/5/atividades/21/dependencias"
 func TestDepsScreenByRole(t *testing.T) {
 	e, c, _ := planEnv(t, "carla.nunes@example.com") // responsável do projeto
 	_, body := get(t, c, e.srv.URL+depsPath)
-	wantAll(t, body, "Fornecedor &lt;b&gt;", `action="`+depsPath+`"`, "/31/resolver", "/31/remover", "Sem quem resolva")
+	wantAll(t, body, "Fornecedor &lt;b&gt;", `action="`+depsPath+`"`, "/31/resolver", "/31/remover", "Sem responsável: o item")
 	if strings.Contains(body, "/32/resolver") {
 		t.Error("só a externa é resolvida à mão")
 	}
@@ -64,7 +64,7 @@ func TestDepsScreenByRole(t *testing.T) {
 		t.Error("leitor só vê")
 	}
 	_, body = get(t, c, e.srv.URL+"/projetos/5")
-	wantAll(t, body, "Esperando", "Com a bola: Fornecedor &lt;b&gt;")
+	wantAll(t, body, "Depende de", "Responsável: Fornecedor &lt;b&gt;")
 	if strings.Contains(body, "Pronta") {
 		t.Error("dependência resolvida não aparece como espera na ficha")
 	}
@@ -101,5 +101,5 @@ func TestDepsActions(t *testing.T) {
 func TestBlockedList(t *testing.T) {
 	e, c, _ := planEnv(t, "fabio.lins@example.com")
 	_, body := get(t, c, e.srv.URL+"/travando")
-	wantAll(t, body, "Listar &lt;i&gt;", "Fornecedor &lt;b&gt;", "Alguém de fora", "Sem quem resolva")
+	wantAll(t, body, "Listar &lt;i&gt;", "Fornecedor &lt;b&gt;", "Área ou fornecedor externo", "Sem responsável: o item")
 }

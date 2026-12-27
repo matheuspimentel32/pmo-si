@@ -35,10 +35,10 @@
       <span class="hint">{{t "activity.weight_hint"}}</span>
       {{with index $d.Errors "weight"}}<span class="field-error">{{t .}}</span>{{end}}
     </label>
-    <label class="field">{{t "jira.key"}}
-      <input type="text" name="jira" value="{{$in.Jira}}" maxlength="31" autocomplete="off" placeholder="SEC-123">
-      <span class="hint">{{t "jira.key_hint"}}</span>
-      {{with index $d.Errors "jira"}}<span class="field-error">{{t .}}</span>{{end}}
+    <label class="field">{{t "reference.key"}}
+      <input type="text" name="reference" value="{{$in.Reference}}" maxlength="200" autocomplete="off">
+      <span class="hint">{{t "reference.hint"}}</span>
+      {{with index $d.Errors "reference"}}<span class="field-error">{{t .}}</span>{{end}}
     </label>
     <button type="submit">{{t "plan.save"}}</button>
   </form>

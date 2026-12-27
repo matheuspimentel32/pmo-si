@@ -20,7 +20,7 @@
     <dt>{{t "project.owner"}}</dt><dd>{{$im.Owner}}</dd>
     <dt>{{t "project.approver"}}</dt><dd>{{$im.Approver}}</dd>
     <dt>{{t "project.due"}}</dt><dd>{{isodate $im.Due}}</dd>
-    {{with $im.Jira}}<dt>{{t "jira.key"}}</dt><dd>{{.}}</dd>{{end}}
+    {{with $im.Reference}}<dt>{{t "reference.key"}}</dt><dd>{{.}}</dd>{{end}}
   </dl>
   <h2>{{t "risk.title"}}</h2>
   {{template "risk_list" $im.Risk}}
@@ -29,7 +29,7 @@
   <h2>{{t "plan.title"}} ({{$d.Tasks}})</h2>
   {{range $im.Stages}}<h3>{{.Name}}</h3>
   <ul class="rows">{{range .Activities}}
-    <li><span>{{.Title}}</span><span class="muted">{{.Person}} · {{isodate .Due}} · {{t "activity.weight"}}: {{.Weight}}{{with .Jira}} · {{.}}{{end}}</span></li>{{else}}<li class="muted">{{t "stage.empty"}}</li>{{end}}
+    <li><span>{{.Title}}</span><span class="muted">{{.Person}} · {{isodate .Due}} · {{t "activity.weight"}}: {{.Weight}}{{with .Reference}} · {{.}}{{end}}</span></li>{{else}}<li class="muted">{{t "stage.empty"}}</li>{{end}}
   </ul>{{else}}<p class="muted">{{t "plan.none"}}</p>{{end}}
   <form class="actions" method="post" enctype="multipart/form-data" action="/projetos/importar">
     <input type="hidden" name="csrf" value="{{.CSRF}}">

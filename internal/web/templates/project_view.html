@@ -38,7 +38,7 @@
     <dt>{{t "project.due"}}</dt><dd>{{date $p.Due}}</dd>
     {{with $p.Baseline}}<dt>{{t "project.baseline"}}</dt><dd>{{date .}}</dd>
     <dt>{{t "project.slip"}}</dt><dd>{{$s := $p.Slip}}{{if gt $s 0}}<strong>+{{$s}} {{t "project.slip.days"}}</strong>{{else if lt $s 0}}{{$s}} {{t "project.slip.days"}}{{else}}{{t "project.slip.on_time"}}{{end}}</dd>{{end}}
-    {{if $p.JiraKey}}<dt>{{t "jira.key"}}</dt><dd>{{template "jira" (jira $d.JiraBase $p.JiraKey)}}</dd>{{end}}
+    {{if $p.Reference}}<dt>{{t "reference.key"}}</dt><dd>{{template "reference" $p.Reference}}</dd>{{end}}
   </dl>
 </section>
 <section class="card" id="acesso">
@@ -84,7 +84,7 @@
           <span><span class="badge{{if eq .Activity.Status "blocked"}} warn{{end}}">{{t (printf "activity.status.%s" .Activity.Status)}}</span>
             {{if .Late}}<span class="badge late">{{t "activity.late"}}</span>{{end}}
             {{if .AfterDue}}<span class="badge warn">{{t "activity.after_due"}}</span>{{end}}</span>
-          <span class="muted">{{.AssigneeName}} · {{date .Due}}{{if gt .Weight 1}} · {{t "activity.weight"}}: {{.Weight}}{{end}}{{if .JiraKey}} · {{template "jira" (jira $d.JiraBase .JiraKey)}}{{end}}</span>
+          <span class="muted">{{.AssigneeName}} · {{date .Due}}{{if gt .Weight 1}} · {{t "activity.weight"}}: {{.Weight}}{{end}}{{if .Reference}} · {{template "reference" .Reference}}{{end}}</span>
           {{range .Waiting}}<span><span class="badge warn">{{t "deps.waiting_for"}}</span> {{if .Hidden}}{{t "access.value.hidden"}}{{else}}{{.Target}} · {{t "deps.ball"}}: {{if eq .State "orphan"}}{{t "deps.state.orphan"}}{{else}}{{.Ball}}{{end}}{{end}}</span>{{end}}
           {{range .Evidence}}{{template "evidence" (evidence $p.ID .)}}{{else}}{{if eq .Activity.Status "done"}}<span class="muted">{{t "evidence.none"}}</span>{{end}}{{end}}
         </div>
@@ -140,11 +140,11 @@
 </section>
 {{end}}
 {{if and $d.Plan.CanEdit $d.CanEdit}}
-<section class="card form" id="jira">
-  <h2>{{t "jira.key"}}</h2>
-  <form method="post" action="/projetos/{{$p.ID}}/jira">
+<section class="card form" id="referencia">
+  <h2>{{t "reference.key"}}</h2>
+  <form method="post" action="/projetos/{{$p.ID}}/referencia">
     <input type="hidden" name="csrf" value="{{.CSRF}}">
-    <label class="field">{{t "jira.project_key"}}<input type="text" name="key" value="{{$p.JiraKey}}" maxlength="31" autocomplete="off" placeholder="SEC-123"><span class="hint">{{t "jira.key_hint"}}</span></label>
+    <label class="field">{{t "reference.key"}}<input type="text" name="reference" value="{{$p.Reference}}" maxlength="200" autocomplete="off"><span class="hint">{{t "reference.hint"}}</span></label>
     <button type="submit">{{t "plan.save"}}</button>
   </form>
 </section>

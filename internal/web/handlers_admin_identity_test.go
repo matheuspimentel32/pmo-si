@@ -280,7 +280,7 @@ func TestIdentityDeniedRulesShowMessage(t *testing.T) {
 	}{
 		identity.ErrLastAdmin:   {http.StatusConflict, "nenhum usuário ativo com o papel Administrador"},
 		identity.ErrSelfLockout: {http.StatusConflict, "próprio acesso de administrador"},
-		identity.ErrBreakGlass:  {http.StatusForbidden, "conta root não é alterada"},
+		identity.ErrBreakGlass:  {http.StatusForbidden, "conta root não pode ser alterada"},
 		identity.ErrDuplicate:   {http.StatusConflict, "Já existe"},
 		identity.ErrSelfAssign:  {http.StatusForbidden, "alterar o próprio acesso está desligado"},
 	}
@@ -420,7 +420,7 @@ func TestIdentityDeleteUser(t *testing.T) {
 	e, c, tok := adminEnv(t)
 	u := e.srv.URL + "/admin/usuarios/3/excluir"
 	_, body := get(t, c, e.srv.URL+"/admin/usuarios/3")
-	wantAll(t, body, `action="/admin/usuarios/3/excluir"`, "Os logs continuam")
+	wantAll(t, body, `action="/admin/usuarios/3/excluir"`, "Os registros são mantidos")
 	if _, body := get(t, c, e.srv.URL+"/admin/usuarios/9"); strings.Contains(body, "/excluir") {
 		t.Error("o root não pode ser excluído pela tela")
 	}
@@ -433,14 +433,14 @@ func TestIdentityDeleteUser(t *testing.T) {
 	}
 	form := url.Values{"csrf": {tok}, "confirm": {"1"}}
 	e.ident.nextErr = identity.ErrOpenDuties
-	if resp, body := post(t, c, u, form); resp.StatusCode != http.StatusConflict || !strings.Contains(body, "Passe para outra pessoa") {
+	if resp, body := post(t, c, u, form); resp.StatusCode != http.StatusConflict || !strings.Contains(body, "Transfira as responsabilidades") {
 		t.Errorf("com trabalho aberto: %d", resp.StatusCode)
 	}
 	post(t, c, u, form)
 	if call, n := e.ident.last(); n != before+2 || call.Op != "delete_user" || call.ID != 3 || call.Actor.ID != 6 {
 		t.Errorf("exclusão: %+v (%d)", call, n)
 	}
-	if _, body := get(t, c, e.srv.URL+"/admin/usuarios?m=deleted"); !strings.Contains(body, "Os logs foram mantidos") {
+	if _, body := get(t, c, e.srv.URL+"/admin/usuarios?m=deleted"); !strings.Contains(body, "Os registros foram mantidos") {
 		t.Error("faltou o aviso")
 	}
 	tok = e.login(t, c, "carla.nunes@example.com")

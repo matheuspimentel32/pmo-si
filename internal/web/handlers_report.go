@@ -87,10 +87,10 @@ func (s *Server) projectsCSV(w http.ResponseWriter, r *http.Request) {
 		}
 		visibility := s.r.dicts.T(lang, "access.value."+visibilityKey(p.Restricted))
 		rows = append(rows, []string{safeCell(p.Title), s.r.dicts.T(lang, "status."+p.Status), health,
-			safeCell(p.RequesterName), safeCell(p.OwnerName), safeCell(p.ApproverName), formatDate(lang, p.Due), baseline, slip, p.JiraKey, visibility})
+			safeCell(p.RequesterName), safeCell(p.OwnerName), safeCell(p.ApproverName), formatDate(lang, p.Due), baseline, slip, p.Reference, visibility})
 	}
 	s.sendCSV(w, r, "projetos", []string{"project.title_field", "list.status", "health.title", "project.requester", "project.owner",
-		"project.approver", "project.due", "project.baseline", "report.slip_days", "jira.key", "access.visibility"}, rows, d.Limit)
+		"project.approver", "project.due", "project.baseline", "report.slip_days", "reference.key", "access.visibility"}, rows, d.Limit)
 }
 
 func (s *Server) activitiesCSV(w http.ResponseWriter, r *http.Request) {
@@ -107,10 +107,10 @@ func (s *Server) activitiesCSV(w http.ResponseWriter, r *http.Request) {
 			late = s.r.dicts.T(lang, "report.yes")
 		}
 		rows = append(rows, []string{safeCell(a.ProjectTitle), s.r.dicts.T(lang, "status."+a.ProjectStatus), safeCell(a.Title),
-			safeCell(a.AssigneeName), formatDate(lang, a.Due), s.r.dicts.T(lang, "activity.status."+a.Status), late, strconv.Itoa(a.Weight), a.JiraKey})
+			safeCell(a.AssigneeName), formatDate(lang, a.Due), s.r.dicts.T(lang, "activity.status."+a.Status), late, strconv.Itoa(a.Weight), a.Reference})
 	}
 	s.sendCSV(w, r, "atividades", []string{"report.project", "report.project_status", "report.activity", "project.owner",
-		"activity.due", "list.status", "activity.late", "activity.weight", "jira.key"}, rows, len(items) >= project.MaxReport)
+		"activity.due", "list.status", "activity.late", "activity.weight", "reference.key"}, rows, len(items) >= project.MaxReport)
 }
 
 // csvLink é o endereço do relatório com os mesmos filtros da lista.

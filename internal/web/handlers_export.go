@@ -32,7 +32,6 @@ type exportData struct {
 	Total, Done int
 	History     []project.HistoryEntry
 	Comments    []project.Comment
-	JiraBase    string
 	Access      []project.AccessEntry
 	At          time.Time
 	By          string
@@ -66,11 +65,6 @@ func (s *Server) loadExport(r *http.Request, p project.Project) (exportData, err
 	}
 	if d.Comments, err = s.d.Projects.Comments(ctx, p.ID, 0); err != nil {
 		return d, err
-	}
-	if s.d.Settings != nil {
-		if d.JiraBase, err = s.d.Settings.GetJira(ctx); err != nil {
-			return d, err
-		}
 	}
 	if d.Access, err = s.d.Projects.Access(ctx, p.ID); err != nil {
 		return d, err
@@ -151,7 +145,7 @@ func exportRows(t func(string) string, lang string, d exportData) [][]string {
 		add(info, "", "project.baseline", formatDate(lang, *p.Baseline))
 		add(info, "", "report.slip_days", strconv.Itoa(p.Slip()))
 	}
-	add(info, "", "jira.key", p.JiraKey)
+	add(info, "", "reference.key", p.Reference)
 	add(info, "", "access.visibility", t("access.value."+visibilityKey(p.Restricted)))
 	for _, e := range d.Access {
 		add("access.title", e.Name, "access.level", t("access.value."+e.Level))
@@ -212,7 +206,7 @@ func exportActivityRows(t func(string) string, lang, stage string, a exportActiv
 		put("activity.late", t("report.yes"))
 	}
 	put("activity.weight", strconv.Itoa(a.Weight))
-	put("jira.key", a.JiraKey)
+	put("reference.key", a.Reference)
 	for _, dep := range a.Deps {
 		if dep.Hidden {
 			put("deps.waiting_for", t("access.value.hidden")+" · "+t("deps.state."+dep.State))
