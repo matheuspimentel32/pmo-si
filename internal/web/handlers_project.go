@@ -119,6 +119,7 @@ var projectNotices = map[string]notice{
 	"approve":   {"ok", "approvals.ok.approve"},
 	"reject":    {"ok", "approvals.ok.reject"},
 	"cancel":    {"ok", "approvals.ok.cancel"},
+	"return":    {"ok", "approvals.ok.return"},
 	"saved":     {"ok", "identity.ok.saved"},
 	"nochange":  {"ok", "identity.ok.nochange"},
 	"pause":     {"ok", "project.ok.pause"},
@@ -210,6 +211,7 @@ type projectFormData struct {
 	Approvers []project.Person
 	Errors    project.FieldErrors
 	Drafts    []project.Project
+	Returned  *project.HistoryEntry // devolução ainda não reenviada (F10)
 	MinDue    string
 	MaxDue    string
 }
@@ -270,6 +272,13 @@ func (s *Server) fillForm(r *http.Request, f *projectFormData) error {
 		if f.Drafts, err = s.d.Projects.Drafts(r.Context(), principal(r).UserID); err != nil {
 			return err
 		}
+	}
+	if !f.New {
+		hist, err := s.d.Projects.History(r.Context(), projectActor(r), f.ID)
+		if err != nil {
+			return err
+		}
+		f.Returned = project.Returned(hist)
 	}
 	today := project.Today(s.d.Now())
 	f.MinDue, f.MaxDue = today.Format("2006-01-02"), today.AddDate(5, 0, 0).Format("2006-01-02")
@@ -437,6 +446,7 @@ type projectViewData struct {
 	extrasView
 	commentsView
 	History   []project.HistoryEntry
+	Returned  *project.HistoryEntry // rascunho devolvido para correção (F10)
 	CanEdit   bool
 	Editing   bool               // tela Editar projeto, em vez da ficha (6.1)
 	In        *project.EditInput // texto na tela de edição: o digitado ou o gravado
@@ -445,7 +455,7 @@ type projectViewData struct {
 	Details   project.Details
 	Access    []project.AccessEntry // quem foi adicionado (8.3)
 	CanAccess bool
-	Decide    bool // aprovar, reprovar ou cancelar na ficha (6.1)
+	Decide    bool // aprovar, devolver, reprovar ou cancelar na ficha (6.1)
 	Pencil    bool // há algo que a pessoa pode editar
 	Reason    string
 	Due       string          // novo prazo digitado, devolvido no erro
@@ -478,6 +488,9 @@ func (s *Server) renderProjectView(w http.ResponseWriter, r *http.Request, statu
 		return
 	}
 	d.Project, d.History, d.CanEdit, d.Ops, d.CanDue = p, hist, canEditDraft(r, p), ops, ops[string(project.OpChangeDue)]
+	if p.Status == project.StatusDraft {
+		d.Returned = project.Returned(hist)
+	}
 	d.Decide, d.CanAccess = ops[project.AllowDecide], ops[project.AllowAccess]
 	if d.Access, err = s.d.Projects.Access(r.Context(), p.ID); err != nil {
 		s.internal(w, r, err)
@@ -693,7 +706,7 @@ func (s *Server) approvalDecide(w http.ResponseWriter, r *http.Request) {
 		fail(status, n)
 		return
 	}
-	if onView {
+	if onView && dec != string(project.Return) { // devolvido, o substituto não abre mais a ficha
 		http.Redirect(w, r, projectPath(id)+"?m="+dec, http.StatusSeeOther)
 		return
 	}

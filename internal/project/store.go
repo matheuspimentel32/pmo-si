@@ -27,6 +27,7 @@ const (
 	EvApprove          = "project.approve"
 	EvReject           = "project.reject"
 	EvCancel           = "project.cancel"
+	EvReturn           = "project.return"
 	EvSubstituteSet    = "identity.substitute.set"
 	EvSubstituteRemove = "identity.substitute.remove"
 	EvChangeDue        = "project.change_due"
@@ -39,7 +40,7 @@ func opEvent(op Op) string { return "project." + string(op) }
 
 var securityOnSuccess = map[string]bool{
 	EvApprove: true, EvReject: true, EvCancel: true, EvSubstituteSet: true, EvSubstituteRemove: true,
-	EvChangeOwner: true,
+	EvChangeOwner: true, EvReturn: true,
 }
 
 // Ações do histórico do projeto.
@@ -51,10 +52,11 @@ const (
 	ActApprove     = "approve"
 	ActReject      = "reject"
 	ActCancel      = "cancel"
+	ActReturn      = "return"
 	ActSeed        = "seed"
 )
 
-var decisionEvent = map[Decision]string{Approve: EvApprove, Reject: EvReject, Cancel: EvCancel}
+var decisionEvent = map[Decision]string{Approve: EvApprove, Reject: EvReject, Cancel: EvCancel, Return: EvReturn}
 
 // Person é um usuário numa lista de escolha.
 type Person struct {
@@ -364,6 +366,19 @@ func (h *HistoryEntry) fill(d map[string]string, names historyNames) {
 	}
 }
 
+// Returned devolve a última devolução do rascunho que ainda não foi reenviado (nil = não foi devolvido).
+func Returned(hist []HistoryEntry) *HistoryEntry {
+	for i := len(hist) - 1; i >= 0; i-- {
+		switch hist[i].Action {
+		case ActReturn:
+			return &hist[i]
+		case ActSubmit:
+			return nil
+		}
+	}
+	return nil
+}
+
 // canHaveSubstitute é a SD5 (ajuste do plano F4.3 §5): aceita substituto quem pode aprovar agora ou é o
 // aprovador indicado num pedido aguardando, para o administrador destravar o pedido de quem perdeu o acesso.
 func canHaveSubstitute(userExpr string) string {
@@ -535,7 +550,7 @@ func (s Store) CancelDraft(ctx context.Context, a Actor, id int64, reason string
 
 // --- gravação: decisão -------------------------------------------------------
 
-// Decide aprova, reprova ou cancela um pedido, sempre com motivo (spec §5, S6).
+// Decide aprova, reprova, cancela ou devolve um pedido para correção, sempre com motivo (spec §5, S6).
 // Ao aprovar, o prazo final vira a linha de base.
 func (s Store) Decide(ctx context.Context, a Actor, id int64, dec Decision, reason string) error {
 	to, ok := dec.target()

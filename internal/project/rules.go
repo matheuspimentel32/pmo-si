@@ -26,6 +26,7 @@ const (
 	Approve Decision = "approve"
 	Reject  Decision = "reject"
 	Cancel  Decision = "cancel"
+	Return  Decision = "return" // devolver para correção (F10): volta a rascunho
 )
 
 // target devolve o status depois da decisão; ok = false para decisão desconhecida.
@@ -37,6 +38,8 @@ func (d Decision) target() (string, bool) {
 		return StatusRejected, true
 	case Cancel:
 		return StatusCancelled, true
+	case Return:
+		return StatusDraft, true
 	}
 	return "", false
 }

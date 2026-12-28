@@ -1036,5 +1036,12 @@
   "event.identity.local_users.block": "Usuários com senha do sistema bloqueados pelo login da Microsoft",
   "event.identity.local_users.release": "Usuários com senha do sistema liberados",
   "events.d.count": "Quantidade",
-  "events.d.user_ids": "Números dos usuários"
+  "events.d.user_ids": "Números dos usuários",
+  "approvals.return": "Devolver para correção",
+  "approvals.ok.return": "Projeto devolvido para correção. Quem o cadastrou pode corrigir e reenviar.",
+  "project.returned": "Projeto devolvido para correção.",
+  "project.returned_hint": "Quem cadastrou o projeto corrige o rascunho e o envia novamente.",
+  "history.return": "Devolvido para correção",
+  "event.project.return": "Projeto devolvido para correção",
+  "notify.event.decision_return": "Projeto devolvido para correção"
 }

@@ -102,7 +102,7 @@ func TestDraftAccess(t *testing.T) {
 		t.Error("outra pessoa não mexe no rascunho")
 	}
 	if err := draftAccess(Actor{ID: 3}, 3, StatusPending); !errors.Is(err, ErrStatus) {
-		t.Error("enviado não volta a rascunho (S5)")
+		t.Error("enviado não se edita: antes precisa ser devolvido ou retirado (S5, F10)")
 	}
 	if err := draftAccess(Actor{ID: 9, BreakGlass: true}, 3, StatusDraft); err != nil {
 		t.Errorf("root mexe em tudo (D1.1): %v", err)
@@ -136,8 +136,24 @@ func TestCheckDecisionSD2(t *testing.T) {
 	}
 }
 
+func TestReturned(t *testing.T) {
+	h := func(actions ...string) []HistoryEntry {
+		var out []HistoryEntry
+		for _, a := range actions {
+			out = append(out, HistoryEntry{Action: a, Reason: "motivo de " + a})
+		}
+		return out
+	}
+	if Returned(nil) != nil || Returned(h(ActCreate, ActSubmit)) != nil || Returned(h(ActSubmit, ActReturn, ActUpdate, ActSubmit)) != nil {
+		t.Error("sem devolução em aberto")
+	}
+	if got := Returned(h(ActSubmit, ActReturn, ActUpdate)); got == nil || got.Reason != "motivo de return" {
+		t.Errorf("devolução em aberto: %+v", got)
+	}
+}
+
 func TestDecisionTargets(t *testing.T) {
-	want := map[Decision]string{Approve: StatusInProgress, Reject: StatusRejected, Cancel: StatusCancelled}
+	want := map[Decision]string{Approve: StatusInProgress, Reject: StatusRejected, Cancel: StatusCancelled, Return: StatusDraft}
 	for d, st := range want {
 		if got, ok := d.target(); !ok || got != st {
 			t.Errorf("%s → %s, esperado %s", d, got, st)

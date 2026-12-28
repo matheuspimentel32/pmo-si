@@ -33,9 +33,10 @@ type memProjects struct {
 	lastFilter project.ListFilter
 	file       *project.File // último arquivo recebido por SetActivityStatus (6.3)
 	details    project.Details
-	risk       project.Risk // respostas do projeto 5
-	mineUsers  []int64      // usuários consultados por MyActivities (1.5)
-	restricted bool         // projeto 5 restrito (8.3)
+	risk       project.Risk           // respostas do projeto 5
+	mineUsers  []int64                // usuários consultados por MyActivities (1.5)
+	restricted bool                   // projeto 5 restrito (8.3)
+	history    []project.HistoryEntry // substitui sampleHistory
 }
 
 func samplePeople() []project.Person {
@@ -132,6 +133,9 @@ func (m *memProjects) RemoveComment(_ context.Context, a project.Actor, id, item
 	return m.record(projCall{Op: "comment_remove", Actor: a, ID: id, Arg: strconv.FormatInt(item, 10)})
 }
 func (m *memProjects) History(context.Context, project.Actor, int64) ([]project.HistoryEntry, error) {
+	if m.history != nil {
+		return m.history, nil
+	}
 	return sampleHistory(), nil
 }
 func (m *memProjects) Create(_ context.Context, a project.Actor, in project.Input, submit bool) (int64, error) {
@@ -372,7 +376,7 @@ func TestApprovalDecide(t *testing.T) {
 	e := newEnv(t)
 	c := e.client(t)
 	tok := e.login(t, c, "ana.prado@example.com")
-	for _, dec := range []string{"approve", "reject", "cancel"} {
+	for _, dec := range []string{"approve", "reject", "cancel", "return"} {
 		resp, _ := post(t, c, e.srv.URL+"/aprovacoes/5", url.Values{"csrf": {tok}, "decision": {dec}, "reason": {"Motivo " + dec}})
 		if resp.StatusCode != http.StatusSeeOther || resp.Header.Get("Location") != "/aprovacoes?m="+dec {
 			t.Fatalf("%s: %d %s", dec, resp.StatusCode, resp.Header.Get("Location"))
@@ -380,6 +384,33 @@ func TestApprovalDecide(t *testing.T) {
 		if call, _ := e.proj.last(); call.Op != "decide:"+dec || call.ID != 5 || call.Actor.ID != 1 || call.Arg != "Motivo "+dec {
 			t.Fatalf("%s: chamada inesperada %+v", dec, call)
 		}
+	}
+}
+
+// Devolução (F10): da ficha, volta sempre para Aprovações; o motivo aparece na ficha e na edição do rascunho.
+func TestReturnForChanges(t *testing.T) {
+	e := newEnv(t)
+	e.proj.status = project.StatusPending
+	c := e.client(t)
+	tok := e.login(t, c, "ana.prado@example.com")
+	_, body := get(t, c, e.srv.URL+"/projetos/5")
+	wantAll(t, body, `name="decision" value="return"`)
+	resp, _ := post(t, c, e.srv.URL+"/aprovacoes/5", url.Values{"csrf": {tok}, "decision": {"return"}, "reason": {"Falta o prazo"}, "from": {"ficha"}})
+	if resp.StatusCode != http.StatusSeeOther || resp.Header.Get("Location") != "/aprovacoes?m=return" {
+		t.Fatalf("devolver: %d %s", resp.StatusCode, resp.Header.Get("Location"))
+	}
+	e.proj.status = project.StatusDraft
+	e.proj.history = []project.HistoryEntry{{Action: project.ActReturn, ActorName: "Ana Prado", Reason: "Falta <b>prazo",
+		From: project.StatusPending, To: project.StatusDraft}}
+	c2 := e.client(t)
+	e.login(t, c2, "carla.nunes@example.com")
+	for _, path := range []string{"/projetos/5", "/projetos/5/editar"} {
+		_, body := get(t, c2, e.srv.URL+path)
+		wantAll(t, body, "Projeto devolvido para correção.", "Falta &lt;b&gt;prazo")
+	}
+	e.proj.history = append(e.proj.history, project.HistoryEntry{Action: project.ActSubmit})
+	if _, body := get(t, c2, e.srv.URL+"/projetos/5"); strings.Contains(body, "Projeto devolvido para correção.") {
+		t.Error("reenviado, o aviso some")
 	}
 }
 

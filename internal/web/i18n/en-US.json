@@ -1036,5 +1036,12 @@
   "event.identity.local_users.block": "Users with a system password blocked by Microsoft sign-in",
   "event.identity.local_users.release": "Users with a system password allowed again",
   "events.d.count": "Count",
-  "events.d.user_ids": "User numbers"
+  "events.d.user_ids": "User numbers",
+  "approvals.return": "Return for changes",
+  "approvals.ok.return": "Project returned for changes. The person who registered it can correct and resubmit it.",
+  "project.returned": "Project returned for changes.",
+  "project.returned_hint": "The person who registered the project corrects the draft and submits it again.",
+  "history.return": "Returned for changes",
+  "event.project.return": "Project returned for changes",
+  "notify.event.decision_return": "Project returned for changes"
 }

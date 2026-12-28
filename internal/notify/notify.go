@@ -161,7 +161,7 @@ items AS (
 	UNION ALL
 	SELECT pe.id, 4, 'decision_' || h.action, h.project_id, 0
 	FROM people pe JOIN pmo.projects p ON p.requester_user_id = pe.id
-	JOIN pmo.project_history h ON h.project_id = p.id AND h.from_status = 'pending_approval' AND h.action IN ('approve', 'reject', 'cancel')
+	JOIN pmo.project_history h ON h.project_id = p.id AND h.from_status = 'pending_approval' AND h.action IN ('approve', 'reject', 'cancel', 'return')
 	WHERE h.occurred_at > pe.since
 	UNION ALL
 	SELECT pe.id, 5, 'stalled', p.id, 0

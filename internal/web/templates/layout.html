@@ -73,6 +73,9 @@
       </details>{{end}}</span>
       <span class="muted">{{.ActorName}} · {{datetime .At}}</span></li>{{else}}<li class="muted">{{t "me.none"}}</li>{{end}}
   </ul>{{end}}
+{{define "returned"}}{{with .}}<div class="alert warn" role="status"><strong>{{t "project.returned"}}</strong> {{t "project.returned_hint"}}
+  <span class="text block">{{t "history.reason"}}: {{.Reason}}</span>
+  <span class="muted">{{.ActorName}} · {{datetime .At}}</span></div>{{end}}{{end}}
 {{define "access_choice"}}<fieldset class="choices"><legend>{{t "access.visibility"}}</legend>
       <label class="choice"><input type="radio" name="visibility" value="open"{{if not .}} checked{{end}} required> {{t "access.value.open"}}</label>
       <p class="hint">{{t "access.open_hint"}}</p>

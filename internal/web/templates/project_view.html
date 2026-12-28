@@ -5,6 +5,7 @@
     <a class="button secondary" href="/projetos/{{$p.ID}}/exportar">{{t "export.button"}}</a></div>
 </div>
 {{with $d.Notice}}<div class="alert {{.Class}}" role="status">{{t .Key}}</div>{{end}}
+{{template "returned" $d.Returned}}
 {{if $d.Decide}}
 <section class="card form" id="decisao">
   <h2>{{t "project.decide"}}</h2>
@@ -17,6 +18,7 @@
     </label>
     <div class="actions">
       <button type="submit" name="decision" value="approve">{{t "approvals.approve"}}</button>
+      <button type="submit" name="decision" value="return" class="secondary">{{t "approvals.return"}}</button>
       <button type="submit" name="decision" value="reject" class="secondary">{{t "approvals.reject"}}</button>
       <button type="submit" name="decision" value="cancel" class="danger">{{t "approvals.cancel"}}</button>
     </div>

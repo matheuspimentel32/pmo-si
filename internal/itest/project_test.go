@@ -110,7 +110,7 @@ func projectFlow(t *testing.T, p pools, users auth.PgUsers) {
 			t.Errorf("enviar de novo: %v", err)
 		}
 		if err := st.CancelDraft(ctx, as(carla), id, "Não precisa mais"); !errors.Is(err, project.ErrStatus) {
-			t.Errorf("S5: enviado não volta a rascunho: %v", err)
+			t.Errorf("S5: enviado não se edita: %v", err)
 		}
 		if n := count(t, p.app, `SELECT count(*) FROM pmo.project_history WHERE project_id = $1`, id); n != 3 {
 			t.Errorf("histórico create+update+submit: %d", n)
@@ -271,7 +271,8 @@ func projectFlow(t *testing.T, p pools, users auth.PgUsers) {
 			VALUES ('x', 'x', $1, $2, $1, current_date)`, carla, diego)
 		mustFail(t, p.mig, "SoD no UPDATE", `UPDATE pmo.projects SET approver_user_id = owner_user_id WHERE status = 'draft'`)
 		mustFail(t, p.mig, "reprovado → em andamento", `UPDATE pmo.projects SET status = 'in_progress', baseline_due_date = due_date WHERE status = 'rejected'`)
-		mustFail(t, p.mig, "aguardando → rascunho", `UPDATE pmo.projects SET status = 'draft' WHERE status = 'pending_approval'`)
+		mustFail(t, p.mig, "reprovado → rascunho", `UPDATE pmo.projects SET status = 'draft' WHERE status = 'rejected'`) // só aguardando volta (F10)
+		mustFail(t, p.mig, "em andamento → rascunho", `UPDATE pmo.projects SET status = 'draft', baseline_due_date = NULL WHERE status = 'in_progress'`)
 		mustFail(t, p.mig, "linha de base antes da aprovação", `UPDATE pmo.projects SET baseline_due_date = due_date WHERE status = 'pending_approval'`)
 		mustFail(t, p.mig, "aprovado sem linha de base", `UPDATE pmo.projects SET status = 'in_progress' WHERE status = 'pending_approval'`)
 		mustFail(t, p.mig, "linha de base muda", `UPDATE pmo.projects SET baseline_due_date = baseline_due_date + 1 WHERE baseline_due_date IS NOT NULL`)
