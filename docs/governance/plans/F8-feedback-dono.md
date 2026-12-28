@@ -1,6 +1,6 @@
 # F8: retorno do dono depois do teste (2026-12-27)
 
-G1 e G3 aprovados **antecipadamente** pelo dono em 2026-12-27, antes de ler este plano e o SQL, com as seis entregas na mesma sessão. O G4 continua com o dono.
+G1 e G3 aprovados **antecipadamente** pelo dono em 2026-12-27, antes de ler este plano e o SQL, com as seis entregas na mesma sessão. **G4 aprovado pelo dono em 2026-12-28.**
 
 ## Decisões do dono
 1. Cada projeto é **aberto** a todos ou **restrito**. Quem cadastra define; o aprovador confere e pode mudar. Depois da aprovação, mudam o responsável e o aprovador (ou o substituto).

@@ -1,6 +1,6 @@
 # F10: corrigir, trocar aprovador, reabrir e duplicar projeto (2026-12-28)
 
-**G1 e G3 aprovados pelo dono em 2026-12-28**: à pergunta de aprovação do plano e da migração, respondeu "D1: opção A / D2: opção A + Administrador". **G4 pendente**, com o código completo desde 2026-12-28. Pedido do dono em 2026-12-28: "Pode ajustar todos eles", sobre as cinco lacunas apontadas antes dos testes. Zona proibida: autorização e migração 0023.
+**G1 e G3 aprovados pelo dono em 2026-12-28**: à pergunta de aprovação do plano e da migração, respondeu "D1: opção A / D2: opção A + Administrador". **G4 aprovado em 2026-12-28**, com o código completo na mesma data. Pedido do dono em 2026-12-28: "Pode ajustar todos eles", sobre as cinco lacunas apontadas antes dos testes. Zona proibida: autorização e migração 0023.
 
 ## Entregas
 | # | O quê | Quem pode | Migração |
