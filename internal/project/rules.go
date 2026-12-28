@@ -173,6 +173,7 @@ type Op string
 
 // Ações da 1.3 (plano F1.3 §2). OpChangeDue só entra por ChangeDue.
 const (
+	OpWithdraw    Op = "withdraw" // quem cadastrou retira o pedido aguardando (F10)
 	OpPause       Op = "pause"
 	OpBlock       Op = "block"
 	OpResume      Op = "resume"
@@ -192,6 +193,7 @@ const (
 	byOwner           who = iota // responsável com project.manage (D1 = A)
 	byApprover                   // aprovador indicado ou substituto, com project.approve (D2 = A)
 	byOwnerOrApprover            // responsável ou aprovador (troca de responsável)
+	byRequester                  // quem cadastrou, com project.create (retirar o pedido)
 	byCloser                     // responsável; para projeto que nunca rodou, também o solicitante (D3 = A)
 )
 
@@ -216,6 +218,7 @@ func IsActive(status string) bool { return contains(active, status) }
 var closed = []string{StatusDone, StatusRejected, StatusCancelled}
 
 var opRules = map[Op]opRule{
+	OpWithdraw:    {from: []string{StatusPending}, to: StatusDraft, by: byRequester},
 	OpPause:       {from: []string{StatusInProgress}, to: StatusPaused, by: byOwner, needReason: true},
 	OpBlock:       {from: []string{StatusInProgress}, to: StatusBlocked, by: byOwner, needReason: true},
 	OpResume:      {from: []string{StatusPaused, StatusBlocked}, to: StatusInProgress, by: byOwner},
@@ -229,7 +232,7 @@ var opRules = map[Op]opRule{
 }
 
 // StatusOps são as ações que a tela pode pedir em /projetos/{id}/acao, na ordem dos botões.
-var StatusOps = []Op{OpPause, OpBlock, OpResume, OpComplete, OpCancel, OpArchive, OpUnarchive}
+var StatusOps = []Op{OpWithdraw, OpPause, OpBlock, OpResume, OpComplete, OpCancel, OpArchive, OpUnarchive}
 
 // ValidStatusOp diz se o texto é uma ação aceita por Act.
 func ValidStatusOp(s string) bool {
@@ -292,11 +295,20 @@ func checkOp(op Op, m manager, s state) error {
 			return nil
 		}
 		return approverOnly(m, s)
+	case byRequester:
+		return requesterOnly(m, s)
 	}
-	if !s.executed && m.hasCreate && m.actor.ID == s.requester {
+	if !s.executed && requesterOnly(m, s) == nil {
 		return nil
 	}
 	return ownerOnly(m, s)
+}
+
+func requesterOnly(m manager, s state) error {
+	if m.hasCreate && m.actor.ID == s.requester {
+		return nil
+	}
+	return ErrNotRequester
 }
 
 func ownerOnly(m manager, s state) error {

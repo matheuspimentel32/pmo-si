@@ -1043,5 +1043,9 @@
   "project.returned_hint": "The person who registered the project corrects the draft and submits it again.",
   "history.return": "Returned for changes",
   "event.project.return": "Project returned for changes",
-  "notify.event.decision_return": "Project returned for changes"
+  "notify.event.decision_return": "Project returned for changes",
+  "project.op.withdraw": "Withdraw request",
+  "project.ok.withdraw": "Request withdrawn. The project is a draft again: correct it and submit it again.",
+  "history.withdraw": "Request withdrawn",
+  "event.project.withdraw": "Approval request withdrawn"
 }

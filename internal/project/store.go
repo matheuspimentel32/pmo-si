@@ -28,6 +28,7 @@ const (
 	EvReject           = "project.reject"
 	EvCancel           = "project.cancel"
 	EvReturn           = "project.return"
+	EvWithdraw         = "project.withdraw"
 	EvSubstituteSet    = "identity.substitute.set"
 	EvSubstituteRemove = "identity.substitute.remove"
 	EvChangeDue        = "project.change_due"
@@ -40,7 +41,7 @@ func opEvent(op Op) string { return "project." + string(op) }
 
 var securityOnSuccess = map[string]bool{
 	EvApprove: true, EvReject: true, EvCancel: true, EvSubstituteSet: true, EvSubstituteRemove: true,
-	EvChangeOwner: true, EvReturn: true,
+	EvChangeOwner: true, EvReturn: true, EvWithdraw: true,
 }
 
 // Ações do histórico do projeto.

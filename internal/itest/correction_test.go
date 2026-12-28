@@ -100,4 +100,41 @@ func correctionFlow(t *testing.T, p pools, users auth.PgUsers) {
 		}
 		mustFail(t, p.app, "aprovado volta a rascunho", `UPDATE pmo.projects SET status = 'draft' WHERE id = $1`, id)
 	})
+
+	t.Run("retirar o pedido (10.2)", func(t *testing.T) {
+		id := pending("F10: retirar")
+		const wait = project.StatusPending
+		w.want("responsável retira", w.st.Act(ctx, as(w.carla), id, project.OpWithdraw, wait, ""), project.ErrNotRequester)
+		w.want("aprovador retira", w.st.Act(ctx, as(w.ana), id, project.OpWithdraw, wait, ""), project.ErrNotRequester)
+		w.want("editar sem retirar", w.st.UpdateDraft(ctx, as(w.diego), id, input("X"), false), project.ErrStatus)
+		w.ok(w.st.Act(ctx, as(w.diego), id, project.OpWithdraw, wait, ""))
+		w.want("retirar de novo", w.st.Act(ctx, as(w.diego), id, project.OpWithdraw, wait, ""), project.ErrStatus)
+		w.want("aprovar o retirado", w.st.Decide(ctx, as(w.ana), id, project.Approve, "Motivo"), project.ErrStatus)
+		in := input("F10: retirar, outro aprovador")
+		in.ApproverID = w.bruno
+		w.ok(w.st.UpdateDraft(ctx, as(w.diego), id, in, true))
+		w.want("o aprovador anterior não decide", w.st.Decide(ctx, as(w.ana), id, project.Approve, "Motivo"), project.ErrNotApprover)
+		w.ok(w.st.Decide(ctx, as(w.bruno), id, project.Approve, "Motivo"))
+		w.want("retirar aprovado", w.st.Act(ctx, as(w.diego), id, project.OpWithdraw, project.StatusInProgress, ""), project.ErrStatus)
+		if events("project.withdraw", "success", id) != 1 || events("project.withdraw", "denied", id) != 4 {
+			t.Error("retirada e recusas na trilha")
+		}
+	})
+
+	t.Run("retirar e aprovar ao mesmo tempo: só um vence", func(t *testing.T) {
+		for i := range 5 {
+			id := pending("F10: corrida " + itoa(int64(i)))
+			errs := make(chan error, 2)
+			go func() { errs <- w.st.Act(ctx, as(w.diego), id, project.OpWithdraw, project.StatusPending, "") }()
+			go func() { errs <- w.st.Decide(ctx, as(w.ana), id, project.Approve, "Motivo") }()
+			a, b := <-errs, <-errs
+			if (a == nil) == (b == nil) {
+				t.Fatalf("esperado um sucesso e uma recusa: %v / %v", a, b)
+			}
+			if a == nil {
+				a = b
+			}
+			w.want("quem perdeu", a, project.ErrStatus)
+		}
+	})
 }

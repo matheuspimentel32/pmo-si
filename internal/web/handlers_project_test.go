@@ -414,6 +414,33 @@ func TestReturnForChanges(t *testing.T) {
 	}
 }
 
+// Retirar (F10): botão só para quem cadastrou, motivo opcional; decidido antes, a retirada é recusada.
+func TestWithdrawRequest(t *testing.T) {
+	e := newEnv(t)
+	e.proj.status = project.StatusPending
+	c := e.client(t)
+	tok := e.login(t, c, "carla.nunes@example.com")
+	_, body := get(t, c, e.srv.URL+"/projetos/5")
+	wantAll(t, body, `name="op" value="withdraw"`, "Retirar pedido")
+	f := url.Values{"csrf": {tok}, "op": {"withdraw"}, "seen": {"pending_approval"}}
+	resp, _ := post(t, c, e.srv.URL+"/projetos/5/acao", f)
+	if resp.StatusCode != http.StatusSeeOther || resp.Header.Get("Location") != "/projetos/5?m=withdraw" {
+		t.Fatalf("retirar: %d %s", resp.StatusCode, resp.Header.Get("Location"))
+	}
+	if call, _ := e.proj.last(); call.Op != "act:withdraw" || call.Arg != "pending_approval|" {
+		t.Errorf("chamada: %+v", call)
+	}
+	e.proj.nextErr = project.ErrStatus
+	if resp, body := post(t, c, e.srv.URL+"/projetos/5/acao", f); resp.StatusCode != http.StatusConflict || !strings.Contains(body, "O status do projeto mudou") {
+		t.Errorf("já decidido: %d", resp.StatusCode)
+	}
+	c2 := e.client(t)
+	e.login(t, c2, "ana.prado@example.com")
+	if _, body := get(t, c2, e.srv.URL+"/projetos/5"); strings.Contains(body, `value="withdraw"`) {
+		t.Error("o aprovador não retira")
+	}
+}
+
 func TestApprovalNeedsReasonAndValidDecision(t *testing.T) {
 	e := newEnv(t)
 	c := e.client(t)
@@ -563,6 +590,7 @@ func (m *memProjects) Allowed(_ context.Context, a project.Actor, p project.Proj
 	out := map[string]bool{}
 	if p.Status != project.StatusInProgress {
 		out[project.AllowDecide] = p.Status == project.StatusPending && a.ID == p.ApproverID
+		out["withdraw"] = p.Status == project.StatusPending && a.ID == p.RequesterID
 		return out, nil
 	}
 	if a.ID == 3 || a.ID == 1 || a.BreakGlass {

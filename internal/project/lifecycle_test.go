@@ -105,6 +105,28 @@ func TestCheckOpCancelByApprover(t *testing.T) {
 	}
 }
 
+// Retirar (F10): só quem cadastrou, e só enquanto o pedido aguarda.
+func TestCheckOpWithdraw(t *testing.T) {
+	s := st(StatusPending, false, false)
+	for name, m := range map[string]manager{"solicitante": requestM, "root": rootM} {
+		if err := checkOp(OpWithdraw, m, s); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	noCreate := requestM
+	noCreate.hasCreate = false
+	for name, m := range map[string]manager{"sem papel": noCreate, "responsável": ownerM, "aprovador": approverM, "substituto": subM} {
+		if err := checkOp(OpWithdraw, m, s); !errors.Is(err, ErrNotRequester) {
+			t.Errorf("%s: %v, quer ErrNotRequester", name, err)
+		}
+	}
+	for _, status := range []string{StatusDraft, StatusInProgress, StatusRejected, StatusDone} {
+		if err := checkOp(OpWithdraw, requestM, st(status, false, false)); !errors.Is(err, ErrStatus) {
+			t.Errorf("em %s: %v, quer ErrStatus", status, err)
+		}
+	}
+}
+
 func TestCheckOpArchive(t *testing.T) {
 	for _, op := range []Op{OpArchive, OpUnarchive} {
 		archived := op == OpUnarchive
@@ -152,7 +174,7 @@ func TestStatusOpsAndReason(t *testing.T) {
 			t.Errorf("%s sem motivo deveria ser recusado", op)
 		}
 	}
-	for _, op := range []Op{OpResume, OpComplete, OpArchive, OpUnarchive} { // S3
+	for _, op := range []Op{OpWithdraw, OpResume, OpComplete, OpArchive, OpUnarchive} { // S3
 		if !ReasonOK(op, "") {
 			t.Errorf("%s sem motivo deveria passar", op)
 		}

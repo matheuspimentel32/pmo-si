@@ -122,6 +122,7 @@ var projectNotices = map[string]notice{
 	"return":    {"ok", "approvals.ok.return"},
 	"saved":     {"ok", "identity.ok.saved"},
 	"nochange":  {"ok", "identity.ok.nochange"},
+	"withdraw":  {"ok", "project.ok.withdraw"},
 	"pause":     {"ok", "project.ok.pause"},
 	"block":     {"ok", "project.ok.block"},
 	"resume":    {"ok", "project.ok.resume"},

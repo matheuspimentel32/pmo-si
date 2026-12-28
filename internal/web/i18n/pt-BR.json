@@ -1043,5 +1043,9 @@
   "project.returned_hint": "Quem cadastrou o projeto corrige o rascunho e o envia novamente.",
   "history.return": "Devolvido para correção",
   "event.project.return": "Projeto devolvido para correção",
-  "notify.event.decision_return": "Projeto devolvido para correção"
+  "notify.event.decision_return": "Projeto devolvido para correção",
+  "project.op.withdraw": "Retirar pedido",
+  "project.ok.withdraw": "Pedido retirado. O projeto voltou a rascunho: corrija e envie novamente.",
+  "history.withdraw": "Pedido retirado",
+  "event.project.withdraw": "Pedido de aprovação retirado"
 }
