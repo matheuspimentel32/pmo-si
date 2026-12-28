@@ -401,7 +401,7 @@
   "notify.event.team_complete": "Projeto concluído",
   "notify.event.team_cancel": "Projeto cancelado",
   "teams.title": "Canal da equipe no Teams",
-  "teams.text": "Uma mensagem por dia, só quando um projeto é aprovado, bloqueado, concluído ou cancelado. Sem nomes de pessoas. Simulação: nada é enviado.",
+  "teams.text": "Uma mensagem por dia, só quando um projeto é aprovado, bloqueado, concluído, reaberto ou cancelado. Sem nomes de pessoas. Simulação: nada é enviado.",
   "teams.enabled": "Gerar mensagens para o canal",
   "owner.change": "Alterar responsável",
   "owner.new": "Novo responsável",

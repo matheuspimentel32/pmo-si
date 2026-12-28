@@ -401,7 +401,7 @@
   "notify.event.team_complete": "Project completed",
   "notify.event.team_cancel": "Project cancelled",
   "teams.title": "Team channel on Teams",
-  "teams.text": "One message a day, only when a project is approved, blocked, completed or cancelled. No people's names. Simulation: nothing is sent.",
+  "teams.text": "One message a day, only when a project is approved, blocked, completed, reopened or cancelled. No people's names. Simulation: nothing is sent.",
   "teams.enabled": "Generate messages for the channel",
   "owner.change": "Change owner",
   "owner.new": "New owner",

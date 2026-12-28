@@ -54,6 +54,14 @@ Uma página. Baseada nas funções Map, Measure e Manage do NIST AI RMF e na ava
 | Administrador usa a senha provisória antes da pessoa | Baixa | Alto | Validade de 3 dias, troca obrigatória, evento com o autor; a pessoa percebe, porque a senha dela não funciona |
 | Perda do arquivo `mfa-key` | Baixa | Médio | Aviso no log; redefinir o acesso de cada um |
 
+## 5.2 Corrigir, trocar aprovador, reabrir e duplicar (F10, 2026-12-28)
+| Risco | Prob. | Impacto | Controle |
+| --- | --- | --- | --- |
+| Trocar o aprovador para escolher alguém mais favorável | Média | Alto | Quem cadastrou e o responsável não trocam, nem sendo administradores; motivo, senha de novo, histórico e trilha; aviso ao novo aprovador |
+| Administrador com autoatribuição ligada e papel Aprovador se indica como aprovador | Baixa | Alto | Autoatribuição desligada por padrão; a visão geral da Administração lista contas com os dois papéis |
+| Reabrir retoma projeto sem nova aprovação | Média | Médio | Motivo obrigatório; responsável e aprovador avisados; o aprovador pode cancelar |
+| Cópia de projeto restrito vira aberta | Baixa | Médio | Nasce restrita; o aprovador confere o acesso; a trilha liga a cópia à origem |
+
 ## 6. Decisões sobre as lacunas em aberto
 | Tema | Decisão | Motivo |
 | --- | --- | --- |

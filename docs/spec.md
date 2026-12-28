@@ -38,17 +38,19 @@ Menu lateral esquerdo fixo. Em tela pequena, ele vira menu recolhível. Abas:
 ## 4. Ciclo de vida do projeto
 - **Fluxo:** Rascunho → Aguardando aprovação → Em andamento ⇄ Pausado ou Bloqueado → Concluído.
 - **Saídas:** Reprovado e Cancelado.
+- **Voltas** (adendo de 2026-12-28): Aguardando aprovação → Rascunho, quando o pedido é devolvido ou retirado; Concluído → Em andamento, quando o projeto é reaberto. Reprovado e Cancelado são definitivos.
 - **Arquivado não é status.** É uma marca que tira o projeto da lista ativa.
   - Só projeto Concluído, Reprovado ou Cancelado pode ser arquivado.
   - O arquivamento é reversível.
-- **Motivo obrigatório** em: reprovar, cancelar, pausar e bloquear.
+- **Motivo obrigatório** em: reprovar, devolver, cancelar, pausar, bloquear, reabrir e trocar o aprovador ou o responsável.
 - **Mudança de prazo após a aprovação** exige justificativa. O sistema guarda a data original (linha de base) e mostra quanto o prazo escorregou.
 - **Histórico imutável** de cada mudança: quem, o quê, quando e o motivo. Nada é apagado.
 
 ## 5. Alçada de aprovação
 - Cada projeto tem **um aprovador**, escolhido no cadastro.
 - **Separação de funções aplicada no servidor, não só na tela:** quem solicita não aprova o próprio projeto. Se o solicitante for também o aprovador indicado, o sistema recusa.
-- O aprovador pode aprovar, reprovar ou cancelar, sempre com motivo.
+- O aprovador pode aprovar, devolver para correção, reprovar ou cancelar, sempre com motivo.
+- **Troca de aprovador** (adendo de 2026-12-28): pelo aprovador, pelo substituto ou por um administrador. Quem cadastrou e o responsável nunca escolhem quem os avalia depois do envio.
 - **Substituto:** cada aprovador pode ter um substituto cadastrado. Sem substituto, o pedido fica parado e gera alerta.
 - Ser administrador **não** dá poder de aprovar.
 - Níveis de aprovação por porte ou impacto ficam fora da v1, mas o modelo de dados não deve impedir essa evolução.
@@ -192,3 +194,12 @@ Plano: F8. Depois de testar com a conta root.
 Plano: F9, aprovado em 2026-12-27.
 - "Quero que para uma empresa que não tem SSO [...] seja criado usuários dentro do próprio sistema [...] E quando ativar o SSO, esses usuários não vão mais funcionar" (**muda a §9** e a última linha do adendo anterior).
 - Ao desligar o SSO, os usuários locais voltam a entrar. MFA obrigatório para eles.
+
+## Adendo do dono: corrigir, trocar aprovador, reabrir e duplicar (2026-12-28)
+Plano: F10, aprovado em 2026-12-28. "Pode ajustar todos eles", sobre cinco lacunas apontadas antes dos testes (**muda as §4 e §5**).
+- O aprovador ou o substituto devolve o pedido para correção, com motivo. O projeto volta a rascunho e pode ser reenviado.
+- Quem cadastrou retira o pedido enquanto ele aguarda.
+- O aprovador, o substituto ou um administrador troca o aprovador, com motivo e confirmação de identidade (D1 = A).
+- O responsável, o aprovador, o substituto ou um administrador reabre projeto concluído, com motivo. A linha de base e o prazo ficam (D2 = A, mais o administrador).
+- Quem pode cadastrar duplica qualquer projeto que possa ver. A cópia é um rascunho seu, sem evidências, comentários, histórico, dependências, referências nem lista de acesso.
+- O administrador só age em projeto que ele possa ver: no restrito, só a conta root.
