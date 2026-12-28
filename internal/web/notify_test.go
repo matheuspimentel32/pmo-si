@@ -34,9 +34,9 @@ func sampleMessages() []notify.Message {
 	for _, lang := range []string{LangPT, LangEN} {
 		for kind, events := range map[string][]string{
 			notify.KindApproval: {"approval"}, notify.KindUnblocked: {"unblocked"},
-			notify.KindDaily:  {"no_approver", "overdue", "due_soon", "assigned", "decision_approve", "decision_reject", "decision_cancel", "decision_return", "approver_assigned", "stalled", "comment"},
+			notify.KindDaily:  {"no_approver", "overdue", "due_soon", "assigned", "decision_approve", "decision_reject", "decision_cancel", "decision_return", "approver_assigned", "reopened", "stalled", "comment"},
 			notify.KindWeekly: {"health_red", "health_stalled", "health_yellow", "health_green", "status_paused", "status_blocked", "status_pending_approval"},
-			notify.KindTeam:   {"team_approve", "team_block", "team_complete", "team_cancel"}} {
+			notify.KindTeam:   {"team_approve", "team_block", "team_complete", "team_reopen", "team_cancel"}} {
 			m := notify.Message{Channel: "email", Recipient: "Ana <b>", Kind: kind, Lang: lang}
 			for _, ev := range events {
 				m.Items = append(m.Items, notify.Item{Event: ev, ProjectID: 5, ActivityID: 21, Project: "Proj <i>", Activity: "Ativ"}, notify.Item{Event: ev, Count: 2})

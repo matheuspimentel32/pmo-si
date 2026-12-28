@@ -623,7 +623,7 @@
   "project.archived": "Arquivado",
   "project.manage": "Gerenciar o projeto",
   "project.op_reason": "Motivo ou comentário",
-  "project.op_reason_hint": "Obrigatório para pausar, bloquear e cancelar.",
+  "project.op_reason_hint": "Obrigatório para pausar, bloquear, reabrir e cancelar.",
   "project.op.pause": "Pausar",
   "project.op.block": "Bloquear",
   "project.op.resume": "Retomar",
@@ -1063,5 +1063,11 @@
   "event.project.change_approver": "Aprovador do projeto alterado",
   "events.d.from_approver_id": "Número do aprovador anterior",
   "events.d.to_approver_id": "Número do novo aprovador",
-  "notify.event.approver_assigned": "Você é o novo aprovador"
+  "notify.event.approver_assigned": "Você é o novo aprovador",
+  "project.op.reopen": "Reabrir",
+  "project.ok.reopen": "Projeto reaberto. Confira o prazo e as atividades.",
+  "history.reopen": "Reaberto",
+  "event.project.reopen": "Projeto reaberto",
+  "notify.event.reopened": "Projeto reaberto",
+  "notify.event.team_reopen": "Projeto reaberto"
 }

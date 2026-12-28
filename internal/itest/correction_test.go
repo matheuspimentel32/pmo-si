@@ -193,4 +193,60 @@ func correctionFlow(t *testing.T, p pools, users auth.PgUsers) {
 		}
 		w.ok(w.st.Act(ctx, as(w.diego), id, project.OpWithdraw, project.StatusPending, "")) // fora das listas dos outros testes
 	})
+
+	t.Run("reabrir projeto concluído (10.4)", func(t *testing.T) {
+		const done, run = project.StatusDone, project.StatusInProgress
+		id, _ := w.project("F10: reabrir")
+		reopen := func(a project.Actor, id int64, seen, reason string) error {
+			return w.st.Act(ctx, a, id, project.OpReopen, seen, reason)
+		}
+		w.want("em andamento", reopen(as(w.carla), id, run, "Motivo"), project.ErrStatus)
+		w.ok(w.st.Act(ctx, as(w.carla), id, project.OpComplete, run, "Fim"))
+		before := get(id)
+		w.want("sem motivo", reopen(as(w.carla), id, done, ""), project.ErrInvalid)
+		w.want("quem só executa atividades", reopen(as(w.diego), id, done, "Motivo"), project.ErrNotManager)
+		// Prazo vencido não impede reabrir; a linha de base e o prazo ficam.
+		if _, err := p.app.Exec(ctx, `UPDATE pmo.projects SET due_date = current_date - 10 WHERE id = $1`, id); err != nil {
+			t.Fatal(err)
+		}
+		w.ok(reopen(as(w.fab), id, done, "Faltou um item")) // administrador
+		pr := get(id)
+		if pr.Status != run || pr.Baseline == nil || !pr.Baseline.Equal(*before.Baseline) || pr.Due.Equal(before.Due) {
+			t.Errorf("reaberto: %+v", pr)
+		}
+		hs, err := w.st.Healths(ctx, []project.Project{pr})
+		w.ok(err)
+		if l := hs[id].Level; l != "red" {
+			t.Errorf("reaberto com prazo vencido deveria estar em risco: %q", l)
+		}
+		scan()
+		if told(w.carla, "reopened", id) != 1 || told(w.ana, "reopened", id) != 1 || told(w.fab, "reopened", id) != 0 {
+			t.Error("responsável e aprovador são avisados; quem reabriu, não")
+		}
+		w.want("reabrir de novo", reopen(as(w.carla), id, done, "Motivo"), project.ErrStatus)
+		w.ok(w.st.ChangeDue(ctx, as(w.carla), id, run, pr.Due.Format(time.DateOnly), w.due, "Novo prazo"))
+		w.ok(w.st.Act(ctx, as(w.carla), id, project.OpComplete, run, "Fim de novo"))
+		w.ok(w.st.Act(ctx, as(w.carla), id, project.OpArchive, done, ""))
+		w.want("arquivado", reopen(as(w.carla), id, done, "Motivo"), project.ErrStatus)
+		w.ok(w.st.Act(ctx, as(w.carla), id, project.OpUnarchive, done, ""))
+		w.ok(reopen(as(w.bruno), id, done, "Motivo")) // substituto
+		w.ok(w.st.Act(ctx, as(w.ana), id, project.OpCancel, run, "Não retomar"))
+		w.want("cancelado é definitivo", reopen(as(w.ana), id, project.StatusCancelled, "Motivo"), project.ErrStatus)
+		if ok, no := events("project.reopen", "success", id), events("project.reopen", "denied", id); ok != 2 || no != 5 {
+			t.Errorf("reaberturas e recusas na trilha: %d e %d", ok, no)
+		}
+	})
+
+	t.Run("reabrir projeto restrito", func(t *testing.T) {
+		in := input("F10: reabrir restrito")
+		in.Restricted = true
+		id, err := w.st.Create(ctx, as(w.diego), in, true)
+		w.ok(err)
+		w.ok(w.st.Decide(ctx, as(w.ana), id, project.Approve, "Motivo"))
+		w.ok(w.st.Act(ctx, as(w.carla), id, project.OpComplete, project.StatusInProgress, "Fim"))
+		w.want("administrador que não abre o projeto", w.st.Act(ctx, as(w.fab), id, project.OpReopen, project.StatusDone, "Motivo"), project.ErrNotManager)
+		w.ok(w.st.Act(ctx, as(w.carla), id, project.OpReopen, project.StatusDone, "Motivo"))
+		w.ok(w.st.Act(ctx, as(w.ana), id, project.OpCancel, project.StatusInProgress, "Fim do teste"))
+		w.ok(w.st.Act(ctx, as(w.carla), id, project.OpArchive, project.StatusCancelled, "")) // fora das listas dos outros testes
+	})
 }

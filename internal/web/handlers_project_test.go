@@ -441,6 +441,30 @@ func TestWithdrawRequest(t *testing.T) {
 	}
 }
 
+// Reabrir (F10): botão no concluído, motivo obrigatório.
+func TestReopen(t *testing.T) {
+	e := newEnv(t)
+	e.proj.status = project.StatusDone
+	c := e.client(t)
+	tok := e.login(t, c, "carla.nunes@example.com")
+	_, body := get(t, c, e.srv.URL+"/projetos/5")
+	wantAll(t, body, `name="op" value="reopen"`, "Reabrir")
+	f := url.Values{"csrf": {tok}, "op": {"reopen"}, "seen": {"done"}}
+	if resp, _ := post(t, c, e.srv.URL+"/projetos/5/acao", f); resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("sem motivo: %d", resp.StatusCode)
+	}
+	if _, n := e.proj.last(); n != 0 {
+		t.Error("sem motivo não chega ao armazenamento")
+	}
+	f.Set("reason", "Faltou um item")
+	if resp, _ := post(t, c, e.srv.URL+"/projetos/5/acao", f); resp.Header.Get("Location") != "/projetos/5?m=reopen" {
+		t.Errorf("reabrir: %d %s", resp.StatusCode, resp.Header.Get("Location"))
+	}
+	if call, _ := e.proj.last(); call.Op != "act:reopen" || call.Arg != "done|Faltou um item" {
+		t.Errorf("chamada: %+v", call)
+	}
+}
+
 func TestApprovalNeedsReasonAndValidDecision(t *testing.T) {
 	e := newEnv(t)
 	c := e.client(t)
@@ -591,6 +615,7 @@ func (m *memProjects) Allowed(_ context.Context, a project.Actor, p project.Proj
 	out["change_approver"] = p.Status != project.StatusDraft && (a.ID == 1 || a.BreakGlass)
 	if p.Status != project.StatusInProgress {
 		out[project.AllowDecide] = p.Status == project.StatusPending && a.ID == p.ApproverID
+		out["reopen"] = p.Status == project.StatusDone && a.ID == p.OwnerID
 		out["withdraw"] = p.Status == project.StatusPending && a.ID == p.RequesterID
 		return out, nil
 	}

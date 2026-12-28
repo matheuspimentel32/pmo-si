@@ -178,6 +178,7 @@ const (
 	OpBlock       Op = "block"
 	OpResume      Op = "resume"
 	OpComplete    Op = "complete"
+	OpReopen      Op = "reopen" // concluído volta a Em andamento (F10)
 	OpCancel      Op = "cancel"
 	OpArchive     Op = "archive"
 	OpUnarchive   Op = "unarchive"
@@ -192,12 +193,13 @@ const (
 type who int
 
 const (
-	byOwner           who = iota // responsável com project.manage (D1 = A)
-	byApprover                   // aprovador indicado ou substituto, com project.approve (D2 = A)
-	byOwnerOrApprover            // responsável ou aprovador (troca de responsável)
-	byRequester                  // quem cadastrou, com project.create (retirar o pedido)
-	byApproverOrAdmin            // aprovador, substituto ou administrador (troca de aprovador)
-	byCloser                     // responsável; para projeto que nunca rodou, também o solicitante (D3 = A)
+	byOwner            who = iota // responsável com project.manage (D1 = A)
+	byApprover                    // aprovador indicado ou substituto, com project.approve (D2 = A)
+	byOwnerOrApprover             // responsável ou aprovador (troca de responsável)
+	byRequester                   // quem cadastrou, com project.create (retirar o pedido)
+	byApproverOrAdmin             // aprovador, substituto ou administrador (troca de aprovador)
+	byConductorOrAdmin            // responsável, aprovador, substituto ou administrador (reabrir)
+	byCloser                      // responsável; para projeto que nunca rodou, também o solicitante (D3 = A)
 )
 
 // opRule é a regra de uma ação. to vazio = o status não muda.
@@ -226,6 +228,7 @@ var opRules = map[Op]opRule{
 	OpBlock:       {from: []string{StatusInProgress}, to: StatusBlocked, by: byOwner, needReason: true},
 	OpResume:      {from: []string{StatusPaused, StatusBlocked}, to: StatusInProgress, by: byOwner},
 	OpComplete:    {from: []string{StatusInProgress}, to: StatusDone, by: byOwner}, // S4
+	OpReopen:      {from: []string{StatusDone}, to: StatusInProgress, by: byConductorOrAdmin, needReason: true},
 	OpCancel:      {from: active, to: StatusCancelled, by: byApprover, needReason: true},
 	OpArchive:     {from: closed, by: byCloser, archive: true, archived: true},
 	OpUnarchive:   {from: closed, by: byCloser, archive: true, archived: false},
@@ -237,7 +240,7 @@ var opRules = map[Op]opRule{
 }
 
 // StatusOps são as ações que a tela pode pedir em /projetos/{id}/acao, na ordem dos botões.
-var StatusOps = []Op{OpWithdraw, OpPause, OpBlock, OpResume, OpComplete, OpCancel, OpArchive, OpUnarchive}
+var StatusOps = []Op{OpWithdraw, OpPause, OpBlock, OpResume, OpComplete, OpReopen, OpCancel, OpArchive, OpUnarchive}
 
 // ValidStatusOp diz se o texto é uma ação aceita por Act.
 func ValidStatusOp(s string) bool {
@@ -305,6 +308,11 @@ func checkOp(op Op, m manager, s state) error {
 		return requesterOnly(m, s)
 	case byApproverOrAdmin:
 		return approverOrAdmin(m, s)
+	case byConductorOrAdmin:
+		if m.hasAdmin || ownerOnly(m, s) == nil || approverOnly(m, s) == nil {
+			return nil
+		}
+		return ErrNotManager
 	}
 	if !s.executed && requesterOnly(m, s) == nil {
 		return nil

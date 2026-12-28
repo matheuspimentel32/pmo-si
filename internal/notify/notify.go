@@ -169,6 +169,11 @@ items AS (
 	JOIN pmo.project_history h ON h.project_id = p.id AND h.action = 'change_approver' AND h.detail->>'to_approver_id' = pe.id::text
 	WHERE h.occurred_at > pe.since AND h.actor_user_id <> pe.id
 	UNION ALL
+	SELECT DISTINCT pe.id, 4, 'reopened', p.id, 0::bigint
+	FROM people pe JOIN pmo.projects p ON pe.id IN (p.owner_user_id, p.approver_user_id) AND p.status = ANY($3) AND NOT p.archived
+	JOIN pmo.project_history h ON h.project_id = p.id AND h.action = 'reopen'
+	WHERE h.occurred_at > pe.since AND h.actor_user_id <> pe.id
+	UNION ALL
 	SELECT pe.id, 5, 'stalled', p.id, 0
 	FROM people pe JOIN pmo.projects p ON p.owner_user_id = pe.id AND p.status = 'in_progress' AND NOT p.archived
 	WHERE (SELECT max(h.occurred_at) FROM pmo.project_history h WHERE h.project_id = p.id)
@@ -268,7 +273,7 @@ func (s Store) team(ctx context.Context, today time.Time) error {
 	}
 	rows, err := s.Pool.Query(ctx, `SELECT 'team_' || h.action, h.project_id FROM pmo.project_history h
 		JOIN pmo.projects p ON p.id = h.project_id AND NOT p.restricted
-		WHERE h.occurred_at > $1 AND h.action IN ('approve', 'block', 'complete', 'cancel') AND h.to_status <> h.from_status
+		WHERE h.occurred_at > $1 AND h.action IN ('approve', 'block', 'complete', 'reopen', 'cancel') AND h.to_status <> h.from_status
 		ORDER BY h.occurred_at, h.id LIMIT 50`, since)
 	if err != nil {
 		return err

@@ -129,6 +129,7 @@ var projectNotices = map[string]notice{
 	"block":     {"ok", "project.ok.block"},
 	"resume":    {"ok", "project.ok.resume"},
 	"complete":  {"ok", "project.ok.complete"},
+	"reopen":    {"ok", "project.ok.reopen"},
 	"archive":   {"ok", "project.ok.archive"},
 	"unarchive": {"ok", "project.ok.unarchive"},
 	"due":       {"ok", "project.ok.due"},

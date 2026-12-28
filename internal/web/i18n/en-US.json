@@ -623,7 +623,7 @@
   "project.archived": "Archived",
   "project.manage": "Manage the project",
   "project.op_reason": "Reason or comment",
-  "project.op_reason_hint": "Required to pause, block and cancel.",
+  "project.op_reason_hint": "Required to pause, block, reopen and cancel.",
   "project.op.pause": "Pause",
   "project.op.block": "Block",
   "project.op.resume": "Resume",
@@ -1063,5 +1063,11 @@
   "event.project.change_approver": "Project approver changed",
   "events.d.from_approver_id": "Previous approver number",
   "events.d.to_approver_id": "New approver number",
-  "notify.event.approver_assigned": "You are the new approver"
+  "notify.event.approver_assigned": "You are the new approver",
+  "project.op.reopen": "Reopen",
+  "project.ok.reopen": "Project reopened. Check the due date and the activities.",
+  "history.reopen": "Reopened",
+  "event.project.reopen": "Project reopened",
+  "notify.event.reopened": "Project reopened",
+  "notify.event.team_reopen": "Project reopened"
 }

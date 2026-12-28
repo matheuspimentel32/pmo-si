@@ -5,6 +5,34 @@ import (
 	"testing"
 )
 
+// D2 da F10: responsável, aprovador, substituto, administrador e root reabrem o concluído, com motivo.
+func TestReopenRule(t *testing.T) {
+	done := st(StatusDone, false, true)
+	allowed := map[string]manager{"responsável": ownerM, "aprovador": approverM, "substituto": subM, "root": rootM,
+		"administrador": {actor: Actor{ID: 8}, hasAdmin: true}}
+	for name, m := range allowed {
+		if err := checkOp(OpReopen, m, done); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+		if err := checkOp(OpReopen, m, st(StatusDone, true, true)); !errors.Is(err, ErrStatus) {
+			t.Errorf("%s reabre arquivado: %v", name, err)
+		}
+	}
+	for name, m := range map[string]manager{"solicitante": requestM, "outro responsável": otherMgr, "sem papel": ownerNoP} {
+		if err := checkOp(OpReopen, m, done); !errors.Is(err, ErrNotManager) {
+			t.Errorf("%s: %v, esperado ErrNotManager", name, err)
+		}
+	}
+	for _, status := range []string{StatusDraft, StatusPending, StatusInProgress, StatusRejected, StatusCancelled} {
+		if err := checkOp(OpReopen, rootM, st(status, false, true)); !errors.Is(err, ErrStatus) {
+			t.Errorf("em %s: %v, esperado ErrStatus", status, err)
+		}
+	}
+	if ReasonOK(OpReopen, "") || !ReasonOK(OpReopen, "Faltou um item") {
+		t.Error("reabrir exige motivo")
+	}
+}
+
 // D1 = A da F10: aprovador, substituto, administrador e root; quem cadastrou e o responsável, nunca.
 func TestChangeApproverRule(t *testing.T) {
 	admin := func(id int64) manager { return manager{actor: Actor{ID: id}, hasAdmin: true} }
