@@ -41,7 +41,7 @@ func opEvent(op Op) string { return "project." + string(op) }
 
 var securityOnSuccess = map[string]bool{
 	EvApprove: true, EvReject: true, EvCancel: true, EvSubstituteSet: true, EvSubstituteRemove: true,
-	EvChangeOwner: true, EvReturn: true, EvWithdraw: true,
+	EvChangeOwner: true, EvReturn: true, EvWithdraw: true, EvChangeApprover: true,
 }
 
 // Ações do histórico do projeto.
@@ -284,8 +284,8 @@ func (s Store) History(ctx context.Context, viewer Actor, projectID int64) ([]Hi
 		h.detail, coalesce(uf.display_name, ''), coalesce(ut.display_name, ''),
 		coalesce(au.display_name, ag.name, ''), dp.id IS NOT NULL AND NOT `+Visible("dp", "$2::bigint", "$3::boolean")+`, h.id
 		FROM pmo.project_history h JOIN pmo.users u ON u.id = h.actor_user_id
-		LEFT JOIN pmo.users uf ON uf.id = (h.detail->>'from_assignee_id')::bigint
-		LEFT JOIN pmo.users ut ON ut.id = (h.detail->>'to_assignee_id')::bigint
+		LEFT JOIN pmo.users uf ON uf.id = coalesce(h.detail->>'from_assignee_id', h.detail->>'from_approver_id')::bigint
+		LEFT JOIN pmo.users ut ON ut.id = coalesce(h.detail->>'to_assignee_id', h.detail->>'to_approver_id')::bigint
 		LEFT JOIN pmo.users au ON au.id = (h.detail->>'access_user_id')::bigint
 		LEFT JOIN pmo.groups ag ON ag.id = (h.detail->>'access_group_id')::bigint
 		LEFT JOIN pmo.dependencies d ON d.id = (h.detail->>'dependency_id')::bigint
@@ -341,13 +341,17 @@ func (h *HistoryEntry) fill(d map[string]string, names historyNames) {
 	if names.hideDep {
 		dep.To, dep.Coded = "hidden", true
 	}
+	person := "assignee"
+	if d["to_approver_id"] != "" {
+		person = "approver"
+	}
 	h.DueFrom, _ = ParseDue(d["from_due"])
 	h.DueTo, _ = ParseDue(d["to_due"])
 	h.Item, h.OpenAtDone = d["item"], d["open_activities"]
 	h.ItemFrom, h.ItemTo = d["from_activity_status"], d["to_activity_status"]
 	for _, c := range []Change{
 		{Field: "title", From: d["from_title"], To: d["to_title"]},
-		{Field: "assignee", From: names.from, To: names.to},
+		{Field: person, From: names.from, To: names.to},
 		{Field: "stage", From: d["from_stage"], To: d["to_stage"]},
 		{Field: "weight", From: d["from_weight"], To: d["to_weight"]},
 		dep,

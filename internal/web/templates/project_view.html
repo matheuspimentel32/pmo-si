@@ -36,7 +36,7 @@
     <dt>{{t "project.objective"}}</dt><dd class="text">{{$p.Objective}}</dd>
     <dt>{{t "project.requester"}}</dt><dd>{{$p.RequesterName}}</dd>
     <dt>{{t "project.owner"}}</dt><dd>{{$p.OwnerName}}</dd>
-    <dt>{{t "project.approver"}}</dt><dd>{{$p.ApproverName}}</dd>
+    <dt>{{t "project.approver"}}</dt><dd>{{$p.ApproverName}}{{if index $d.Ops "change_approver"}} <a href="/projetos/{{$p.ID}}/aprovador">{{t "approver.change"}}</a>{{end}}</dd>
     <dt>{{t "project.due"}}</dt><dd>{{date $p.Due}}</dd>
     {{with $p.Baseline}}<dt>{{t "project.baseline"}}</dt><dd>{{date .}}</dd>
     <dt>{{t "project.slip"}}</dt><dd>{{$s := $p.Slip}}{{if gt $s 0}}<strong>+{{$s}} {{t "project.slip.days"}}</strong>{{else if lt $s 0}}{{$s}} {{t "project.slip.days"}}{{else}}{{t "project.slip.on_time"}}{{end}}</dd>{{end}}

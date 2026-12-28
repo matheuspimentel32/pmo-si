@@ -164,6 +164,11 @@ items AS (
 	JOIN pmo.project_history h ON h.project_id = p.id AND h.from_status = 'pending_approval' AND h.action IN ('approve', 'reject', 'cancel', 'return')
 	WHERE h.occurred_at > pe.since
 	UNION ALL
+	SELECT DISTINCT pe.id, 4, 'approver_assigned', p.id, 0::bigint
+	FROM people pe JOIN pmo.projects p ON p.approver_user_id = pe.id AND p.status = ANY($3 || '{pending_approval}'::text[]) AND NOT p.archived
+	JOIN pmo.project_history h ON h.project_id = p.id AND h.action = 'change_approver' AND h.detail->>'to_approver_id' = pe.id::text
+	WHERE h.occurred_at > pe.since AND h.actor_user_id <> pe.id
+	UNION ALL
 	SELECT pe.id, 5, 'stalled', p.id, 0
 	FROM people pe JOIN pmo.projects p ON p.owner_user_id = pe.id AND p.status = 'in_progress' AND NOT p.archived
 	WHERE (SELECT max(h.occurred_at) FROM pmo.project_history h WHERE h.project_id = p.id)

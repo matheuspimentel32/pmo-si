@@ -1047,5 +1047,21 @@
   "project.op.withdraw": "Retirar pedido",
   "project.ok.withdraw": "Pedido retirado. O projeto voltou a rascunho: corrija e envie novamente.",
   "history.withdraw": "Pedido retirado",
-  "event.project.withdraw": "Pedido de aprovação retirado"
+  "event.project.withdraw": "Pedido de aprovação retirado",
+  "approver.change": "Alterar aprovador",
+  "approver.current": "Aprovador atual",
+  "approver.new": "Novo aprovador",
+  "approver.hint": "O novo aprovador passa a decidir e acompanhar este projeto. Não pode ser quem cadastrou o projeto nem o responsável.",
+  "approver.none": "Não há outro aprovador disponível. Peça a um administrador que dê o papel Aprovador a mais uma pessoa.",
+  "approver.ok": "Aprovador alterado.",
+  "approver.err.changed": "O aprovador foi alterado depois que você abriu a página. Confira e envie novamente.",
+  "approver.err.same": "Esta pessoa já é o aprovador do projeto.",
+  "approver.err.choose": "Escolha o novo aprovador.",
+  "approver.err.not_allowed": "Só o aprovador, o substituto ou um administrador altera o aprovador deste projeto.",
+  "history.change_approver": "Aprovador alterado",
+  "history.field.approver": "Aprovador",
+  "event.project.change_approver": "Aprovador do projeto alterado",
+  "events.d.from_approver_id": "Número do aprovador anterior",
+  "events.d.to_approver_id": "Número do novo aprovador",
+  "notify.event.approver_assigned": "Você é o novo aprovador"
 }

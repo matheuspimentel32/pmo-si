@@ -1047,5 +1047,21 @@
   "project.op.withdraw": "Withdraw request",
   "project.ok.withdraw": "Request withdrawn. The project is a draft again: correct it and submit it again.",
   "history.withdraw": "Request withdrawn",
-  "event.project.withdraw": "Approval request withdrawn"
+  "event.project.withdraw": "Approval request withdrawn",
+  "approver.change": "Change approver",
+  "approver.current": "Current approver",
+  "approver.new": "New approver",
+  "approver.hint": "The new approver will decide on and follow this project. It cannot be the person who registered the project or the owner.",
+  "approver.none": "There is no other approver available. Ask an administrator to give the Approver role to one more person.",
+  "approver.ok": "Approver changed.",
+  "approver.err.changed": "The approver was changed after you opened the page. Check it and submit again.",
+  "approver.err.same": "This person is already the approver of the project.",
+  "approver.err.choose": "Choose the new approver.",
+  "approver.err.not_allowed": "Only the approver, the substitute or an administrator can change the approver of this project.",
+  "history.change_approver": "Approver changed",
+  "history.field.approver": "Approver",
+  "event.project.change_approver": "Project approver changed",
+  "events.d.from_approver_id": "Previous approver number",
+  "events.d.to_approver_id": "New approver number",
+  "notify.event.approver_assigned": "You are the new approver"
 }

@@ -212,6 +212,11 @@ func (s Store) lockFor(ctx context.Context, tx pgx.Tx, a Actor, id int64, op Op,
 	if err != nil {
 		return cur, err
 	}
+	if m.hasAdmin { // o administrador só age no projeto que pode abrir
+		if m.hasAdmin, err = canSee(ctx, tx, a, id); err != nil {
+			return cur, err
+		}
+	}
 	return cur, checkOp(op, m, cur.state)
 }
 
@@ -240,7 +245,8 @@ func loadManager(ctx context.Context, q querier, a Actor, approver int64) (manag
 	}
 	err := q.QueryRow(ctx, `SELECT `+hasPerm("$1", "'project.manage'")+`, `+hasPerm("$1", "'project.create'")+`,
 		`+hasPerm("$1", "'project.approve'")+`, `+hasPerm("$1", "'activity.update_own'")+`,
-		EXISTS (SELECT 1 FROM pmo.approver_substitutes WHERE approver_user_id = $2 AND substitute_user_id = $1)`,
-		a.ID, approver).Scan(&m.hasManage, &m.hasCreate, &m.hasApprove, &m.hasUpdateOwn, &m.isSubstitute)
+		EXISTS (SELECT 1 FROM pmo.approver_substitutes WHERE approver_user_id = $2 AND substitute_user_id = $1),
+		`+hasPerm("$1", "'admin.identity.manage'"),
+		a.ID, approver).Scan(&m.hasManage, &m.hasCreate, &m.hasApprove, &m.hasUpdateOwn, &m.isSubstitute, &m.hasAdmin)
 	return m, err
 }

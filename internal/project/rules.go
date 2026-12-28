@@ -184,6 +184,8 @@ const (
 	OpChangeDue   Op = "change_due"
 	OpChangeOwner Op = "change_owner" // só entra por ChangeOwner
 	OpEdit        Op = "edit"         // só entra por Edit (6.1)
+
+	OpChangeApprover Op = "change_approver" // só entra por ChangeApprover (F10)
 )
 
 // who diz quem pode fazer a ação.
@@ -194,6 +196,7 @@ const (
 	byApprover                   // aprovador indicado ou substituto, com project.approve (D2 = A)
 	byOwnerOrApprover            // responsável ou aprovador (troca de responsável)
 	byRequester                  // quem cadastrou, com project.create (retirar o pedido)
+	byApproverOrAdmin            // aprovador, substituto ou administrador (troca de aprovador)
 	byCloser                     // responsável; para projeto que nunca rodou, também o solicitante (D3 = A)
 )
 
@@ -229,6 +232,8 @@ var opRules = map[Op]opRule{
 	OpChangeDue:   {from: active, by: byOwner, needReason: true},
 	OpChangeOwner: {from: active, by: byOwnerOrApprover, needReason: true},
 	OpEdit:        {from: active, by: byOwner, needReason: true}, // D2 = A da F6
+
+	OpChangeApprover: {from: append([]string{StatusPending}, active...), by: byApproverOrAdmin, needReason: true},
 }
 
 // StatusOps são as ações que a tela pode pedir em /projetos/{id}/acao, na ordem dos botões.
@@ -237,7 +242,7 @@ var StatusOps = []Op{OpWithdraw, OpPause, OpBlock, OpResume, OpComplete, OpCance
 // ValidStatusOp diz se o texto é uma ação aceita por Act.
 func ValidStatusOp(s string) bool {
 	_, ok := opRules[Op(s)]
-	return ok && Op(s) != OpChangeDue && Op(s) != OpChangeOwner && Op(s) != OpEdit
+	return ok && Op(s) != OpChangeDue && Op(s) != OpChangeOwner && Op(s) != OpEdit && Op(s) != OpChangeApprover
 }
 
 // ReasonOK confere o motivo da ação: obrigatório ou opcional (S3); se vier, vale a regra de tamanho.
@@ -262,6 +267,7 @@ type manager struct {
 	hasApprove   bool // ativo e com project.approve agora
 	hasUpdateOwn bool // ativo e com activity.update_own agora (1.4)
 	isSubstitute bool // substituto cadastrado do aprovador indicado
+	hasAdmin     bool // ativo, com admin.identity.manage agora e podendo abrir o projeto (F10)
 }
 
 // state é o que a regra precisa saber do projeto.
@@ -297,6 +303,8 @@ func checkOp(op Op, m manager, s state) error {
 		return approverOnly(m, s)
 	case byRequester:
 		return requesterOnly(m, s)
+	case byApproverOrAdmin:
+		return approverOrAdmin(m, s)
 	}
 	if !s.executed && requesterOnly(m, s) == nil {
 		return nil
@@ -330,6 +338,15 @@ func approverOnly(m manager, s state) error {
 		return nil
 	}
 	return ErrNotApprover
+}
+
+// approverOrAdmin: o administrador entra no lugar do aprovador, mas não no projeto que ele mesmo
+// cadastrou ou conduz: escolheria o próprio juiz (F10, D1).
+func approverOrAdmin(m manager, s state) error {
+	if m.hasAdmin && m.actor.ID != s.requester && m.actor.ID != s.owner {
+		return nil
+	}
+	return approverOnly(m, s)
 }
 
 func contains(list []string, s string) bool {

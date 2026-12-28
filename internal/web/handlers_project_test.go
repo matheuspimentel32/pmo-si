@@ -96,7 +96,7 @@ func (m *memProjects) last() (projCall, int) {
 
 func (m *memProjects) Owners(context.Context) ([]project.Person, error) { return samplePeople(), nil }
 func (m *memProjects) Approvers(context.Context) ([]project.Person, error) {
-	return samplePeople(), nil
+	return append(samplePeople(), project.Person{ID: 2, Name: "Bruno Teles"}), nil
 }
 func (m *memProjects) Get(_ context.Context, id int64) (project.Project, bool, error) {
 	if id != 5 {
@@ -588,6 +588,7 @@ func (m *memProjects) ListOwners(context.Context, project.Actor, bool) ([]projec
 // Allowed imita a regra: Carla (3) conduz, Ana (1) cancela, root tudo, conforme o status do projeto 5.
 func (m *memProjects) Allowed(_ context.Context, a project.Actor, p project.Project) (map[string]bool, error) {
 	out := map[string]bool{}
+	out["change_approver"] = p.Status != project.StatusDraft && (a.ID == 1 || a.BreakGlass)
 	if p.Status != project.StatusInProgress {
 		out[project.AllowDecide] = p.Status == project.StatusPending && a.ID == p.ApproverID
 		out["withdraw"] = p.Status == project.StatusPending && a.ID == p.RequesterID

@@ -1,0 +1,18 @@
+{{define "content"}}{{$d := .Data}}{{$p := $d.Project}}
+<p class="crumbs"><a href="/projetos/{{$p.ID}}">{{$p.Title}}</a></p>
+<h1>{{t "approver.change"}}</h1>
+{{with $d.Notice}}<div class="alert {{.Class}}" role="status">{{t .Key}}</div>{{end}}
+<section class="card form">
+  <p>{{t "approver.current"}}: <strong>{{$p.ApproverName}}</strong></p>
+  <p class="muted">{{t "approver.hint"}}</p>
+  {{if $d.Approvers}}<form method="post" action="/projetos/{{$p.ID}}/aprovador">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input type="hidden" name="seen" value="{{$p.Status}}">
+    <input type="hidden" name="seen_approver" value="{{$p.ApproverID}}">
+    <label class="field">{{t "approver.new"}}
+      <select name="approver_id" required><option value="">{{t "project.choose"}}</option>{{range $d.Approvers}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>
+    <label class="field">{{t "history.reason"}}<textarea name="reason" maxlength="1000" rows="2" required>{{$d.Reason}}</textarea></label>
+    <button type="submit">{{t "approver.change"}}</button>
+  </form>{{else}}<p>{{t "approver.none"}}</p>{{end}}
+</section>
+{{end}}

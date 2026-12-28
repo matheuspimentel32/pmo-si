@@ -42,6 +42,7 @@ type Projects interface {
 	// Modelos (2.4), referência (8.5) e troca do responsável.
 	ApplyTemplate(ctx context.Context, a project.Actor, projectID, templateID int64) error
 	SetReference(ctx context.Context, a project.Actor, projectID int64, key string) error
+	ChangeApprover(ctx context.Context, a project.Actor, id int64, seen string, seenApprover, newApprover int64, reason string) error
 	ChangeOwner(ctx context.Context, a project.Actor, id int64, seen string, seenOwner, newOwner int64, reason string) error
 	// Snapshots lista os retratos diários do projeto (2.1).
 	Snapshots(ctx context.Context, projectID int64) ([]project.Snapshot, error)
@@ -98,6 +99,7 @@ func (s *Server) projectRoutes() {
 	s.extrasRoutes(h)
 	s.commentRoutes(h)
 	s.accessRoutes(h)
+	s.approverRoutes(h)
 	// Substitutos mudam quem pode aprovar: alteração crítica, pede a senha de novo (D2, S12).
 	s.mux.Handle("GET /admin/substitutos", s.authed(s.require(rbac.AdminIdentityManage,
 		s.RequireReauth(http.HandlerFunc(s.substitutesForm)))))
@@ -138,6 +140,7 @@ var projectNotices = map[string]notice{
 	"activity_removed": {"ok", "activity.ok.removed"},
 	"activity_status":  {"ok", "activity.ok.status"},
 	"owner":            {"ok", "owner.ok"},
+	"approver":         {"ok", "approver.ok"},
 	"reference":        {"ok", "reference.ok"},
 	"template":         {"ok", "template.ok.applied"},
 	"edited":           {"ok", "project.ok.edited"},

@@ -82,8 +82,12 @@ var canCommentSQL = `SELECT ` + Visible("p", "$1::bigint", "false") + ` AND CASE
 
 // CanSee diz se o ator pode abrir o projeto.
 func (s Store) CanSee(ctx context.Context, a Actor, projectID int64) (bool, error) {
+	return canSee(ctx, s.Pool, a, projectID)
+}
+
+func canSee(ctx context.Context, q querier, a Actor, projectID int64) (bool, error) {
 	var ok bool
-	err := s.Pool.QueryRow(ctx, `SELECT `+Visible("p", "$1::bigint", "$2::boolean")+` FROM pmo.projects p WHERE p.id = $3`,
+	err := q.QueryRow(ctx, `SELECT `+Visible("p", "$1::bigint", "$2::boolean")+` FROM pmo.projects p WHERE p.id = $3`,
 		a.ID, a.BreakGlass, projectID).Scan(&ok)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
