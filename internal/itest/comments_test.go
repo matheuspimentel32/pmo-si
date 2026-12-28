@@ -45,7 +45,7 @@ func commentFlow(t *testing.T, p pools, users auth.PgUsers) {
 
 	// Resumo do dia: Carla (responsável e solicitante) recebe um item só; quem escreveu, nenhum.
 	n := notify.Store{Pool: p.app, Projects: st, Now: func() time.Time {
-		return project.Today(time.Now()).AddDate(0, 0, 1).Add(15 * time.Hour)
+		return project.Today(time.Now()).Add(26 * time.Hour) // 23h de hoje em São Paulo: a janela de 24 h alcança o teste a qualquer hora
 	}}
 	if _, err := p.mig.Exec(ctx, `ALTER TABLE pmo.outbox DISABLE TRIGGER USER; DELETE FROM pmo.outbox; ALTER TABLE pmo.outbox ENABLE TRIGGER USER`); err != nil {
 		t.Fatal(err)
