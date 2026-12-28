@@ -249,4 +249,98 @@ func correctionFlow(t *testing.T, p pools, users auth.PgUsers) {
 		w.ok(w.st.Act(ctx, as(w.ana), id, project.OpCancel, project.StatusInProgress, "Fim do teste"))
 		w.ok(w.st.Act(ctx, as(w.carla), id, project.OpArchive, project.StatusCancelled, "")) // fora das listas dos outros testes
 	})
+
+	t.Run("duplicar projeto (10.5)", func(t *testing.T) {
+		src, acts := w.project("F10: origem", "A", "B")
+		today := project.Today(time.Now())
+		day := func(n int) string { return today.AddDate(0, 0, n).Format(time.DateOnly) }
+		w.ok(w.st.AddDependency(ctx, as(w.carla), src, acts["A"].ID, project.DepInput{Kind: project.DepActivity, TargetID: acts["B"].ID}))
+		w.ok(w.st.SetReference(ctx, as(w.carla), src, "SEC-10"))
+		srcDue := get(src).Due
+		if _, err := p.app.Exec(ctx, `UPDATE pmo.activities SET weight = 7, due_date = $2 WHERE id = $1`, acts["A"].ID, today); err != nil {
+			t.Fatal(err)
+		}
+		w.ok(w.st.Act(ctx, as(w.ana), src, project.OpCancel, project.StatusInProgress, "Cancelado para copiar"))
+		srcBefore := get(src)
+		c := project.CopyInput{Title: "F10: cópia", OwnerID: w.carla, ApproverID: w.ana, Due: srcDue.AddDate(0, 0, 20).Format(time.DateOnly)}
+		copied, err := w.st.Duplicate(ctx, as(w.diego), src, c)
+		w.ok(err)
+		pr := get(copied.ID)
+		if pr.Status != project.StatusDraft || pr.RequesterID != w.diego || pr.Title != c.Title || pr.Objective != srcBefore.Objective ||
+			pr.Reference != "" || pr.Baseline != nil || pr.Archived || pr.Risk.Answer("data") != "no" || copied.Moved != 0 {
+			t.Errorf("cópia: %+v (%+v)", pr, copied)
+		}
+		det, err := w.st.Details(ctx, copied.ID)
+		w.ok(err)
+		if len(det.Missing()) != 0 {
+			t.Errorf("detalhes copiados: %v", det)
+		}
+		got := w.activities(copied.ID)
+		if a := got["A"]; len(got) != 2 || a.Weight != 7 || a.AssigneeID != w.diego || a.Status != "todo" || a.Due.Format(time.DateOnly) != day(20) {
+			t.Errorf("atividades: %+v", got)
+		}
+		if n := count(t, p.app, `SELECT count(*) FROM pmo.dependencies d JOIN pmo.activities a ON a.id = d.activity_id WHERE a.project_id = $1`, copied.ID); n != 0 {
+			t.Errorf("dependências não são copiadas: %d", n)
+		}
+		hist, err := w.st.History(ctx, w.root, copied.ID)
+		w.ok(err)
+		if len(hist) != 1 || hist[0].Action != project.ActDuplicate || len(hist[0].Changes) != 1 || hist[0].Changes[0].To != itoa(src) {
+			t.Errorf("histórico da cópia: %+v", hist)
+		}
+		if after := get(src); after.Status != srcBefore.Status || after.Title != srcBefore.Title || !after.Due.Equal(srcBefore.Due) {
+			t.Errorf("a origem não muda: %+v", after)
+		}
+		w.ok(w.st.Submit(ctx, as(w.diego), copied.ID))
+		w.ok(w.st.Decide(ctx, as(w.ana), copied.ID, project.Approve, "Motivo"))
+
+		bad := c
+		bad.ApproverID = w.diego
+		_, err = w.st.Duplicate(ctx, as(w.diego), src, bad)
+		w.want("aprovador é quem copia", err, project.ErrSoD)
+		bad.ApproverID = w.fab
+		_, err = w.st.Duplicate(ctx, as(w.diego), src, bad)
+		w.want("aprovador sem o papel", err, project.ErrApproverRole)
+		bad = c
+		bad.Due = day(-1)
+		_, err = w.st.Duplicate(ctx, as(w.diego), src, bad)
+		w.want("prazo no passado", err, project.ErrInvalid)
+		if events("project.duplicate", "success", copied.ID) != 1 ||
+			count(t, p.app, `SELECT count(*) FROM pmo.security_events WHERE event_type = 'project.duplicate' AND result = 'denied' AND detail->>'from_project_id' = $1`, itoa(src)) != 2 {
+			t.Error("cópia e recusas na trilha")
+		}
+	})
+
+	t.Run("duplicar: atividade de quem saiu vai para o responsável", func(t *testing.T) {
+		src, _ := w.project("F10: origem com quem saiu", "A")
+		var groups []int64
+		w.ok(p.app.QueryRow(ctx, `SELECT array_agg(group_id) FROM pmo.user_groups WHERE user_id = $1`, w.diego).Scan(&groups))
+		if _, err := p.app.Exec(ctx, `DELETE FROM pmo.user_groups WHERE user_id = $1`, w.diego); err != nil {
+			t.Fatal(err)
+		}
+		copied, err := w.st.Duplicate(ctx, as(w.carla), src, project.CopyInput{Title: "F10: sem quem saiu", OwnerID: w.carla, ApproverID: w.ana, Due: w.due})
+		if _, rerr := p.app.Exec(ctx, `INSERT INTO pmo.user_groups (user_id, group_id) SELECT $1, unnest($2::bigint[])`, w.diego, groups); rerr != nil {
+			t.Fatal(rerr)
+		}
+		w.ok(err)
+		if a := w.activities(copied.ID)["A"]; copied.Moved != 1 || a.AssigneeID != w.carla {
+			t.Errorf("passou ao responsável: %+v, %+v", copied, a)
+		}
+	})
+
+	t.Run("duplicar projeto restrito ou fora do alcance", func(t *testing.T) {
+		in := input("F10: origem restrita")
+		in.Restricted = true
+		src, err := w.st.Create(ctx, as(w.diego), in, false)
+		w.ok(err)
+		c := project.CopyInput{Title: "F10: cópia restrita", OwnerID: w.carla, ApproverID: w.bruno, Due: w.due}
+		_, err = w.st.Duplicate(ctx, as(w.fab), src, c)
+		w.want("quem não abre a origem", err, project.ErrNotFound)
+		_, err = w.st.Duplicate(ctx, as(w.fab), 999999, c)
+		w.want("origem inexistente", err, project.ErrNotFound)
+		copied, err := w.st.Duplicate(ctx, as(w.carla), src, c)
+		w.ok(err)
+		if !get(copied.ID).Restricted || sees(w.diego, copied.ID) || sees(w.fab, copied.ID) || !sees(w.bruno, copied.ID) {
+			t.Error("a cópia nasce restrita, só para os três da cópia")
+		}
+	})
 }

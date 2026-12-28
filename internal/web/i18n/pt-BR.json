@@ -1069,5 +1069,20 @@
   "history.reopen": "Reaberto",
   "event.project.reopen": "Projeto reaberto",
   "notify.event.reopened": "Projeto reaberto",
-  "notify.event.team_reopen": "Projeto reaberto"
+  "notify.event.team_reopen": "Projeto reaberto",
+  "duplicate.title": "Duplicar projeto",
+  "duplicate.button": "Duplicar",
+  "duplicate.prefix": "Cópia de",
+  "duplicate.save": "Criar cópia",
+  "duplicate.copies": "A cópia será um rascunho seu, com objetivo, perguntas de risco, detalhes, etapas e atividades deste projeto.",
+  "duplicate.not_copied": "Não são copiados: status, evidências, comentários, histórico, dependências, referências e lista de acesso.",
+  "duplicate.restricted": "Este projeto é restrito. A cópia também será restrita.",
+  "duplicate.due_hint": "As datas das atividades mudam na mesma medida que o prazo final, nunca para antes de hoje.",
+  "duplicate.ok": "Cópia criada como rascunho. Confira os dados e as datas antes de enviar para aprovação.",
+  "duplicate.ok_moved": "Cópia criada como rascunho. As atividades de quem não pode mais recebê-las ficaram com o responsável. Confira antes de enviar para aprovação.",
+  "duplicate.err.owner": "O responsável escolhido receberia atividades de outra pessoa, mas não tem permissão para executar atividades.",
+  "history.duplicate": "Criado como cópia",
+  "history.field.source": "Número do projeto de origem",
+  "event.project.duplicate": "Projeto duplicado",
+  "events.d.from_project_id": "Número do projeto de origem"
 }

@@ -37,6 +37,7 @@ type memProjects struct {
 	mineUsers  []int64                // usuários consultados por MyActivities (1.5)
 	restricted bool                   // projeto 5 restrito (8.3)
 	history    []project.HistoryEntry // substitui sampleHistory
+	moved      int                    // atividades passadas ao responsável em Duplicate
 }
 
 func samplePeople() []project.Person {

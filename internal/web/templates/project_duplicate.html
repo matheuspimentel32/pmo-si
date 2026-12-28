@@ -1,0 +1,32 @@
+{{define "content"}}{{$d := .Data}}{{$p := $d.Project}}{{$in := $d.In}}
+<p class="crumbs"><a href="/projetos/{{$p.ID}}">{{$p.Title}}</a></p>
+<h1>{{t "duplicate.title"}}</h1>
+{{with $d.Notice}}<div class="alert {{.Class}}" role="status">{{t .Key}}</div>{{end}}
+<section class="card form">
+  <p>{{t "duplicate.copies"}}</p>
+  <p class="muted">{{t "duplicate.not_copied"}}</p>
+  {{if $p.Restricted}}<p class="alert warn">{{t "duplicate.restricted"}}</p>{{end}}
+  <form method="post" action="/projetos/{{$p.ID}}/duplicar" novalidate>
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label class="field">{{t "project.title_field"}}
+      <input type="text" name="title" value="{{$in.Title}}" required maxlength="200" autocomplete="off">
+      {{with index $d.Errors "title"}}<span class="field-error">{{t .}}</span>{{end}}
+    </label>
+    <label class="field">{{t "project.owner"}}
+      <select name="owner_id" required><option value="">{{t "project.choose"}}</option>{{range $d.Owners}}<option value="{{.ID}}"{{if eq .ID $in.OwnerID}} selected{{end}}>{{.Name}}</option>{{end}}</select>
+      {{with index $d.Errors "owner_id"}}<span class="field-error">{{t .}}</span>{{end}}
+    </label>
+    <label class="field">{{t "project.approver"}}
+      <select name="approver_id" required><option value="">{{t "project.choose"}}</option>{{range $d.Approvers}}<option value="{{.ID}}"{{if eq .ID $in.ApproverID}} selected{{end}}>{{.Name}}</option>{{end}}</select>
+      <span class="hint">{{t "project.approver_hint"}}</span>
+      {{with index $d.Errors "approver_id"}}<span class="field-error">{{t .}}</span>{{end}}
+    </label>
+    <label class="field">{{t "project.due"}}
+      <input type="date" name="due" value="{{$in.Due}}" min="{{$d.MinDue}}" max="{{$d.MaxDue}}" required>
+      <span class="hint">{{t "duplicate.due_hint"}}</span>
+      {{with index $d.Errors "due"}}<span class="field-error">{{t .}}</span>{{end}}
+    </label>
+    <button type="submit">{{t "duplicate.save"}}</button>
+  </form>
+</section>
+{{end}}

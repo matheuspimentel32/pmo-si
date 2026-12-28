@@ -42,6 +42,7 @@ type Projects interface {
 	// Modelos (2.4), referência (8.5) e troca do responsável.
 	ApplyTemplate(ctx context.Context, a project.Actor, projectID, templateID int64) error
 	SetReference(ctx context.Context, a project.Actor, projectID int64, key string) error
+	Duplicate(ctx context.Context, a project.Actor, sourceID int64, c project.CopyInput) (project.Copied, error)
 	ChangeApprover(ctx context.Context, a project.Actor, id int64, seen string, seenApprover, newApprover int64, reason string) error
 	ChangeOwner(ctx context.Context, a project.Actor, id int64, seen string, seenOwner, newOwner int64, reason string) error
 	// Snapshots lista os retratos diários do projeto (2.1).
@@ -100,6 +101,7 @@ func (s *Server) projectRoutes() {
 	s.commentRoutes(h)
 	s.accessRoutes(h)
 	s.approverRoutes(h)
+	s.duplicateRoutes(h)
 	// Substitutos mudam quem pode aprovar: alteração crítica, pede a senha de novo (D2, S12).
 	s.mux.Handle("GET /admin/substitutos", s.authed(s.require(rbac.AdminIdentityManage,
 		s.RequireReauth(http.HandlerFunc(s.substitutesForm)))))
@@ -144,6 +146,8 @@ var projectNotices = map[string]notice{
 	"approver":         {"ok", "approver.ok"},
 	"reference":        {"ok", "reference.ok"},
 	"template":         {"ok", "template.ok.applied"},
+	"duplicated":       {"ok", "duplicate.ok"},
+	"duplicated_moved": {"warn", "duplicate.ok_moved"},
 	"edited":           {"ok", "project.ok.edited"},
 	"imported":         {"ok", "import.ok"},
 	"dep_added":        {"ok", "deps.ok.added"},
@@ -461,6 +465,7 @@ type projectViewData struct {
 	Access    []project.AccessEntry // quem foi adicionado (8.3)
 	CanAccess bool
 	Decide    bool // aprovar, devolver, reprovar ou cancelar na ficha (6.1)
+	CanCopy   bool // duplicar (F10): quem pode cadastrar projeto
 	Pencil    bool // há algo que a pessoa pode editar
 	Reason    string
 	Due       string          // novo prazo digitado, devolvido no erro
@@ -496,6 +501,7 @@ func (s *Server) renderProjectView(w http.ResponseWriter, r *http.Request, statu
 	if p.Status == project.StatusDraft {
 		d.Returned = project.Returned(hist)
 	}
+	d.CanCopy = principal(r).Perms.Has(rbac.ProjectCreate)
 	d.Decide, d.CanAccess = ops[project.AllowDecide], ops[project.AllowAccess]
 	if d.Access, err = s.d.Projects.Access(r.Context(), p.ID); err != nil {
 		s.internal(w, r, err)

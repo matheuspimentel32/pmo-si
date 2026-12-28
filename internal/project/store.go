@@ -358,6 +358,7 @@ func (h *HistoryEntry) fill(d map[string]string, names historyNames) {
 		dep,
 		{Field: "reference", From: d["from_reference"], To: d["to_reference"]},
 		{Field: "reference", From: d["from_jira"], To: d["to_jira"]}, // linhas de antes da 0021
+		{Field: "source", To: d["from_project_id"]},                  // número do projeto copiado (F10)
 		{Field: "evidence", To: d["to_evidence"]},
 		{Field: "access", To: names.access},
 		{Field: "level", From: d["from_level"], To: d["to_level"], Coded: true},
@@ -429,7 +430,6 @@ func (s Store) Create(ctx context.Context, a Actor, in Input, submit bool) (int6
 			return 0, err
 		}
 	}
-	due, _ := ParseDue(in.Due)
 	status := StatusDraft
 	if submit {
 		status = StatusPending
@@ -437,23 +437,11 @@ func (s Store) Create(ctx context.Context, a Actor, in Input, submit bool) (int6
 	var id int64
 	d := map[string]string{"status": status}
 	err := s.run(ctx, a, EvCreate, d, func(tx pgx.Tx) error {
-		if err := checkChosen(ctx, tx, people{a.ID, in.OwnerID, in.ApproverID}); err != nil {
-			return err
-		}
-		err := tx.QueryRow(ctx, `INSERT INTO pmo.projects
-			(title, objective, requester_user_id, owner_user_id, approver_user_id, due_date, status)
-			VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-			in.Title, in.Objective, a.ID, in.OwnerID, in.ApproverID, due, status).Scan(&id)
-		if err != nil {
+		var err error
+		if id, err = insertProject(ctx, tx, a, in, status); err != nil {
 			return err
 		}
 		d["project_id"] = strconv.FormatInt(id, 10)
-		if err := saveRisk(ctx, tx, id, in.Risk); err != nil {
-			return err
-		}
-		if err := saveDetails(ctx, tx, id, in.Details); err != nil {
-			return err
-		}
 		if err := addHistory(ctx, tx, a, id, ActCreate, "", StatusDraft, "", nil); err != nil {
 			return err
 		}
@@ -466,6 +454,25 @@ func (s Store) Create(ctx context.Context, a Actor, in Input, submit bool) (int6
 		return nil
 	})
 	return id, err
+}
+
+// insertProject confere as pessoas escolhidas e grava o projeto do ator, com risco e detalhes.
+func insertProject(ctx context.Context, tx pgx.Tx, a Actor, in Input, status string) (int64, error) {
+	if err := checkChosen(ctx, tx, people{a.ID, in.OwnerID, in.ApproverID}); err != nil {
+		return 0, err
+	}
+	due, _ := ParseDue(in.Due)
+	var id int64
+	if err := tx.QueryRow(ctx, `INSERT INTO pmo.projects
+		(title, objective, requester_user_id, owner_user_id, approver_user_id, due_date, status)
+		VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+		in.Title, in.Objective, a.ID, in.OwnerID, in.ApproverID, due, status).Scan(&id); err != nil {
+		return 0, err
+	}
+	if err := saveRisk(ctx, tx, id, in.Risk); err != nil {
+		return 0, err
+	}
+	return id, saveDetails(ctx, tx, id, in.Details)
 }
 
 // UpdateDraft troca os campos do rascunho e, se submit, envia para aprovação.

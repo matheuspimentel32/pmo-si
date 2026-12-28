@@ -1069,5 +1069,20 @@
   "history.reopen": "Reopened",
   "event.project.reopen": "Project reopened",
   "notify.event.reopened": "Project reopened",
-  "notify.event.team_reopen": "Project reopened"
+  "notify.event.team_reopen": "Project reopened",
+  "duplicate.title": "Duplicate project",
+  "duplicate.button": "Duplicate",
+  "duplicate.prefix": "Copy of",
+  "duplicate.save": "Create copy",
+  "duplicate.copies": "The copy will be your own draft, with this project's objective, risk questions, details, stages and activities.",
+  "duplicate.not_copied": "Not copied: status, evidence, comments, history, dependencies, references and access list.",
+  "duplicate.restricted": "This project is restricted. The copy will be restricted too.",
+  "duplicate.due_hint": "Activity dates move by the same amount as the due date, never to before today.",
+  "duplicate.ok": "Copy created as a draft. Check the data and the dates before submitting it for approval.",
+  "duplicate.ok_moved": "Copy created as a draft. Activities of people who can no longer receive them went to the owner. Check them before submitting it for approval.",
+  "duplicate.err.owner": "The chosen owner would receive someone else's activities but is not allowed to carry out activities.",
+  "history.duplicate": "Created as a copy",
+  "history.field.source": "Source project number",
+  "event.project.duplicate": "Project duplicated",
+  "events.d.from_project_id": "Source project number"
 }
