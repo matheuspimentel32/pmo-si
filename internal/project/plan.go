@@ -416,10 +416,21 @@ func (s Store) RemoveActivity(ctx context.Context, a Actor, projectID, id int64,
 	})
 }
 
+// ErrDepsPending: a atividade ainda espera outro item, e concluir assim exige justificativa própria (F11, 11.5).
+var ErrDepsPending = errors.New("project: a atividade tem dependência pendente")
+
+// StatusChange é o pedido de mudança de status da atividade.
+type StatusChange struct {
+	Status    string
+	Reason    string
+	DepReason string // por que concluir com dependência pendente; ignorada quando não há
+	File      *File
+}
+
 // SetActivityStatus muda o status: responsável pela atividade ou pelo projeto, ou o root (S3).
-// Concluir exige evidência (6.3): o comentário (reason), um arquivo ou os dois.
-func (s Store) SetActivityStatus(ctx context.Context, a Actor, projectID, id int64, version int, status, reason string, file *File) error {
-	reason = CleanReason(reason)
+// Concluir exige evidência (6.3): o comentário (Reason), um arquivo ou os dois.
+func (s Store) SetActivityStatus(ctx context.Context, a Actor, projectID, id int64, version int, c StatusChange) error {
+	status, reason, depReason, file := c.Status, CleanReason(c.Reason), CleanReason(c.DepReason), c.File
 	if !contains(ActivityStatuses, status) || !ActivityReasonOK(status, reason) {
 		return ErrInvalid
 	}
@@ -452,6 +463,16 @@ func (s Store) SetActivityStatus(ctx context.Context, a Actor, projectID, id int
 		detail := map[string]string{"activity_id": idText(id), "item": act.Title,
 			"from_activity_status": act.Status, "to_activity_status": status}
 		if status == ActivityDone {
+			waiting, err := pendingDeps(ctx, tx, id)
+			if err != nil {
+				return err
+			}
+			if waiting {
+				if !ValidReason(depReason) {
+					return ErrDepsPending
+				}
+				detail["dep_reason"] = depReason
+			}
 			e, err := s.addEvidence(ctx, tx, a, projectID, act, reason, file)
 			if err != nil {
 				return err

@@ -141,7 +141,7 @@ func planFlow(t *testing.T, p pools, users auth.PgUsers) {
 		if total, _ := plan(t, id).Count(); total != 0 {
 			t.Error("removida sai das contas")
 		}
-		want(t, "mexer em removida", st.SetActivityStatus(ctx, as(carla), id, a.ID, a.Version+2, project.ActivityDone, "Evidência do teste", nil), project.ErrNotFound)
+		want(t, "mexer em removida", st.SetActivityStatus(ctx, as(carla), id, a.ID, a.Version+2, project.StatusChange{Status: project.ActivityDone, Reason: "Evidência do teste"}), project.ErrNotFound)
 	})
 
 	t.Run("status: dono da atividade, só com projeto em andamento", func(t *testing.T) {
@@ -149,14 +149,14 @@ func planFlow(t *testing.T, p pools, users auth.PgUsers) {
 		ok(t, "etapa", st.CreateStage(ctx, as(carla), id, "E1"))
 		ok(t, "criar", st.CreateActivity(ctx, as(carla), id, in(plan(t, id)[0].ID, diego)))
 		a := plan(t, id)[0].Activities[0]
-		want(t, "outra pessoa", st.SetActivityStatus(ctx, as(ana), id, a.ID, 1, project.ActivityDone, "Evidência do teste", nil), project.ErrNotAssignee)
-		want(t, "bloquear sem motivo", st.SetActivityStatus(ctx, as(diego), id, a.ID, 1, project.ActivityBlocked, "", nil), project.ErrInvalid)
-		ok(t, "dono bloqueia", st.SetActivityStatus(ctx, as(diego), id, a.ID, 1, project.ActivityBlocked, "Esperando acesso", nil))
+		want(t, "outra pessoa", st.SetActivityStatus(ctx, as(ana), id, a.ID, 1, project.StatusChange{Status: project.ActivityDone, Reason: "Evidência do teste"}), project.ErrNotAssignee)
+		want(t, "bloquear sem motivo", st.SetActivityStatus(ctx, as(diego), id, a.ID, 1, project.StatusChange{Status: project.ActivityBlocked}), project.ErrInvalid)
+		ok(t, "dono bloqueia", st.SetActivityStatus(ctx, as(diego), id, a.ID, 1, project.StatusChange{Status: project.ActivityBlocked, Reason: "Esperando acesso"}))
 		if h := last(t, id); h.ItemFrom != "todo" || h.ItemTo != "blocked" || h.Reason != "Esperando acesso" || h.ActorName != "Diego Ramos" {
 			t.Errorf("histórico: %+v", h)
 		}
 		ok(t, "pausar projeto", st.Act(ctx, as(carla), id, project.OpPause, "in_progress", "Motivo do teste"))
-		want(t, "projeto pausado (S4)", st.SetActivityStatus(ctx, as(diego), id, a.ID, 2, project.ActivityDone, "Evidência do teste", nil), project.ErrStatus)
+		want(t, "projeto pausado (S4)", st.SetActivityStatus(ctx, as(diego), id, a.ID, 2, project.StatusChange{Status: project.ActivityDone, Reason: "Evidência do teste"}), project.ErrStatus)
 		ok(t, "planejar pausado", st.CreateStage(ctx, as(carla), id, "E2"))
 		ok(t, "retomar", st.Act(ctx, as(carla), id, project.OpResume, "paused", ""))
 
@@ -191,7 +191,7 @@ func planFlow(t *testing.T, p pools, users auth.PgUsers) {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				errs[i] = st.SetActivityStatus(ctx, as(diego), id, a.ID, a.Version, status, "Evidência do teste", nil)
+				errs[i] = st.SetActivityStatus(ctx, as(diego), id, a.ID, a.Version, project.StatusChange{Status: status, Reason: "Evidência do teste"})
 			}()
 		}
 		wg.Wait()

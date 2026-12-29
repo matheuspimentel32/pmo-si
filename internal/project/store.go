@@ -359,6 +359,7 @@ func (h *HistoryEntry) fill(d map[string]string, names historyNames) {
 		{Field: "reference", From: d["from_jira"], To: d["to_jira"]}, // linhas de antes da 0021
 		{Field: "source", To: d["from_project_id"]},                  // número do projeto copiado (F10)
 		{Field: "evidence", To: d["to_evidence"]},
+		{Field: "dep_reason", To: d["dep_reason"]},
 		{Field: "access", To: names.access},
 		{Field: "level", From: d["from_level"], To: d["to_level"], Coded: true},
 		{Field: "visibility", To: d["to_visibility"], Coded: true},

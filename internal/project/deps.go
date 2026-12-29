@@ -164,6 +164,14 @@ func (s Store) Dependencies(ctx context.Context, viewer Actor, projectID int64) 
 	return out, err
 }
 
+// pendingDeps diz se a atividade ainda espera algum item: pendente, ou removido e encerrado sem concluir.
+func pendingDeps(ctx context.Context, tx pgx.Tx, activityID int64) (bool, error) {
+	var waiting bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM (`+depSelect("0::bigint", "true")+depFrom+`
+		WHERE d.activity_id = $1 AND d.removed_at IS NULL) x WHERE x.state <> 'ready')`, activityID).Scan(&waiting)
+	return waiting, err
+}
+
 // Blocked lista o que está travando atividades abertas de projetos ativos, do mais antigo ao mais novo.
 func (s Store) Blocked(ctx context.Context, viewer Actor) ([]BlockedItem, error) {
 	rows, err := s.Pool.Query(ctx, `SELECT * FROM (`+depSelect("$3::bigint", "$4::boolean")+`,

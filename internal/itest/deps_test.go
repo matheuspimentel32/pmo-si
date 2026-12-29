@@ -3,6 +3,8 @@ package itest
 import (
 	"context"
 	"errors"
+	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -147,7 +149,19 @@ func depsFlow(t *testing.T, p pools, users auth.PgUsers) {
 	w.want("versão antiga", w.st.ResolveDependency(ctx, as(w.diego), p1, a1["A"].ID, ext.ID, ext.Version), project.ErrItemChanged)
 	b := deps("A")["B"]
 	w.want("atividade não se resolve à mão", w.st.ResolveDependency(ctx, as(w.carla), p1, a1["A"].ID, b.ID, b.Version), project.ErrInvalid)
-	w.ok(w.st.SetActivityStatus(ctx, as(w.diego), p1, a1["B"].ID, a1["B"].Version, project.ActivityDone, "Evidência do teste", nil))
+	// B ainda espera X (outro projeto): concluir assim pede uma justificativa própria, que fica no histórico.
+	done := project.StatusChange{Status: project.ActivityDone, Reason: "Evidência do teste"}
+	finish := func() error { return w.st.SetActivityStatus(ctx, as(w.diego), p1, a1["B"].ID, a1["B"].Version, done) }
+	w.want("concluir com dependência pendente", finish(), project.ErrDepsPending)
+	done.DepReason = strings.Repeat("x", 1001)
+	w.want("justificativa longa demais", finish(), project.ErrDepsPending)
+	done.DepReason = "X foi atendida por telefone"
+	w.ok(finish())
+	hist, err := w.st.History(ctx, w.root, p1)
+	w.ok(err)
+	if h := hist[len(hist)-1]; !slices.Contains(h.Changes, project.Change{Field: "dep_reason", To: done.DepReason}) || h.Reason != done.Reason {
+		t.Errorf("justificativa no histórico: %+v", h)
+	}
 	if d := deps("A"); d["B"].State != project.DepReady || d["Fornecedor X"].State != project.DepReady {
 		t.Errorf("deveriam estar resolvidas: %+v", d)
 	}

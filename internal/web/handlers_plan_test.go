@@ -53,9 +53,9 @@ func (m *memProjects) UpdateActivity(_ context.Context, a project.Actor, pid, id
 func (m *memProjects) RemoveActivity(_ context.Context, a project.Actor, pid, id int64, v int, reason string) error {
 	return m.record(projCall{Op: "act_remove", Actor: a, ID: pid, Arg: fmt.Sprint(id, "|", v, "|", reason)})
 }
-func (m *memProjects) SetActivityStatus(_ context.Context, a project.Actor, pid, id int64, v int, status, reason string, f *project.File) error {
-	m.file = f
-	return m.record(projCall{Op: "act_status", Actor: a, ID: pid, Arg: fmt.Sprint(id, "|", v, "|", status, "|", reason)})
+func (m *memProjects) SetActivityStatus(_ context.Context, a project.Actor, pid, id int64, v int, ch project.StatusChange) error {
+	m.file, m.depReason = ch.File, ch.DepReason
+	return m.record(projCall{Op: "act_status", Actor: a, ID: pid, Arg: fmt.Sprint(id, "|", v, "|", ch.Status, "|", ch.Reason)})
 }
 
 func samplePlanView() planView {

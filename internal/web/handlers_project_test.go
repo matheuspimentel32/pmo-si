@@ -31,6 +31,7 @@ type memProjects struct {
 	status  string // status do projeto 5 em Get ("" = rascunho)
 	// lastFilter é o último filtro recebido por List.
 	lastFilter project.ListFilter
+	depReason  string
 	file       *project.File // último arquivo recebido por SetActivityStatus (6.3)
 	details    project.Details
 	risk       project.Risk           // respostas do projeto 5

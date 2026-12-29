@@ -24,7 +24,7 @@ type Plans interface {
 	CreateActivity(ctx context.Context, a project.Actor, projectID int64, in project.ActivityInput) error
 	UpdateActivity(ctx context.Context, a project.Actor, projectID, id int64, version int, in project.ActivityInput) error
 	RemoveActivity(ctx context.Context, a project.Actor, projectID, id int64, version int, reason string) error
-	SetActivityStatus(ctx context.Context, a project.Actor, projectID, id int64, version int, status, reason string, file *project.File) error
+	SetActivityStatus(ctx context.Context, a project.Actor, projectID, id int64, version int, c project.StatusChange) error
 }
 
 func (s *Server) planRoutes(h func(pattern string, perm rbac.Permission, fn http.HandlerFunc)) {
@@ -55,9 +55,10 @@ type activityView struct {
 	Next      []string           // status para onde pode ir
 	Evidence  []project.Evidence // evidências das conclusões (6.3)
 	// Devolvidos depois de um erro.
-	Failed bool
-	Status string // status escolhido
-	Note   string
+	Failed    bool
+	Status    string // status escolhido
+	Note      string
+	DepReason string
 }
 
 type stageView struct {
@@ -81,6 +82,7 @@ type planView struct {
 type planError struct {
 	Activity     int64
 	Status, Note string
+	DepReason    string
 	StageName    string
 }
 
@@ -122,7 +124,7 @@ func (s *Server) buildPlan(r *http.Request, p project.Project, e planError) (pla
 				}
 			}
 			if a.ID == e.Activity {
-				av.Failed, av.Status, av.Note = true, e.Status, e.Note
+				av.Failed, av.Status, av.Note, av.DepReason = true, e.Status, e.Note, e.DepReason
 			}
 			sv.Items = append(sv.Items, av)
 		}
@@ -165,6 +167,7 @@ func planNotice(err error) (notice, int, bool) {
 		errReference:             "reference.err.text",
 		project.ErrEvidence:      "evidence.err.missing",
 		project.ErrEvidenceFile:  "evidence.err.file",
+		project.ErrDepsPending:   "deps.err.pending",
 	} {
 		if errors.Is(err, target) {
 			return notice{"error", key}, http.StatusBadRequest, true
@@ -478,6 +481,7 @@ func (s *Server) finishActivity(w http.ResponseWriter, r *http.Request, d activi
 func (s *Server) activityStatus(w http.ResponseWriter, r *http.Request) {
 	item, ok := itemID(r)
 	status, note := r.PostFormValue("status"), project.CleanReason(r.PostFormValue("note"))
+	depReason := project.CleanReason(r.PostFormValue("dep_reason"))
 	if !ok || !validActivityStatus(status) {
 		s.renderError(w, r, http.StatusBadRequest, "badrequest")
 		return
@@ -487,11 +491,12 @@ func (s *Server) activityStatus(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, r, err)
 		return
 	}
-	s.planAction(w, r, "activity_status", planError{Activity: item, Status: status, Note: note}, func(a project.Actor, id int64) error {
+	s.planAction(w, r, "activity_status", planError{Activity: item, Status: status, Note: note, DepReason: depReason}, func(a project.Actor, id int64) error {
 		if !project.ActivityReasonOK(status, note) {
 			return errReasonMissing
 		}
-		return s.d.Projects.SetActivityStatus(r.Context(), a, id, item, formVersion(r), status, note, file)
+		return s.d.Projects.SetActivityStatus(r.Context(), a, id, item, formVersion(r),
+			project.StatusChange{Status: status, Reason: note, DepReason: depReason, File: file})
 	})
 }
 

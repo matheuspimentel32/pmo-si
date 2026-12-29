@@ -104,6 +104,10 @@
                 <span class="hint">{{t "activity.note_hint"}}</span>
                 <textarea name="note" maxlength="1000" rows="2">{{.Note}}</textarea>
               </label>
+              {{if .Waiting}}<label class="field">{{t "deps.done_reason"}}
+                <span class="hint">{{t "deps.done_reason_hint"}}</span>
+                <textarea name="dep_reason" maxlength="1000" rows="2">{{.DepReason}}</textarea>
+              </label>{{end}}
               {{if ne .Activity.Status "done"}}<label class="field">{{t "evidence.file"}}
                 <span class="hint">{{t "evidence.hint"}}</span>
                 <input type="file" name="file" accept=".pdf,.zip,application/pdf,application/zip">

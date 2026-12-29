@@ -103,3 +103,23 @@ func TestBlockedList(t *testing.T) {
 	_, body := get(t, c, e.srv.URL+"/travando")
 	wantAll(t, body, "Listar &lt;i&gt;", "Fornecedor &lt;b&gt;", "Área ou fornecedor externo", "Sem responsável: o item")
 }
+
+// Concluir com dependência pendente pede justificativa própria (relatório de 2026-12-29, nº 5).
+func TestDoneWithPendingDependency(t *testing.T) {
+	e, c, tok := planEnv(t, "carla.nunes@example.com")
+	_, body := get(t, c, e.srv.URL+"/projetos/5")
+	if strings.Count(body, `name="dep_reason"`) != 1 { // só a atividade 21 espera algo
+		t.Error("o campo aparece só na atividade com dependência pendente")
+	}
+	form := url.Values{"csrf": {tok}, "version": {"1"}, "status": {"done"}, "note": {"Feito"}, "dep_reason": {"Resolvido <por> telefone"}}
+	post(t, c, e.srv.URL+"/projetos/5/atividades/21/status", form)
+	if last, _ := e.proj.last(); last.Op != "act_status" || e.proj.depReason != "Resolvido <por> telefone" {
+		t.Errorf("justificativa não chegou: %+v %q", last, e.proj.depReason)
+	}
+	e.proj.nextErr = project.ErrDepsPending
+	resp, body := post(t, c, e.srv.URL+"/projetos/5/atividades/21/status", form)
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("sem justificativa: %d", resp.StatusCode)
+	}
+	wantAll(t, body, "ainda tem dependência pendente", "Resolvido &lt;por&gt; telefone", ">Feito</textarea>")
+}

@@ -38,7 +38,7 @@ func phase6Flow(t *testing.T, p pools, users auth.PgUsers) {
 		w.ok(st.CreateActivity(ctx, as(w.carla), id, in))
 		a := w.activities(id)["A"]
 		w.want("dependência no rascunho", st.AddDependency(ctx, as(w.carla), id, a.ID, project.DepInput{Kind: "external", Party: "X"}), project.ErrStatus)
-		w.want("status no rascunho", st.SetActivityStatus(ctx, as(w.diego), id, a.ID, a.Version, project.ActivityInProgress, "", nil), project.ErrStatus)
+		w.want("status no rascunho", st.SetActivityStatus(ctx, as(w.diego), id, a.ID, a.Version, project.StatusChange{Status: project.ActivityInProgress}), project.ErrStatus)
 		mine, err := st.MyActivities(ctx, w.diego)
 		w.ok(err)
 		for _, m := range mine {
@@ -121,9 +121,9 @@ func phase6Flow(t *testing.T, p pools, users auth.PgUsers) {
 		other, _ := w.project("F6: outro")
 		a, b := acts["A"], acts["B"]
 		pdf := &project.File{Name: "laudo.pdf", Content: append([]byte("%PDF-1.7\n"), bytes.Repeat([]byte{0, 255}, 1000)...)}
-		w.want("sem evidência", st.SetActivityStatus(ctx, as(w.diego), id, a.ID, a.Version, project.ActivityDone, "", nil), project.ErrEvidence)
-		w.want("outra pessoa", st.SetActivityStatus(ctx, as(w.bruno), id, a.ID, a.Version, project.ActivityDone, "", pdf), project.ErrNotAssignee)
-		w.ok(st.SetActivityStatus(ctx, as(w.diego), id, a.ID, a.Version, project.ActivityDone, "", pdf))
+		w.want("sem evidência", st.SetActivityStatus(ctx, as(w.diego), id, a.ID, a.Version, project.StatusChange{Status: project.ActivityDone}), project.ErrEvidence)
+		w.want("outra pessoa", st.SetActivityStatus(ctx, as(w.bruno), id, a.ID, a.Version, project.StatusChange{Status: project.ActivityDone, File: pdf}), project.ErrNotAssignee)
+		w.ok(st.SetActivityStatus(ctx, as(w.diego), id, a.ID, a.Version, project.StatusChange{Status: project.ActivityDone, File: pdf}))
 		evs, err := st.Evidences(ctx, id)
 		w.ok(err)
 		e := evs[a.ID][0]
@@ -146,9 +146,9 @@ func phase6Flow(t *testing.T, p pools, users auth.PgUsers) {
 			}
 		}
 		// Reabrir mantém a evidência; concluir de novo pede outra.
-		w.ok(st.SetActivityStatus(ctx, as(w.diego), id, a.ID, a.Version+1, project.ActivityInProgress, "", nil))
-		w.want("concluir de novo", st.SetActivityStatus(ctx, as(w.diego), id, a.ID, a.Version+2, project.ActivityDone, "", nil), project.ErrEvidence)
-		w.ok(st.SetActivityStatus(ctx, as(w.diego), id, a.ID, a.Version+2, project.ActivityDone, "Refeito", nil))
+		w.ok(st.SetActivityStatus(ctx, as(w.diego), id, a.ID, a.Version+1, project.StatusChange{Status: project.ActivityInProgress}))
+		w.want("concluir de novo", st.SetActivityStatus(ctx, as(w.diego), id, a.ID, a.Version+2, project.StatusChange{Status: project.ActivityDone}), project.ErrEvidence)
+		w.ok(st.SetActivityStatus(ctx, as(w.diego), id, a.ID, a.Version+2, project.StatusChange{Status: project.ActivityDone, Reason: "Refeito"}))
 		if evs, _ = st.Evidences(ctx, id); len(evs[a.ID]) != 2 {
 			t.Errorf("evidências: %d", len(evs[a.ID]))
 		}

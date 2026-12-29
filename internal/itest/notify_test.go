@@ -50,7 +50,7 @@ func notifyFlow(t *testing.T, p pools, users auth.PgUsers) {
 	if n(`kind = 'unblocked' AND `+forProject, pid) != 0 || n(`kind IN ('daily','weekly','team')`) != 0 {
 		t.Error("nada liberado ainda e nenhum resumo antes das 7h")
 	}
-	w.ok(w.st.SetActivityStatus(ctx, as(w.diego), pid, acts["Antes"].ID, acts["Antes"].Version, project.ActivityDone, "Evidência do teste", nil))
+	w.ok(w.st.SetActivityStatus(ctx, as(w.diego), pid, acts["Antes"].ID, acts["Antes"].Version, project.StatusChange{Status: project.ActivityDone, Reason: "Evidência do teste"}))
 
 	// Bruno desliga o resumo semanal.
 	w.ok(early.SetPrefs(ctx, w.bruno, notify.Prefs{Immediate: true, Daily: true, Lang: "en-US"}))

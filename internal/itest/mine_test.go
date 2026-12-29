@@ -51,7 +51,7 @@ func mineFlow(t *testing.T, p pools, users auth.PgUsers) {
 		case "removida":
 			ok(st.RemoveActivity(ctx, as(carla), id, a.ID, a.Version, "Não precisa"))
 		case "concluída":
-			ok(st.SetActivityStatus(ctx, as(diego), id, a.ID, a.Version, project.ActivityDone, "Evidência do teste", nil))
+			ok(st.SetActivityStatus(ctx, as(diego), id, a.ID, a.Version, project.StatusChange{Status: project.ActivityDone, Reason: "Evidência do teste"}))
 		}
 	}
 	mine := func(s project.Store, user int64) (titles []string) {
