@@ -25,9 +25,10 @@ type identCall struct {
 type memIdentity struct {
 	mu      sync.Mutex
 	calls   []identCall
-	nextErr error           // erro da próxima gravação
-	nextRes identity.Result // resultado da próxima gravação
-	allow   bool            // configuração P5
+	nextErr error               // erro da próxima gravação
+	nextRes identity.Result     // resultado da próxima gravação
+	allow   bool                // configuração P5
+	locked  map[int64]time.Time // fim do bloqueio por usuário (12.3)
 }
 
 func newMemIdentity() *memIdentity { return &memIdentity{} }
@@ -39,6 +40,14 @@ func sampleUsers() []identity.User {
 		{ID: 7, Subject: "local-1", DisplayName: "Lia Campos", Email: "lia.campos@example.com", Active: true, Local: true, MFA: true},
 		{ID: 9, Subject: "root", DisplayName: "root", Email: "root@local", Active: true, BreakGlass: true},
 	}
+}
+
+// lockedUser é o usuário i da amostra, bloqueado (12.3).
+func lockedUser(i int) identity.User {
+	u := sampleUsers()[i]
+	until := time.Date(2026, 12, 20, 12, 10, 0, 0, time.UTC)
+	u.LockedUntil = &until
+	return u
 }
 
 var sampleProvisional = identity.Provisional{Password: "Provisoria-Sintetica-1", ExpiresAt: time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)}
@@ -69,9 +78,18 @@ func (m *memIdentity) last() (identCall, int) {
 	return m.calls[len(m.calls)-1], len(m.calls)
 }
 
-func (m *memIdentity) ListUsers(context.Context) ([]identity.User, error) { return sampleUsers(), nil }
+func (m *memIdentity) users() []identity.User {
+	us := sampleUsers()
+	for i := range us {
+		if until, ok := m.locked[us[i].ID]; ok {
+			us[i].LockedUntil = &until
+		}
+	}
+	return us
+}
+func (m *memIdentity) ListUsers(context.Context) ([]identity.User, error) { return m.users(), nil }
 func (m *memIdentity) GetUser(_ context.Context, id int64) (identity.User, bool, error) {
-	for _, u := range sampleUsers() {
+	for _, u := range m.users() {
 		if u.ID == id {
 			return u, true, nil
 		}
@@ -84,6 +102,9 @@ func (m *memIdentity) CreateUser(_ context.Context, a identity.Actor, in identit
 }
 func (m *memIdentity) UpdateUser(_ context.Context, a identity.Actor, id int64, in identity.UserInput) (identity.Result, error) {
 	return m.record("update_user", a, id, in.Email)
+}
+func (m *memIdentity) Unlock(_ context.Context, a identity.Actor, id int64) (identity.Result, error) {
+	return m.record("unlock", a, id, "")
 }
 func (m *memIdentity) DeleteUser(_ context.Context, a identity.Actor, id int64) (identity.Result, error) {
 	return m.record("delete_user", a, id, "")
@@ -369,7 +390,7 @@ func TestIdentityBadRequests(t *testing.T) {
 
 func TestBackPath(t *testing.T) {
 	cases := map[string]string{
-		"/admin/usuarios/3/ativo": "/admin/usuarios/3", "/admin/grupos/1/membros": "/admin/grupos/1",
+		"/admin/usuarios/3/ativo": "/admin/usuarios/3", "/admin/usuarios/3/desbloquear": "/admin/usuarios/3", "/admin/grupos/1/membros": "/admin/grupos/1",
 		"/admin/grupos/1/papeis": "/admin/grupos/1", "/admin/usuarios/novo": "/admin/usuarios/novo",
 	}
 	for in, want := range cases {
@@ -479,5 +500,66 @@ func TestIdentityRootPageIsReadOnly(t *testing.T) {
 	resp, body := post(t, c, e.srv.URL+"/admin/usuarios/9", url.Values{"csrf": {tok}, "display_name": {"Outro nome"}, "email": {"outro@example.com"}})
 	if call, _ := e.ident.last(); resp.StatusCode != http.StatusForbidden || call.Op != "update_user" || strings.Contains(body, "Outro nome") || !strings.Contains(body, "conta root não pode ser alterada") {
 		t.Errorf("edição direta da root: %d %+v", resp.StatusCode, call)
+	}
+}
+
+// A conta bloqueada por senha errada aparece como bloqueada, com o prazo, e outro administrador a libera (12.3).
+func TestIdentityLockedAccount(t *testing.T) {
+	e, c, tok := adminEnv(t)
+	now := *e.now
+	const action = "/admin/usuarios/3/desbloquear"
+	if _, body := get(t, c, e.srv.URL+"/admin/usuarios/3"); strings.Contains(body, action) || strings.Contains(body, "Bloqueado até") {
+		t.Error("conta livre não mostra bloqueio")
+	}
+	e.ident.locked = map[int64]time.Time{3: now.Add(10 * time.Minute), 6: now.Add(10 * time.Minute), 7: now.Add(-time.Minute), 9: now.Add(10 * time.Minute)}
+	until := formatDateTime(LangPT, e.ident.locked[3])
+	_, body := get(t, c, e.srv.URL+"/admin/usuarios/3")
+	wantAll(t, body, "Bloqueado até "+until, `action="`+action+`"`, "sem alterar a senha")
+	if _, body = get(t, c, e.srv.URL+"/admin/usuarios/6"); !strings.Contains(body, "peça a outro administrador") || strings.Contains(body, "/desbloquear") {
+		t.Error("a própria conta não se desbloqueia")
+	}
+	if _, body = get(t, c, e.srv.URL+"/admin/usuarios/9"); !strings.Contains(body, "Bloqueado até") || strings.Contains(body, "/desbloquear") {
+		t.Error("a root mostra o bloqueio, sem o botão")
+	}
+	if _, body = get(t, c, e.srv.URL+"/admin/usuarios/7"); strings.Contains(body, "Bloqueado até") {
+		t.Error("bloqueio vencido não aparece")
+	}
+	_, body = get(t, c, e.srv.URL+"/admin/usuarios?status=locked")
+	if strings.Count(body, "Bloqueado até") != 3 || !strings.Contains(body, "Carla Nunes") || strings.Contains(body, "Lia Campos") {
+		t.Error("o filtro Bloqueados lista só quem está bloqueado agora")
+	}
+	if _, body = get(t, c, e.srv.URL+"/admin"); !strings.Contains(body, `href="/admin/usuarios?status=locked"`) {
+		t.Error("a visão geral deveria levar aos bloqueados")
+	}
+
+	form := url.Values{"csrf": {tok}}
+	resp, _ := post(t, c, e.srv.URL+action, form)
+	if call, _ := e.ident.last(); resp.Header.Get("Location") != "/admin/usuarios/3?m=unlocked" || call.Op != "unlock" || call.ID != 3 || call.Actor.ID != 6 {
+		t.Errorf("desbloquear: %d %+v", resp.StatusCode, call)
+	}
+	if _, body = get(t, c, e.srv.URL+"/admin/usuarios/3?m=unlocked"); !strings.Contains(body, "Conta desbloqueada.") {
+		t.Error("faltou o aviso")
+	}
+	for err, want := range map[error]int{identity.ErrSelfUnlock: 403, identity.ErrBreakGlass: 403, identity.ErrNoChange: 303, identity.ErrNotFound: 404} {
+		e.ident.nextErr = err
+		if resp, _ := post(t, c, e.srv.URL+action, form); resp.StatusCode != want {
+			t.Errorf("%v: %d, esperado %d", err, resp.StatusCode, want)
+		}
+	}
+	_, before := e.ident.last()
+	if resp, _ := post(t, c, e.srv.URL+action, url.Values{}); resp.StatusCode != http.StatusForbidden {
+		t.Errorf("sem o token da tela: %d", resp.StatusCode)
+	}
+	c = e.client(t)
+	tok = e.login(t, c, "fabio.lins@example.com")
+	if resp, _ := post(t, c, e.srv.URL+action, url.Values{"csrf": {tok}}); resp.Header.Get("Location") != "/reauth?next=/admin/usuarios/3" {
+		t.Errorf("sem a senha de novo: %d %s", resp.StatusCode, resp.Header.Get("Location"))
+	}
+	tok = e.login(t, c, "carla.nunes@example.com")
+	if resp, _ := post(t, c, e.srv.URL+action, url.Values{"csrf": {tok}}); resp.StatusCode != http.StatusForbidden {
+		t.Errorf("sem permissão: %d", resp.StatusCode)
+	}
+	if _, n := e.ident.last(); n != before {
+		t.Error("pedido recusado chegou ao armazenamento")
 	}
 }

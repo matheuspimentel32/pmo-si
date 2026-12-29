@@ -75,7 +75,7 @@ func newAdminData(o overview.Overview, perms rbac.Set, secretExpiring bool) admi
 			{Key: "active", Count: o.Active, Href: "/admin/usuarios?status=active"},
 			{Key: "unused", Count: o.Unused, Href: "/admin/usuarios?status=unused", Alert: o.Unused > 0},
 			{Key: "deactivated", Count: o.Deactivated, Href: "/admin/usuarios?status=inactive"},
-			{Key: "locked", Count: o.Locked, Alert: o.Locked > 0},
+			{Key: "locked", Count: o.Locked, Href: "/admin/usuarios?status=locked", Alert: o.Locked > 0},
 		}
 		d.add("stuck", o.StuckApprovals, "/admin/substitutos")
 		d.add("no_group", o.NoGroup, "/admin/usuarios?status=no_group")

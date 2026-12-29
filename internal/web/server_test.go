@@ -605,6 +605,8 @@ func TestEveryTemplateRendersInBothLanguages(t *testing.T) {
 		{"admin_user_form", userFormData{New: true, SSO: true, User: identity.User{Active: true, Local: true}}},
 		{"admin_user_form", userFormData{SSO: true, SSOOn: true, User: sampleUsers()[2], Errors: identity.FieldErrors{"subject": "identity.err.subject"}}},
 		{"admin_user_password", provisionalData{ID: 7, Reset: true}},
+		{"admin_user_form", userFormData{User: lockedUser(0), Locked: true}}, {"admin_user_form", userFormData{User: lockedUser(1), Locked: true, Self: true}},
+		{"admin_user_form", userFormData{User: lockedUser(3), Locked: true}}, {"admin_users", usersData{Users: []identity.User{lockedUser(0)}, Statuses: userStatuses}},
 	}
 	for _, name := range pages {
 		samples = append(samples, sample{name, data[name]})

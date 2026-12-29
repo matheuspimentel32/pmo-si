@@ -251,6 +251,7 @@ func TestIntegration(t *testing.T) {
 	t.Run("devolver, retirar, trocar aprovador, reabrir e duplicar (F10)", func(t *testing.T) { correctionFlow(t, p, users) })
 	t.Run("acesso por projeto (8.3)", func(t *testing.T) { accessFlow(t, p, users, creds) })
 	t.Run("rascunho cancelado (12.1)", func(t *testing.T) { cancelledDraftFlow(t, p, users, creds) })
+	t.Run("conta bloqueada (12.3)", func(t *testing.T) { unlockFlow(t, p, users, creds) })
 }
 
 // identityFlow cobre o plano F1.1b §6: mudança e evento juntos, regras P1, P3, P4 e o aviso da D4.

@@ -26,7 +26,7 @@
       <td><span class="label">{{t "identity.user.access"}}: </span>{{if or .Local .BreakGlass}}{{t "identity.user.access.local"}}{{else}}{{t "identity.user.access.microsoft"}}{{end}}</td>
       <td><span class="label">{{t "me.groups"}}: </span>{{if .BreakGlass}}<span class="muted">{{t "identity.user.break_glass_groups"}}</span>{{else}}<ul class="tags">{{range .Groups}}<li>{{.}}</li>{{else}}<li class="empty">{{t "me.none"}}</li>{{end}}</ul>{{end}}</td>
       <td><span class="label">{{t "admin.users.last_login"}}: </span>{{with .LastLogin}}{{datetime .}}{{else}}<span class="muted">{{t "admin.users.never"}}</span>{{end}}</td>
-      <td><span class="label">{{t "identity.status"}}: </span>{{if .Active}}{{t "identity.active"}}{{else}}<strong>{{t "identity.inactive"}}</strong>{{end}}</td>
+      <td><span class="label">{{t "identity.status"}}: </span>{{if .Active}}{{t "identity.active"}}{{else}}<strong>{{t "identity.inactive"}}</strong>{{end}}{{if .Locked $.Data.Now}} <span class="badge late">{{t "identity.locked_until"}} {{datetime .LockedUntil}}</span>{{end}}</td>
     </tr>{{end}}</tbody>
   </table>
   {{else}}<p class="muted">{{t "admin.users.none"}}</p>{{end}}

@@ -10,8 +10,9 @@
     <dt>{{t "identity.user.access"}}</dt><dd>{{t "identity.user.access.local"}}</dd>
     <dt>{{t "me.permissions"}}</dt><dd>{{t "identity.user.break_glass_groups"}}</dd>
     <dt>{{t "admin.users.last_login"}}</dt><dd>{{with .Data.User.LastLogin}}{{datetime .}}{{else}}{{t "admin.users.never"}}{{end}}</dd>
-    <dt>{{t "identity.status"}}</dt><dd>{{if .Data.User.Active}}{{t "identity.active"}}{{else}}<strong>{{t "identity.inactive"}}</strong>{{end}}</dd>
+    <dt>{{t "identity.status"}}</dt><dd>{{if .Data.User.Active}}{{t "identity.active"}}{{else}}<strong>{{t "identity.inactive"}}</strong>{{end}}{{if .Data.Locked}} <span class="badge late">{{t "identity.locked_until"}} {{datetime .Data.User.LockedUntil}}</span>{{end}}</dd>
   </dl>
+  {{if .Data.Locked}}<p class="muted">{{t "identity.locked.hint"}} {{t "identity.locked.wait"}}</p>{{end}}
 </section>
 {{else}}
 <section class="card form">
@@ -79,7 +80,14 @@
 {{end}}
 <section class="card">
   <h2>{{t "identity.status"}}</h2>
-  <p>{{if .Data.User.Active}}{{t "identity.active"}}{{else}}<strong>{{t "identity.inactive"}}</strong>{{end}}</p>
+  <p>{{if .Data.User.Active}}{{t "identity.active"}}{{else}}<strong>{{t "identity.inactive"}}</strong>{{end}}{{if .Data.Locked}} <span class="badge late">{{t "identity.locked_until"}} {{datetime .Data.User.LockedUntil}}</span>{{end}}</p>
+  {{if .Data.Locked}}
+  <p class="muted">{{t "identity.locked.hint"}} {{if .Data.Self}}{{t "identity.locked.self"}}{{else}}{{t "identity.unlock.hint"}}{{end}}</p>
+  {{if not .Data.Self}}<form method="post" action="/admin/usuarios/{{.Data.User.ID}}/desbloquear">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <button type="submit">{{t "identity.unlock"}}</button>
+  </form>{{end}}
+  {{end}}
   <form method="post" action="/admin/usuarios/{{.Data.User.ID}}/ativo">
     <input type="hidden" name="csrf" value="{{.CSRF}}">
     {{if .Data.User.Active}}

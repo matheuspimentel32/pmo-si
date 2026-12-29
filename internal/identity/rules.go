@@ -35,12 +35,13 @@ var (
 	ErrLastAdmin   = errors.New("identity: ficaria sem nenhum administrador ativo")          // P3, D5 = A
 	ErrSelfAssign  = errors.New("identity: autoatribuição desligada pelo administrador")     // P5, D6
 	ErrOpenDuties  = errors.New("identity: a pessoa ainda tem trabalho em aberto")           // F4.2, D1
+	ErrSelfUnlock  = errors.New("identity: ninguém desbloqueia a própria conta")             // 12.3, D1
 )
 
 // IsDenied diz se o erro é uma recusa por regra.
 func IsDenied(err error) bool {
 	return errors.Is(err, ErrBreakGlass) || errors.Is(err, ErrSelfLockout) || errors.Is(err, ErrLastAdmin) ||
-		errors.Is(err, ErrSelfAssign) || errors.Is(err, ErrOpenDuties)
+		errors.Is(err, ErrSelfAssign) || errors.Is(err, ErrOpenDuties) || errors.Is(err, ErrSelfUnlock)
 }
 
 // denyReason é o código curto que vai no detalhe do evento.
@@ -56,6 +57,8 @@ func denyReason(err error) string {
 		return "self_assign"
 	case errors.Is(err, ErrOpenDuties):
 		return "open_duties"
+	case errors.Is(err, ErrSelfUnlock):
+		return "self_unlock"
 	}
 	return "other"
 }

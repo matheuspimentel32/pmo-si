@@ -22,6 +22,7 @@ const (
 	EvUserDeactivate   = "identity.user.deactivate"
 	EvUserDelete       = "identity.user.delete"
 	EvUserReset        = "identity.user.reset_access"
+	EvUserUnlock       = "identity.user.unlock"
 	EvUserLink         = "identity.user.link"
 	EvGroupCreate      = "identity.group.create"
 	EvGroupUpdate      = "identity.group.update"
@@ -62,7 +63,11 @@ type User struct {
 	MFA         bool       // aplicativo autenticador cadastrado
 	MustChange  bool       // senha provisória
 	ExpiresAt   *time.Time // fim da senha provisória
+	LockedUntil *time.Time // fim do último bloqueio por tentativas erradas (12.3)
 }
+
+// Locked diz se a conta está bloqueada agora por tentativas erradas de entrar.
+func (u User) Locked(now time.Time) bool { return u.LockedUntil != nil && u.LockedUntil.After(now) }
 
 // UnusedDays é o prazo sem login a partir do qual a conta merece revisão.
 const UnusedDays = 90
@@ -115,7 +120,7 @@ const userSelect = `SELECT u.id, u.subject, u.display_name, u.email, u.active, u
 	coalesce(array_agg(g.name ORDER BY g.name) FILTER (WHERE g.name IS NOT NULL), '{}'),
 	u.created_at, ` + LastLogin + `, u.local_login,
 	EXISTS (SELECT 1 FROM pmo.user_mfa m WHERE m.user_id = u.id AND m.confirmed_at IS NOT NULL),
-	u.must_change_password, u.password_expires_at
+	u.must_change_password, u.password_expires_at, u.locked_until
 	FROM pmo.users u
 	LEFT JOIN pmo.user_groups ug ON ug.user_id = u.id
 	LEFT JOIN pmo.groups g       ON g.id = ug.group_id `
@@ -123,7 +128,7 @@ const userSelect = `SELECT u.id, u.subject, u.display_name, u.email, u.active, u
 func scanUserRow(row pgx.CollectableRow) (User, error) {
 	var u User
 	err := row.Scan(&u.ID, &u.Subject, &u.DisplayName, &u.Email, &u.Active, &u.BreakGlass, &u.Groups, &u.CreatedAt, &u.LastLogin,
-		&u.Local, &u.MFA, &u.MustChange, &u.ExpiresAt)
+		&u.Local, &u.MFA, &u.MustChange, &u.ExpiresAt, &u.LockedUntil)
 	return u, err
 }
 
@@ -280,6 +285,23 @@ func (s Store) SetActive(ctx context.Context, a Actor, id int64, active bool) (R
 			return nil, err
 		}
 		return []int64{id}, nil
+	})
+}
+
+// Unlock encerra antes do prazo o bloqueio por tentativas erradas (12.3). Não muda a senha, o aplicativo
+// autenticador nem as sessões. Ninguém desbloqueia a própria conta, e a root espera o prazo.
+func (s Store) Unlock(ctx context.Context, a Actor, id int64) (Result, error) {
+	d := map[string]string{"user_id": strconv.FormatInt(id, 10)}
+	return s.write(ctx, a, EvUserUnlock, d, func(tx pgx.Tx) ([]int64, error) {
+		if err := editableUser(ctx, tx, id); err != nil {
+			return nil, err
+		}
+		if id == a.ID {
+			return nil, ErrSelfUnlock
+		}
+		tag, err := tx.Exec(ctx, `UPDATE pmo.users SET failed_logins = 0, locked_until = NULL, updated_at = now()
+			WHERE id = $1 AND locked_until > now()`, id)
+		return nil, rowsOr(tag, err, ErrNoChange)
 	})
 }
 

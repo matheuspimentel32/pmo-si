@@ -21,6 +21,7 @@ type Identity interface {
 	UpdateUser(ctx context.Context, a identity.Actor, id int64, in identity.UserInput) (identity.Result, error)
 	SetActive(ctx context.Context, a identity.Actor, id int64, active bool) (identity.Result, error)
 	DeleteUser(ctx context.Context, a identity.Actor, id int64) (identity.Result, error)
+	Unlock(ctx context.Context, a identity.Actor, id int64) (identity.Result, error)
 	CreateLocalUser(ctx context.Context, a identity.Actor, in identity.UserInput) (int64, identity.Provisional, identity.Result, error)
 	ResetAccess(ctx context.Context, a identity.Actor, id int64) (identity.Provisional, identity.Result, error)
 	LinkMicrosoft(ctx context.Context, a identity.Actor, id int64, objectID string) (identity.Result, error)
@@ -53,6 +54,7 @@ func (s *Server) identityRoutes() {
 	get("/admin/usuarios/{id}", s.userEditForm)
 	post("/admin/usuarios/{id}", s.userUpdate)
 	post("/admin/usuarios/{id}/ativo", s.userSetActive)
+	post("/admin/usuarios/{id}/desbloquear", s.userUnlock)
 	post("/admin/usuarios/{id}/excluir", s.userDelete)
 	post("/admin/usuarios/{id}/redefinir", s.userReset)
 	post("/admin/usuarios/{id}/vincular", s.userLink)
@@ -82,7 +84,7 @@ func (s *Server) reauthPost(next http.Handler) http.Handler {
 
 // backPath tira o sufixo de ação para chegar à tela de origem.
 func backPath(p string) string {
-	for _, suf := range []string{"/ligar", "/ativo", "/excluir", "/redefinir", "/vincular", "/membros", "/papeis"} {
+	for _, suf := range []string{"/ligar", "/ativo", "/desbloquear", "/excluir", "/redefinir", "/vincular", "/membros", "/papeis"} {
 		if strings.HasSuffix(p, suf) {
 			return strings.TrimSuffix(p, suf)
 		}
@@ -114,6 +116,7 @@ var okNotices = map[string]notice{
 	"nochange": {"ok", "identity.ok.nochange"},
 	"deleted":  {"ok", "identity.ok.deleted"},
 	"linked":   {"ok", "identity.ok.linked"},
+	"unlocked": {"ok", "identity.ok.unlocked"},
 }
 
 func noticeFromQuery(r *http.Request) *notice {
@@ -141,6 +144,8 @@ func errNotice(err error) (notice, int, bool) {
 		return notice{"error", "identity.err.last_admin"}, http.StatusConflict, true
 	case errors.Is(err, identity.ErrSelfAssign):
 		return notice{"error", "identity.err.self_assign"}, http.StatusForbidden, true
+	case errors.Is(err, identity.ErrSelfUnlock):
+		return notice{"error", "identity.err.self_unlock"}, http.StatusForbidden, true
 	case errors.Is(err, identity.ErrOpenDuties):
 		return notice{"error", "identity.err.open_duties"}, http.StatusConflict, true
 	case errors.Is(err, identity.ErrDuplicate):
@@ -163,10 +168,11 @@ type usersData struct {
 	Total  int
 
 	Statuses []string
+	Now      time.Time // para mostrar quem está bloqueado agora
 }
 
 // userStatuses são os filtros da lista de usuários.
-var userStatuses = []string{"active", "inactive", "unused", "no_group"}
+var userStatuses = []string{"active", "inactive", "locked", "unused", "no_group"}
 
 func matchStatus(u identity.User, status string, now time.Time) bool {
 	switch status {
@@ -174,6 +180,8 @@ func matchStatus(u identity.User, status string, now time.Time) bool {
 		return u.Active
 	case "inactive":
 		return !u.Active
+	case "locked":
+		return u.Locked(now)
 	case "unused":
 		return u.Unused(now)
 	case "no_group":
@@ -188,7 +196,7 @@ func (s *Server) usersList(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, r, err)
 		return
 	}
-	d := usersData{Notice: noticeFromQuery(r), Query: strings.TrimSpace(r.URL.Query().Get("q")), Status: r.URL.Query().Get("status"), Total: len(users), Statuses: userStatuses}
+	d := usersData{Notice: noticeFromQuery(r), Query: strings.TrimSpace(r.URL.Query().Get("q")), Status: r.URL.Query().Get("status"), Total: len(users), Statuses: userStatuses, Now: s.d.Now()}
 	q := strings.ToLower(d.Query)
 	for _, u := range users {
 		if matchStatus(u, d.Status, s.d.Now()) && strings.Contains(strings.ToLower(u.DisplayName+" "+u.Email), q) {
@@ -206,11 +214,14 @@ type userFormData struct {
 	User   identity.User // User.Local é o tipo de acesso escolhido
 	Link   string        // Object ID digitado em "Vincular à Microsoft"
 	Errors identity.FieldErrors
+	Locked bool // bloqueada agora por tentativas erradas (12.3)
+	Self   bool // a própria conta: não se desbloqueia
 }
 
 // renderUserForm completa a tela com a situação do SSO.
 func (s *Server) renderUserForm(w http.ResponseWriter, r *http.Request, status int, form userFormData) {
 	form.SSO = s.d.SSO != nil
+	form.Locked, form.Self = form.User.Locked(s.d.Now()), form.User.ID == principal(r).UserID
 	if form.SSO {
 		st, err := s.d.SSO.Status(r.Context())
 		if err != nil {
@@ -344,6 +355,25 @@ func (s *Server) userSetActive(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, savedTarget(backPath(r.URL.Path), res), http.StatusSeeOther)
+}
+
+// userUnlock encerra o bloqueio por tentativas erradas antes do prazo (12.3).
+func (s *Server) userUnlock(w http.ResponseWriter, r *http.Request) {
+	u, ok := s.loadUser(w, r)
+	if !ok {
+		return
+	}
+	_, err := s.d.Identity.Unlock(r.Context(), actor(r), u.ID)
+	switch {
+	case err == nil:
+		http.Redirect(w, r, backPath(r.URL.Path)+"?m=unlocked", http.StatusSeeOther)
+	case errors.Is(err, identity.ErrNoChange): // o prazo acabou ou outra pessoa desbloqueou
+		http.Redirect(w, r, backPath(r.URL.Path)+"?m=nochange", http.StatusSeeOther)
+	case errors.Is(err, identity.ErrNotFound): // excluída enquanto a tela estava aberta
+		s.notFound(w, r)
+	default:
+		s.userFormError(w, r, userFormData{User: u}, err)
+	}
 }
 
 // userDelete exige a confirmação marcada na tela: a exclusão não tem volta.
