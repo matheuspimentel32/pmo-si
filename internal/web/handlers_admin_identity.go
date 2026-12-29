@@ -313,7 +313,9 @@ func (s *Server) userUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	in := userInput(r)
 	form := userFormData{User: u}
-	form.User.DisplayName, form.User.Email = in.DisplayName, in.Email
+	if !u.BreakGlass { // a página da root não tem formulário: mostra a conta, nunca o que foi digitado (12.2)
+		form.User.DisplayName, form.User.Email = in.DisplayName, in.Email
+	}
 	if form.Errors = identity.ValidateUser(in, false); len(form.Errors) > 0 {
 		s.renderUserForm(w, r, http.StatusBadRequest, form)
 		return

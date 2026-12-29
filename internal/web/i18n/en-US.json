@@ -181,6 +181,7 @@
   "identity.user.email": "Email",
   "identity.user.break_glass": "emergency account",
   "identity.user.break_glass_groups": "All permissions, outside groups",
+  "identity.user.root.readonly": "The system's emergency account. On this page it is view only: its name, email address and groups cannot be changed, and the account cannot be deactivated or deleted. The root account changes its own password under My access.",
   "identity.user.groups_hint": "Groups are changed on each group's page:",
   "identity.user.deactivate": "Deactivate user",
   "identity.user.deactivate.hint": "Deactivating ends the user's open sessions immediately.",

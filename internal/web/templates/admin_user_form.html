@@ -2,6 +2,18 @@
 <p class="crumbs"><a href="/admin">{{t "admin.title"}}</a> <span>› {{t "admin.group.identity"}} ›</span> <a href="/admin/usuarios">{{t "identity.users.title"}}</a></p>
 <h1>{{if .Data.New}}{{t "identity.user.new"}}{{else}}{{.Data.User.DisplayName}}{{end}}</h1>
 {{with .Data.Notice}}<div class="alert {{.Class}}" role="status">{{t .Key}}</div>{{end}}
+{{if .Data.User.BreakGlass}}
+<section class="card">
+  <p>{{t "identity.user.root.readonly"}}</p>
+  <dl class="summary">
+    <dt>{{t "identity.user.email"}}</dt><dd>{{.Data.User.Email}}</dd>
+    <dt>{{t "identity.user.access"}}</dt><dd>{{t "identity.user.access.local"}}</dd>
+    <dt>{{t "me.permissions"}}</dt><dd>{{t "identity.user.break_glass_groups"}}</dd>
+    <dt>{{t "admin.users.last_login"}}</dt><dd>{{with .Data.User.LastLogin}}{{datetime .}}{{else}}{{t "admin.users.never"}}{{end}}</dd>
+    <dt>{{t "identity.status"}}</dt><dd>{{if .Data.User.Active}}{{t "identity.active"}}{{else}}<strong>{{t "identity.inactive"}}</strong>{{end}}</dd>
+  </dl>
+</section>
+{{else}}
 <section class="card form">
   <form method="post" action="{{if .Data.New}}/admin/usuarios/novo{{else}}/admin/usuarios/{{.Data.User.ID}}{{end}}" novalidate>
     <input type="hidden" name="csrf" value="{{.CSRF}}">
@@ -80,7 +92,6 @@
     {{end}}
   </form>
 </section>
-{{if not .Data.User.BreakGlass}}
 <section class="card" id="excluir">
   <h2>{{t "identity.user.delete"}}</h2>
   <p class="muted">{{t "identity.user.delete.hint"}}</p>

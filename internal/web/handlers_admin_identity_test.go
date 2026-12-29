@@ -462,3 +462,22 @@ func TestIdentityDeleteUser(t *testing.T) {
 		t.Errorf("sem permissão: %d", resp.StatusCode)
 	}
 }
+
+// A página da root é só de leitura (12.2): nada do que o servidor sempre recusa aparece na tela.
+func TestIdentityRootPageIsReadOnly(t *testing.T) {
+	e, c, tok := adminEnv(t)
+	code, body := get(t, c, e.srv.URL+"/admin/usuarios/9")
+	wantAll(t, body, "só pode ser consultada", "root@local", "Todas as permissões, fora dos grupos")
+	if _, main, ok := strings.Cut(body, "<main"); code != 200 || !ok || strings.Contains(main, `action="/admin/usuarios/9`) || strings.Contains(main, `name="display_name"`) {
+		t.Errorf("a página da root oferece ação: %d", code)
+	}
+	if _, body = get(t, c, e.srv.URL+"/admin/usuarios/3"); !strings.Contains(body, `action="/admin/usuarios/3/ativo"`) || !strings.Contains(body, `action="/admin/usuarios/3"`) {
+		t.Error("as outras contas continuam com as ações")
+	}
+	// O pedido direto continua recusado, e a tela mostra os dados da conta, não os digitados.
+	e.ident.nextErr = identity.ErrBreakGlass
+	resp, body := post(t, c, e.srv.URL+"/admin/usuarios/9", url.Values{"csrf": {tok}, "display_name": {"Outro nome"}, "email": {"outro@example.com"}})
+	if call, _ := e.ident.last(); resp.StatusCode != http.StatusForbidden || call.Op != "update_user" || strings.Contains(body, "Outro nome") || !strings.Contains(body, "conta root não pode ser alterada") {
+		t.Errorf("edição direta da root: %d %+v", resp.StatusCode, call)
+	}
+}

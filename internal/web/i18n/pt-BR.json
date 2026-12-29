@@ -181,6 +181,7 @@
   "identity.user.email": "E-mail",
   "identity.user.break_glass": "conta de emergência",
   "identity.user.break_glass_groups": "Todas as permissões, fora dos grupos",
+  "identity.user.root.readonly": "Conta de emergência do sistema. Nesta página, ela só pode ser consultada: não é possível alterar o nome, o e-mail ou os grupos, nem desativar ou excluir a conta. A senha é alterada pela própria conta root, em Meu acesso.",
   "identity.user.groups_hint": "Os grupos são alterados na tela de cada grupo:",
   "identity.user.deactivate": "Desativar usuário",
   "identity.user.deactivate.hint": "Desativar encerra imediatamente as sessões abertas do usuário.",
