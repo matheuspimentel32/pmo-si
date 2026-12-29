@@ -449,6 +449,9 @@ func (s *Server) projectUpdate(w http.ResponseWriter, r *http.Request) {
 		s.projectFormError(w, r, f, err)
 		return
 	}
+	if submit {
+		s.alertApprovers(r)
+	}
 	http.Redirect(w, r, savedURL(r, id, submit), http.StatusSeeOther)
 }
 
@@ -567,7 +570,11 @@ func (s *Server) renderProjectView(w http.ResponseWriter, r *http.Request, statu
 
 func (s *Server) projectSubmit(w http.ResponseWriter, r *http.Request) {
 	s.projectAction(w, r, "submitted", func(a project.Actor, id int64) error {
-		return s.d.Projects.Submit(r.Context(), a, id)
+		err := s.d.Projects.Submit(r.Context(), a, id)
+		if err == nil {
+			s.alertApprovers(r)
+		}
+		return err
 	})
 }
 

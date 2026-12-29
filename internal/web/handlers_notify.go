@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"pmo-si/internal/notify"
 	"pmo-si/internal/project"
@@ -16,6 +17,23 @@ type Notify interface {
 	Messages(ctx context.Context, viewer project.Actor, userID int64, limit int) ([]notify.Message, error)
 	GetPrefs(ctx context.Context, userID int64) (notify.Prefs, error)
 	SetPrefs(ctx context.Context, userID int64, p notify.Prefs) error
+	Approvals(ctx context.Context) error
+}
+
+// alertTime limita a gravação do alerta, que não depende de a pessoa continuar com a tela aberta.
+const alertTime = 5 * time.Second
+
+// alertApprovers avisa quem decide assim que o pedido é enviado ou troca de aprovador (F11). Se falhar,
+// o envio continua valendo e a varredura tenta de novo.
+func (s *Server) alertApprovers(r *http.Request) {
+	if s.d.Notify == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), alertTime)
+	defer cancel()
+	if err := s.d.Notify.Approvals(ctx); err != nil {
+		s.d.Logger.Error("approval_alert_failed", "error", err.Error())
+	}
 }
 
 const (

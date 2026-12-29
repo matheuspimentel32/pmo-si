@@ -35,10 +35,15 @@ func notifyFlow(t *testing.T, p pools, users auth.PgUsers) {
 	w.ok(err)
 	pid, acts := w.project("Alerta: projeto", "Espera", "Antes")
 	w.ok(w.st.AddDependency(ctx, as(w.carla), pid, acts["Espera"].ID, project.DepInput{Kind: project.DepActivity, TargetID: acts["Antes"].ID}))
+	const forProject = `items->0->>'project_id' = $1::bigint::text`
+	// F11: o aviso do envio não espera a varredura, que depois não repete o mesmo alerta.
+	w.ok(early.Approvals(ctx))
+	if got := n(`kind = 'approval' AND `+forProject, pend); got != 2 {
+		t.Errorf("aviso no envio: %d", got)
+	}
 	for range 2 {
 		w.ok(early.Scan(ctx))
 	}
-	const forProject = `items->0->>'project_id' = $1::bigint::text`
 	if got := n(`kind = 'approval' AND `+forProject, pend); got != 2 {
 		t.Errorf("aprovação pendente para Ana e Bruno (substituto), uma vez cada: %d", got)
 	}

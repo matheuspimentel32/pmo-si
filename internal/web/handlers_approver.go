@@ -72,6 +72,7 @@ func (s *Server) changeApprover(w http.ResponseWriter, r *http.Request, p projec
 		err = s.d.Projects.ChangeApprover(r.Context(), projectActor(r), p.ID, r.PostFormValue("seen"), seenApprover, newApprover, reason)
 	}
 	if err == nil {
+		s.alertApprovers(r)
 		s.approverChanged(w, r, p.ID)
 		return
 	}

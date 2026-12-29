@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/url"
 	"strings"
@@ -14,6 +15,13 @@ import (
 type memNotify struct {
 	prefs map[int64]notify.Prefs
 	asked []int64
+	sent  int   // quantas vezes o aviso de aprovação foi pedido
+	err   error // falha do aviso
+}
+
+func (m *memNotify) Approvals(context.Context) error {
+	m.sent++
+	return m.err
 }
 
 func (m *memNotify) Messages(_ context.Context, _ project.Actor, userID int64, _ int) ([]notify.Message, error) {
@@ -78,5 +86,34 @@ func TestMyAlertsAndPrefs(t *testing.T) {
 	post(t, c, e.srv.URL+"/admin/parametros/teams", url.Values{"csrf": {tok}, "enabled": {"1"}})
 	if !e.settings.teams {
 		t.Error("ligar o canal da equipe")
+	}
+}
+
+// O aviso de aprovação sai no envio e na troca de aprovador (relatório de 2026-12-29, nº 3).
+func TestApproversAreAlertedAtOnce(t *testing.T) {
+	e := newEnv(t)
+	c := e.client(t)
+	tok := e.login(t, c, "carla.nunes@example.com")
+	send := func() string {
+		t.Helper()
+		resp, _ := post(t, c, e.srv.URL+"/projetos/5/enviar", url.Values{"csrf": {tok}})
+		return resp.Header.Get("Location")
+	}
+	if send() != "/projetos/5?m=submitted" || e.alerts.sent != 1 {
+		t.Errorf("enviar pela ficha: %d avisos", e.alerts.sent)
+	}
+	post(t, c, e.srv.URL+"/projetos/5/editar", projectForm(tok, "submit"))
+	if e.alerts.sent != 2 {
+		t.Errorf("salvar e enviar: %d avisos", e.alerts.sent)
+	}
+	post(t, c, e.srv.URL+"/projetos/5/editar", projectForm(tok, "draft"))
+	e.proj.nextErr = project.ErrStatus
+	send()
+	if e.alerts.sent != 2 {
+		t.Errorf("rascunho salvo ou envio recusado não avisa: %d", e.alerts.sent)
+	}
+	e.alerts.err = errors.New("banco fora do ar")
+	if send() != "/projetos/5?m=submitted" {
+		t.Error("a falha do aviso não desfaz o envio")
 	}
 }

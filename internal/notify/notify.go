@@ -78,7 +78,7 @@ const prefLang = `coalesce(np.lang, 'pt-BR')`
 
 // Scan gera os alertas que faltam. Pode rodar quantas vezes for.
 func (s Store) Scan(ctx context.Context) error {
-	for _, step := range []func(context.Context) error{s.approvals, s.unblocked} {
+	for _, step := range []func(context.Context) error{s.Approvals, s.unblocked} {
 		if err := step(ctx); err != nil {
 			return err
 		}
@@ -95,8 +95,9 @@ func (s Store) Scan(ctx context.Context) error {
 	return nil
 }
 
-// approvals: pedido aguardando, para o aprovador e o substituto que podem decidir (SD2).
-func (s Store) approvals(ctx context.Context) error {
+// Approvals avisa do pedido aguardando o aprovador e o substituto que podem decidir (SD2). O servidor chama
+// no envio (F11); a varredura repete como garantia, e a chave impede o mesmo alerta duas vezes.
+func (s Store) Approvals(ctx context.Context) error {
 	_, err := s.Pool.Exec(ctx, `INSERT INTO pmo.outbox (channel, user_id, kind, lang, items, dedupe_key)
 		SELECT 'email', u.id, 'approval', `+prefLang+`,
 		       jsonb_build_array(jsonb_build_object('event', 'approval', 'project_id', p.id)),

@@ -55,6 +55,9 @@ func TestChangeApproverScreen(t *testing.T) {
 	if resp.StatusCode != http.StatusSeeOther || resp.Header.Get("Location") != "/projetos/5?m=approver" {
 		t.Errorf("troca: %d %s", resp.StatusCode, resp.Header.Get("Location"))
 	}
+	if e.alerts.sent != 1 {
+		t.Errorf("o novo aprovador é avisado na hora: %d", e.alerts.sent)
+	}
 	if last, _ := e.proj.last(); last.Op != "approver" || last.Arg != "pending_approval|1|2|Férias" {
 		t.Errorf("chamada: %+v", last)
 	}
