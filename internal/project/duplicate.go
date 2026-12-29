@@ -63,7 +63,7 @@ func (s Store) Duplicate(ctx context.Context, a Actor, sourceID int64, c CopyInp
 		if len(Validate(in, s.now())) > 0 {
 			return ErrInvalid
 		}
-		if out.ID, err = insertProject(ctx, tx, a, in, StatusDraft); err != nil {
+		if out.ID, err = insertProject(ctx, tx, a, in); err != nil {
 			return err
 		}
 		d["project_id"] = idText(out.ID)

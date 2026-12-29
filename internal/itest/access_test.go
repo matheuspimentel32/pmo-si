@@ -38,7 +38,7 @@ func accessFlow(t *testing.T, p pools, users auth.PgUsers, creds []seed.Credenti
 
 	// Rascunho restrito: só quem cadastrou mexe no acesso.
 	in := project.Input{Risk: project.NoRisk(), Details: project.NotApplicable(), Title: secret, Objective: "Objetivo", OwnerID: w.carla, ApproverID: w.ana, Due: w.due, Restricted: true}
-	id, err := w.st.Create(ctx, as(w.carla), in, false)
+	id, err := w.st.Create(ctx, as(w.carla), in)
 	w.ok(err)
 	sees := func(who int64) bool {
 		t.Helper()
@@ -55,7 +55,9 @@ func accessFlow(t *testing.T, p pools, users auth.PgUsers, creds []seed.Credenti
 	w.want("nível desconhecido", w.st.SetAccess(ctx, as(w.carla), id, elisa, 0, "admin"), project.ErrInvalid)
 
 	// Aguardando decisão: o aprovador confere e muda; responsável não; quem foi adicionado ainda não vê.
+	undo := p.fill(t, id, w.carla)
 	w.ok(w.st.Submit(ctx, as(w.carla), id))
+	undo()
 	w.want("responsável enquanto aguarda", w.st.SetRestricted(ctx, as(w.carla), id, false), project.ErrNotAccessManager)
 	if sees(elisa) || sees(w.bruno) || !sees(w.ana) || !sees(w.carla) {
 		t.Error("aguardando: só os participantes")

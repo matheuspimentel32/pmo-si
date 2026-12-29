@@ -102,7 +102,7 @@ func draftFlow(t *testing.T, p pools, users auth.PgUsers, creds []seed.Credentia
 	}
 	const title = "F7.5: segredo do rascunho"
 	in := project.Input{Risk: project.NoRisk(), Details: project.NotApplicable(), Title: title, Objective: "Objetivo", OwnerID: w.carla, ApproverID: w.ana, Due: w.due}
-	id, err := w.st.Create(ctx, as(w.diego), in, false)
+	id, err := w.st.Create(ctx, as(w.diego), in)
 	w.ok(err)
 	w.ok(w.st.AddComment(ctx, as(w.diego), id, "Comentário no rascunho"))
 	base := "/projetos/" + itoa(id)
@@ -180,7 +180,9 @@ func draftFlow(t *testing.T, p pools, users auth.PgUsers, creds []seed.Credentia
 		t.Error("alerta antigo não pode mostrar o título a quem saiu do rascunho")
 	}
 
+	undo := p.fill(t, id, w.diego)
 	w.ok(w.st.Submit(ctx, as(w.diego), id))
+	undo()
 	for name, b := range people {
 		for _, path := range []string{"", "/exportar", "/exportar.csv"} {
 			if code, _ := b.get(base + path); code != http.StatusOK {

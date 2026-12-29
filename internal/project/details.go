@@ -72,6 +72,7 @@ func (d Details) Missing() FieldErrors {
 // Erros dos detalhes e da edição.
 var (
 	ErrDetailsMissing = errors.New("project: faltam detalhes para enviar à aprovação")
+	ErrNoActivities   = errors.New("project: sem atividade para enviar à aprovação")
 	ErrTextChanged    = errors.New("project: o projeto mudou desde que a tela foi aberta")
 )
 
@@ -233,8 +234,8 @@ func (s Store) Edit(ctx context.Context, a Actor, id int64, seen string, in Edit
 	})
 }
 
-// readyToSubmit confere, no envio, as respostas de risco, os detalhes que elas exigem (F7.4) e se quem
-// recebeu atividade no rascunho ainda pode recebê-la.
+// readyToSubmit confere, no envio, as respostas de risco, os detalhes que elas exigem (F7.4), se há
+// atividade no plano (F11) e se quem recebeu atividade no rascunho ainda pode recebê-la.
 func readyToSubmit(ctx context.Context, tx pgx.Tx, projectID int64) error {
 	d, err := loadDetails(ctx, tx, projectID)
 	if err != nil {
@@ -255,6 +256,9 @@ func readyToSubmit(ctx context.Context, tx pgx.Tx, projectID int64) error {
 	ids, err := pgx.CollectRows(rows, pgx.RowTo[int64])
 	if err != nil {
 		return err
+	}
+	if len(ids) == 0 {
+		return ErrNoActivities
 	}
 	for _, id := range ids {
 		if err := checkAssignee(ctx, tx, id); err != nil {

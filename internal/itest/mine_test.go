@@ -31,8 +31,8 @@ func mineFlow(t *testing.T, p pools, users auth.PgUsers) {
 	today := project.Today(time.Now())
 	due := today.AddDate(0, 1, 0).Format(time.DateOnly)
 
-	id, err := st.Create(ctx, as(carla), project.Input{Risk: project.NoRisk(), Details: project.NotApplicable(), Title: "Integração 1.5", Objective: "Objetivo sintético",
-		OwnerID: carla, ApproverID: ana, Due: due}, true)
+	id, err := p.sent(t, as(carla), project.Input{Risk: project.NoRisk(), Details: project.NotApplicable(), Title: "Integração 1.5", Objective: "Objetivo sintético",
+		OwnerID: carla, ApproverID: ana, Due: due})
 	ok(err)
 	ok(st.Decide(ctx, as(ana), id, project.Approve, "Aprovado no teste"))
 	ok(st.CreateStage(ctx, as(carla), id, "Etapa"))

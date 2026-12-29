@@ -13,6 +13,7 @@ import (
 
 // world reúne o que os fluxos da Fase 2 em diante usam.
 type world struct {
+	p                             pools
 	t                             *testing.T
 	st                            project.Store
 	ana, bruno, carla, diego, fab int64
@@ -29,7 +30,7 @@ func newWorld(t *testing.T, p pools, users auth.PgUsers) world {
 		}
 		return u.ID
 	}
-	return world{t: t, st: project.Store{Pool: p.app}, ana: uid("ana.prado"), bruno: uid("bruno.teles"), carla: uid("carla.nunes"), diego: uid("diego.ramos"), fab: uid("fabio.lins"),
+	return world{t: t, p: p, st: project.Store{Pool: p.app}, ana: uid("ana.prado"), bruno: uid("bruno.teles"), carla: uid("carla.nunes"), diego: uid("diego.ramos"), fab: uid("fabio.lins"),
 		root: project.Actor{ID: uid("root"), BreakGlass: true}, due: project.Today(time.Now()).AddDate(0, 1, 0).Format(time.DateOnly)}
 }
 
@@ -53,15 +54,21 @@ func (w world) want(name string, got, want error) {
 func (w world) project(title string, acts ...string) (int64, map[string]project.Activity) {
 	w.t.Helper()
 	ctx := context.Background()
-	id, err := w.st.Create(ctx, as(w.carla), project.Input{Risk: project.NoRisk(), Details: project.NotApplicable(), Title: title, Objective: "Objetivo sintético", OwnerID: w.carla, ApproverID: w.ana, Due: w.due}, true)
+	id, err := w.st.Create(ctx, as(w.carla), project.Input{Risk: project.NoRisk(), Details: project.NotApplicable(), Title: title, Objective: "Objetivo sintético", OwnerID: w.carla, ApproverID: w.ana, Due: w.due})
 	w.ok(err)
-	w.ok(w.st.Decide(ctx, as(w.ana), id, project.Approve, "Aprovado no teste"))
 	w.ok(w.st.CreateStage(ctx, as(w.carla), id, "Etapa"))
 	pl, err := w.st.Plan(ctx, id)
 	w.ok(err)
 	for _, a := range acts {
 		w.ok(w.st.CreateActivity(ctx, as(w.carla), id, project.ActivityInput{StageID: pl[0].ID, Title: a, AssigneeID: w.diego, Due: w.due}))
 	}
+	undo := func() {}
+	if len(acts) == 0 {
+		undo = w.p.fill(w.t, id, w.carla)
+	}
+	w.ok(w.st.Submit(ctx, as(w.carla), id))
+	undo()
+	w.ok(w.st.Decide(ctx, as(w.ana), id, project.Approve, "Aprovado no teste"))
 	return id, w.activities(id)
 }
 

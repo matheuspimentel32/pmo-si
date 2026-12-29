@@ -45,8 +45,8 @@ func planFlow(t *testing.T, p pools, users auth.PgUsers) {
 	// approved cria um projeto cadastrado e conduzido por Carla, aprovado por Ana.
 	approved := func(t *testing.T, title string) int64 {
 		t.Helper()
-		id, err := st.Create(ctx, as(carla), project.Input{Risk: project.NoRisk(), Details: project.NotApplicable(), Title: title, Objective: "Objetivo sintético",
-			OwnerID: carla, ApproverID: ana, Due: due}, true)
+		id, err := p.sent(t, as(carla), project.Input{Risk: project.NoRisk(), Details: project.NotApplicable(), Title: title, Objective: "Objetivo sintético",
+			OwnerID: carla, ApproverID: ana, Due: due})
 		ok(t, "criar", err)
 		ok(t, "aprovar", st.Decide(ctx, as(ana), id, project.Approve, "Aprovado no teste"))
 		return id
@@ -68,7 +68,7 @@ func planFlow(t *testing.T, p pools, users auth.PgUsers) {
 	}
 
 	t.Run("seed com etapas nos projetos ativos", func(t *testing.T) {
-		if n := count(t, p.app, `SELECT count(DISTINCT project_id) FROM pmo.stages`); n != len(seed.Plans) {
+		if n := count(t, p.app, `SELECT count(DISTINCT project_id) FROM pmo.stages WHERE removed_at IS NULL`); n != len(seed.Plans) {
 			t.Errorf("projetos com etapas: %d", n)
 		}
 	})
@@ -101,7 +101,7 @@ func planFlow(t *testing.T, p pools, users auth.PgUsers) {
 		want(t, "etapa com atividade", st.RemoveStage(ctx, as(carla), id, pl[0].ID, pl[0].Version, "Motivo"), project.ErrStageNotEmpty)
 		want(t, "remover sem motivo", st.RemoveStage(ctx, as(carla), id, pl[2].ID, pl[2].Version, ""), project.ErrInvalid)
 		ok(t, "remover vazia", st.RemoveStage(ctx, as(carla), id, pl[2].ID, pl[2].Version, "Não precisa"))
-		if len(plan(t, id)) != 2 || count(t, p.app, `SELECT count(*) FROM pmo.stages WHERE project_id = $1`, id) != 3 {
+		if len(plan(t, id)) != 2 || count(t, p.app, `SELECT count(*) FROM pmo.stages WHERE project_id = $1 AND name <> 'Provisória do teste'`, id) != 3 {
 			t.Error("removida sai da tela e fica no banco (D3 = A)")
 		}
 		want(t, "atividade em etapa removida", st.CreateActivity(ctx, as(carla), id, in(pl[2].ID, diego)), project.ErrNotFound)

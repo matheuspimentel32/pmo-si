@@ -31,7 +31,7 @@ func notifyFlow(t *testing.T, p pools, users auth.PgUsers) {
 		return count(t, p.app, `SELECT count(*) FROM pmo.outbox WHERE `+sql, args...)
 	}
 
-	pend, err := w.st.Create(ctx, as(w.carla), project.Input{Risk: project.NoRisk(), Details: project.NotApplicable(), Title: "Alerta: pedido", Objective: "Objetivo", OwnerID: w.carla, ApproverID: w.ana, Due: w.due}, true)
+	pend, err := p.sent(t, as(w.carla), project.Input{Risk: project.NoRisk(), Details: project.NotApplicable(), Title: "Alerta: pedido", Objective: "Objetivo", OwnerID: w.carla, ApproverID: w.ana, Due: w.due})
 	w.ok(err)
 	pid, acts := w.project("Alerta: projeto", "Espera", "Antes")
 	w.ok(w.st.AddDependency(ctx, as(w.carla), pid, acts["Espera"].ID, project.DepInput{Kind: project.DepActivity, TargetID: acts["Antes"].ID}))
@@ -126,7 +126,7 @@ func stuckApproval(t *testing.T, p pools, w world, at func(days, hour int) func(
 	ctx := context.Background()
 	create := func(title string, approver int64) int64 {
 		t.Helper()
-		id, err := w.st.Create(ctx, as(w.carla), project.Input{Risk: project.NoRisk(), Details: project.NotApplicable(), Title: title, Objective: "Objetivo", OwnerID: w.carla, ApproverID: approver, Due: w.due}, true)
+		id, err := p.sent(t, as(w.carla), project.Input{Risk: project.NoRisk(), Details: project.NotApplicable(), Title: title, Objective: "Objetivo", OwnerID: w.carla, ApproverID: approver, Due: w.due})
 		w.ok(err)
 		return id
 	}

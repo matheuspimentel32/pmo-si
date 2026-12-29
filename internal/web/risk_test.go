@@ -13,6 +13,7 @@ func TestRiskOnProjectForm(t *testing.T) {
 	c := e.client(t)
 	tok := e.login(t, c, "carla.nunes@example.com")
 	u := e.srv.URL + "/projetos/novo"
+	draft := e.srv.URL + "/projetos/5/editar" // o envio pelo formulário é só do rascunho já salvo (F11)
 	const open, shut = `<details class="stage" open>`, `<details class="stage">`
 	_, body := get(t, c, u)
 	wantAll(t, body, `name="risk_data"`, `name="risk_vendor"`, `name="risk_access"`, "Ainda não respondida", open, `name="detail_scope"`)
@@ -43,7 +44,7 @@ func TestRiskOnProjectForm(t *testing.T) {
 		"enviar, um sim, com os detalhes": {form("submit", "yes", "no", "no", true), 303, ""},
 	} {
 		_, before := e.proj.last()
-		resp, body := post(t, c, u, tc.f)
+		resp, body := post(t, c, draft, tc.f)
 		call, now := e.proj.last()
 		if resp.StatusCode != tc.want || !strings.Contains(body, tc.msg) || (now > before) != (tc.want == 303) {
 			t.Errorf("%s: %d, gravou: %t", name, resp.StatusCode, now > before)
@@ -67,6 +68,13 @@ func TestRiskOnProjectForm(t *testing.T) {
 	resp, body := post(t, c, e.srv.URL+"/projetos/5/enviar", map[string][]string{"csrf": {tok}})
 	if resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, "Faltam as perguntas de risco") {
 		t.Errorf("enviar pela ficha: %d", resp.StatusCode)
+	}
+	for path, f := range map[string]map[string][]string{"/projetos/5/enviar": {"csrf": {tok}}, "/projetos/5/editar": form("submit", "no", "no", "no", false)} {
+		e.proj.nextErr = project.ErrNoActivities
+		resp, body := post(t, c, e.srv.URL+path, f)
+		if resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, "ainda não tem atividade") {
+			t.Errorf("sem atividade, %s: %d", path, resp.StatusCode)
+		}
 	}
 }
 

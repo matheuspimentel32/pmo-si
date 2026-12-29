@@ -22,9 +22,9 @@ func riskFlow(t *testing.T, p pools, users auth.PgUsers) {
 		if i > 0 {
 			want = project.ErrDetailsMissing
 		}
-		_, err := st.Create(ctx, as(w.carla), input(r, nil), true)
+		_, err := p.sent(t, as(w.carla), input(r, nil))
 		w.want("criar e enviar sem detalhes", err, want)
-		id, err := st.Create(ctx, as(w.carla), input(r, nil), false)
+		id, err := st.Create(ctx, as(w.carla), input(r, nil))
 		w.ok(err)
 		pr, _, err := st.Get(ctx, id)
 		w.ok(err)
@@ -33,17 +33,20 @@ func riskFlow(t *testing.T, p pools, users auth.PgUsers) {
 				t.Errorf("combinação %d, %s: %q", i, q, pr.Risk.Answer(q))
 			}
 		}
+		undo := p.fill(t, id, w.carla)
 		if want != nil {
 			w.want("salvar e enviar sem detalhes", st.UpdateDraft(ctx, as(w.carla), id, input(r, nil), true), want)
 		}
 		w.want("enviar sem detalhes", st.Submit(ctx, as(w.carla), id), want)
-		_, err = st.Create(ctx, as(w.carla), input(r, project.NotApplicable()), true)
+		undo()
+		_, err = p.sent(t, as(w.carla), input(r, project.NotApplicable()))
 		w.ok(err)
 	}
 
-	id, err := st.Create(ctx, as(w.carla), input(nil, project.NotApplicable()), false)
+	id, err := st.Create(ctx, as(w.carla), input(nil, project.NotApplicable()))
 	w.ok(err)
 	w.want("enviar sem responder", st.Submit(ctx, as(w.carla), id), project.ErrRiskMissing)
+	defer p.fill(t, id, w.carla)()
 	w.want("resposta pela metade", st.UpdateDraft(ctx, as(w.carla), id, input(project.Risk{"data": true}, nil), false), project.ErrInvalid)
 	mustFail(t, p.app, "resposta pela metade no banco", `UPDATE pmo.projects SET risk_data = true WHERE id = $1`, id)
 	w.ok(st.UpdateDraft(ctx, as(w.carla), id, input(project.NoRisk(), nil), false))

@@ -20,7 +20,7 @@ func correctionFlow(t *testing.T, p pools, users auth.PgUsers) {
 	}
 	pending := func(title string) int64 {
 		t.Helper()
-		id, err := w.st.Create(ctx, as(w.diego), input(title), true)
+		id, err := p.sent(t, as(w.diego), input(title))
 		w.ok(err)
 		return id
 	}
@@ -85,7 +85,9 @@ func correctionFlow(t *testing.T, p pools, users auth.PgUsers) {
 			t.Error("quem cadastrou é avisado")
 		}
 		in := input("F10: devolver, corrigido")
+		undo := p.fill(t, id, w.carla)
 		w.ok(w.st.UpdateDraft(ctx, as(w.diego), id, in, true))
+		undo()
 		scan()
 		if n := told(w.ana, "approval", id); n != 2 {
 			t.Errorf("o reenvio avisa o aprovador de novo: %d", n)
@@ -112,7 +114,9 @@ func correctionFlow(t *testing.T, p pools, users auth.PgUsers) {
 		w.want("aprovar o retirado", w.st.Decide(ctx, as(w.ana), id, project.Approve, "Motivo"), project.ErrStatus)
 		in := input("F10: retirar, outro aprovador")
 		in.ApproverID = w.bruno
+		undo := p.fill(t, id, w.carla)
 		w.ok(w.st.UpdateDraft(ctx, as(w.diego), id, in, true))
+		undo()
 		w.want("o aprovador anterior não decide", w.st.Decide(ctx, as(w.ana), id, project.Approve, "Motivo"), project.ErrNotApprover)
 		w.ok(w.st.Decide(ctx, as(w.bruno), id, project.Approve, "Motivo"))
 		w.want("retirar aprovado", w.st.Act(ctx, as(w.diego), id, project.OpWithdraw, project.StatusInProgress, ""), project.ErrStatus)
@@ -184,7 +188,7 @@ func correctionFlow(t *testing.T, p pools, users auth.PgUsers) {
 	t.Run("trocar o aprovador de projeto restrito", func(t *testing.T) {
 		in := input("F10: restrito")
 		in.Restricted = true
-		id, err := w.st.Create(ctx, as(w.diego), in, true)
+		id, err := p.sent(t, as(w.diego), in)
 		w.ok(err)
 		w.want("administrador que não abre o projeto", w.st.ChangeApprover(ctx, as(w.fab), id, project.StatusPending, w.ana, w.bruno, "Motivo"), project.ErrNotApprover)
 		w.ok(w.st.ChangeApprover(ctx, w.root, id, project.StatusPending, w.ana, w.bruno, "Motivo"))
@@ -240,7 +244,7 @@ func correctionFlow(t *testing.T, p pools, users auth.PgUsers) {
 	t.Run("reabrir projeto restrito", func(t *testing.T) {
 		in := input("F10: reabrir restrito")
 		in.Restricted = true
-		id, err := w.st.Create(ctx, as(w.diego), in, true)
+		id, err := p.sent(t, as(w.diego), in)
 		w.ok(err)
 		w.ok(w.st.Decide(ctx, as(w.ana), id, project.Approve, "Motivo"))
 		w.ok(w.st.Act(ctx, as(w.carla), id, project.OpComplete, project.StatusInProgress, "Fim"))
@@ -330,7 +334,7 @@ func correctionFlow(t *testing.T, p pools, users auth.PgUsers) {
 	t.Run("duplicar projeto restrito ou fora do alcance", func(t *testing.T) {
 		in := input("F10: origem restrita")
 		in.Restricted = true
-		src, err := w.st.Create(ctx, as(w.diego), in, false)
+		src, err := w.st.Create(ctx, as(w.diego), in)
 		w.ok(err)
 		c := project.CopyInput{Title: "F10: cópia restrita", OwnerID: w.carla, ApproverID: w.bruno, Due: w.due}
 		_, err = w.st.Duplicate(ctx, as(w.fab), src, c)

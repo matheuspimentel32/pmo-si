@@ -139,8 +139,8 @@ func (m *memProjects) History(context.Context, project.Actor, int64) ([]project.
 	}
 	return sampleHistory(), nil
 }
-func (m *memProjects) Create(_ context.Context, a project.Actor, in project.Input, submit bool) (int64, error) {
-	return 42, m.record(projCall{Op: "create", Actor: a, Submit: submit, In: in})
+func (m *memProjects) Create(_ context.Context, a project.Actor, in project.Input) (int64, error) {
+	return 42, m.record(projCall{Op: "create", Actor: a, In: in})
 }
 func (m *memProjects) UpdateDraft(_ context.Context, a project.Actor, id int64, in project.Input, submit bool) error {
 	return m.record(projCall{Op: "update", Actor: a, ID: id, Submit: submit, In: in})
@@ -181,30 +181,40 @@ func TestProjectNewFormShowsFieldsAndDrafts(t *testing.T) {
 		t.Fatalf("GET /projetos/novo: %d", code)
 	}
 	for _, want := range []string{`name="title"`, `name="objective"`, `name="owner_id"`, `name="approver_id"`,
-		`type="date"`, `min="2026-12-20"`, `value="submit"`, `value="draft"`, `href="/projetos/5"`, "Revisão de acessos &lt;b&gt;"} {
+		`type="date"`, `min="2026-12-20"`, `value="plan"`, `value="draft"`, `href="/projetos/5"`, "Revisão de acessos &lt;b&gt;"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("tela de cadastro sem %s", want)
 		}
+	}
+	if strings.Contains(body, `value="submit"`) {
+		t.Error("projeto novo não tem atividade: a tela não oferece o envio")
 	}
 	if !strings.Contains(body, `aria-current="page">Novo projeto`) {
 		t.Error("aba Novo projeto deveria estar marcada")
 	}
 }
 
-func TestProjectCreateDraftAndSubmit(t *testing.T) {
+func TestProjectCreateIsAlwaysDraft(t *testing.T) {
 	e := newEnv(t)
 	c := e.client(t)
 	tok := e.login(t, c, "carla.nunes@example.com")
-	for action, want := range map[string]string{"draft": "/projetos/42?m=draft", "submit": "/projetos/42?m=submitted"} {
+	for action, want := range map[string]string{"draft": "/projetos/42?m=draft", "plan": "/projetos/42?m=draft#etapas"} {
 		resp, _ := post(t, c, e.srv.URL+"/projetos/novo", projectForm(tok, action))
 		if resp.StatusCode != http.StatusSeeOther || resp.Header.Get("Location") != want {
 			t.Fatalf("%s: %d %s", action, resp.StatusCode, resp.Header.Get("Location"))
 		}
 		call, _ := e.proj.last()
-		if call.Op != "create" || call.Actor.ID != 3 || call.Submit != (action == "submit") || call.In.ApproverID != 1 {
+		if call.Op != "create" || call.Actor.ID != 3 || call.In.ApproverID != 1 {
 			t.Fatalf("%s: chamada inesperada %+v", action, call)
 		}
 	}
+	// Tela aberta antes da F11 ainda manda "submit": nada é gravado e o digitado volta.
+	_, before := e.proj.last()
+	resp, body := post(t, c, e.srv.URL+"/projetos/novo", projectForm(tok, "submit"))
+	if _, n := e.proj.last(); resp.StatusCode != http.StatusBadRequest || n != before {
+		t.Fatalf("envio sem atividade: %d", resp.StatusCode)
+	}
+	wantAll(t, body, "ainda não tem atividade", `value="Revisão de acessos"`)
 }
 
 func TestProjectCreateInvalidNotSaved(t *testing.T) {
@@ -239,7 +249,7 @@ func TestProjectCreateRuleErrorsShowMessage(t *testing.T) {
 	}
 	for err, msg := range cases {
 		e.proj.nextErr = err
-		resp, body := post(t, c, e.srv.URL+"/projetos/novo", projectForm(tok, "submit"))
+		resp, body := post(t, c, e.srv.URL+"/projetos/novo", projectForm(tok, "draft"))
 		if resp.StatusCode != http.StatusForbidden || !strings.Contains(body, msg) {
 			t.Errorf("%v: %d", err, resp.StatusCode)
 		}

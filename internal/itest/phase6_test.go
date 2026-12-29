@@ -28,7 +28,7 @@ func phase6Flow(t *testing.T, p pools, users auth.PgUsers) {
 	}
 
 	t.Run("rascunho: quem cadastrou monta; aguardando, ninguém", func(t *testing.T) {
-		id, err := st.Create(ctx, as(w.carla), input("F6: rascunho"), false) // Diego é o responsável
+		id, err := st.Create(ctx, as(w.carla), input("F6: rascunho")) // Diego é o responsável
 		w.ok(err)
 		w.want("responsável no rascunho", st.CreateStage(ctx, as(w.diego), id, "E"), project.ErrNotRequester)
 		w.ok(st.CreateStage(ctx, as(w.carla), id, "E"))
@@ -69,9 +69,9 @@ func phase6Flow(t *testing.T, p pools, users auth.PgUsers) {
 		in := input("F6: incompleto")
 		in.Risk = project.Risk{"data": true, "vendor": false, "access": false}
 		in.Details = project.Details{"scope": {Text: "Só o escopo"}}
-		_, err := st.Create(ctx, as(w.carla), in, true)
+		_, err := p.sent(t, as(w.carla), in)
 		w.want("criar e enviar", err, project.ErrDetailsMissing)
-		id, err := st.Create(ctx, as(w.carla), in, false)
+		id, err := st.Create(ctx, as(w.carla), in)
 		w.ok(err)
 		w.want("enviar", st.Submit(ctx, as(w.carla), id), project.ErrDetailsMissing)
 		w.want("salvar e enviar", st.UpdateDraft(ctx, as(w.carla), id, in, true), project.ErrDetailsMissing)
@@ -207,7 +207,7 @@ func phase6Flow(t *testing.T, p pools, users auth.PgUsers) {
 	})
 
 	t.Run("excluir quem tem atividade num pedido aguardando", func(t *testing.T) {
-		id, err := st.Create(ctx, as(w.carla), input("F6: exclusão"), false)
+		id, err := st.Create(ctx, as(w.carla), input("F6: exclusão"))
 		w.ok(err)
 		w.ok(st.CreateStage(ctx, as(w.carla), id, "E"))
 		pl, err := st.Plan(ctx, id)

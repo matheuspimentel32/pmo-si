@@ -417,46 +417,31 @@ func (s Store) Substitutes(ctx context.Context) ([]SubstituteRow, error) {
 
 // --- gravação: rascunho e envio ------------------------------------------------
 
-// Create cadastra o projeto como rascunho ou já enviado para aprovação (D4 = A).
+// Create cadastra o projeto como rascunho; o envio vem depois, com as atividades (F11, 11.4).
 // O solicitante é o ator (S1).
-func (s Store) Create(ctx context.Context, a Actor, in Input, submit bool) (int64, error) {
+func (s Store) Create(ctx context.Context, a Actor, in Input) (int64, error) {
 	in = in.Clean()
 	if len(Validate(in, s.now())) > 0 {
 		return 0, ErrInvalid
 	}
-	if submit {
-		if err := checkComplete(in.Risk, in.Details); err != nil {
-			return 0, err
-		}
-	}
-	status := StatusDraft
-	if submit {
-		status = StatusPending
-	}
 	var id int64
-	d := map[string]string{"status": status}
+	d := map[string]string{"status": StatusDraft}
 	err := s.run(ctx, a, EvCreate, d, func(tx pgx.Tx) error {
 		var err error
-		if id, err = insertProject(ctx, tx, a, in, status); err != nil {
+		if id, err = insertProject(ctx, tx, a, in); err != nil {
 			return err
 		}
 		d["project_id"] = strconv.FormatInt(id, 10)
 		if err := addHistory(ctx, tx, a, id, ActCreate, "", StatusDraft, "", nil); err != nil {
 			return err
 		}
-		if err := s.draftVisibility(ctx, tx, a, id, in.Restricted); err != nil {
-			return err
-		}
-		if submit {
-			return addHistory(ctx, tx, a, id, ActSubmit, StatusDraft, StatusPending, "", nil)
-		}
-		return nil
+		return s.draftVisibility(ctx, tx, a, id, in.Restricted)
 	})
 	return id, err
 }
 
-// insertProject confere as pessoas escolhidas e grava o projeto do ator, com risco e detalhes.
-func insertProject(ctx context.Context, tx pgx.Tx, a Actor, in Input, status string) (int64, error) {
+// insertProject confere as pessoas escolhidas e grava o rascunho do ator, com risco e detalhes.
+func insertProject(ctx context.Context, tx pgx.Tx, a Actor, in Input) (int64, error) {
 	if err := checkChosen(ctx, tx, people{a.ID, in.OwnerID, in.ApproverID}); err != nil {
 		return 0, err
 	}
@@ -465,7 +450,7 @@ func insertProject(ctx context.Context, tx pgx.Tx, a Actor, in Input, status str
 	if err := tx.QueryRow(ctx, `INSERT INTO pmo.projects
 		(title, objective, requester_user_id, owner_user_id, approver_user_id, due_date, status)
 		VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-		in.Title, in.Objective, a.ID, in.OwnerID, in.ApproverID, due, status).Scan(&id); err != nil {
+		in.Title, in.Objective, a.ID, in.OwnerID, in.ApproverID, due, StatusDraft).Scan(&id); err != nil {
 		return 0, err
 	}
 	if err := saveRisk(ctx, tx, id, in.Risk); err != nil {

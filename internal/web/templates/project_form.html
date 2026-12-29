@@ -67,7 +67,7 @@
     <div class="actions">
       <button type="submit" name="action" value="plan">{{t "project.save_plan"}}</button>
       <button type="submit" name="action" value="draft" class="secondary">{{t "project.save_draft"}}</button>
-      <button type="submit" name="action" value="submit" class="secondary">{{t "project.submit"}}</button>
+      {{if not .Data.New}}<button type="submit" name="action" value="submit" class="secondary">{{t "project.submit"}}</button>{{end}}
     </div>
   </form>
 </section>

@@ -20,7 +20,7 @@ type Projects interface {
 	Drafts(ctx context.Context, requesterID int64) ([]project.Project, error)
 	Pending(ctx context.Context, a project.Actor) ([]project.Pending, error)
 	History(ctx context.Context, viewer project.Actor, projectID int64) ([]project.HistoryEntry, error)
-	Create(ctx context.Context, a project.Actor, in project.Input, submit bool) (int64, error)
+	Create(ctx context.Context, a project.Actor, in project.Input) (int64, error)
 	UpdateDraft(ctx context.Context, a project.Actor, id int64, in project.Input, submit bool) error
 	Submit(ctx context.Context, a project.Actor, id int64) error
 	CancelDraft(ctx context.Context, a project.Actor, id int64, reason string) error
@@ -189,6 +189,8 @@ func ruleError(err error) (field string, n notice, status int, ok bool) {
 		return "", notice{"error", "details.err.submit"}, http.StatusBadRequest, true
 	case errors.Is(err, project.ErrRiskMissing):
 		return "", notice{"error", "risk.err.submit"}, http.StatusBadRequest, true
+	case errors.Is(err, project.ErrNoActivities):
+		return "", notice{"error", "plan.err.no_activity"}, http.StatusBadRequest, true
 	case errors.Is(err, project.ErrOwnerChanged):
 		return "", notice{"error", "owner.err.changed"}, http.StatusConflict, true
 	case errors.Is(err, project.ErrSubstitute):
@@ -321,12 +323,16 @@ func (s *Server) projectCreate(w http.ResponseWriter, r *http.Request) {
 		s.renderProjectForm(w, r, http.StatusBadRequest, f)
 		return
 	}
-	id, err := s.d.Projects.Create(r.Context(), projectActor(r), f.In, submit)
+	if submit { // a tela não oferece; o projeto novo ainda não tem atividade (F11, 11.4)
+		s.projectFormError(w, r, f, project.ErrNoActivities)
+		return
+	}
+	id, err := s.d.Projects.Create(r.Context(), projectActor(r), f.In)
 	if err != nil {
 		s.projectFormError(w, r, f, err)
 		return
 	}
-	http.Redirect(w, r, savedURL(r, id, submit), http.StatusSeeOther)
+	http.Redirect(w, r, savedURL(r, id, false), http.StatusSeeOther)
 }
 
 func (s *Server) projectFormError(w http.ResponseWriter, r *http.Request, f projectFormData, err error) {

@@ -34,7 +34,7 @@ func lifecycleFlow(t *testing.T, p pools, users auth.PgUsers) {
 	approved := func(title string) int64 {
 		t.Helper()
 		in := project.Input{Risk: project.NoRisk(), Details: project.NotApplicable(), Title: title, Objective: "Objetivo sintético", OwnerID: carla, ApproverID: ana, Due: due}
-		id, err := st.Create(ctx, as(diego), in, true)
+		id, err := p.sent(t, as(diego), in)
 		if err != nil {
 			t.Fatalf("criar %q: %v", title, err)
 		}
@@ -189,7 +189,7 @@ func lifecycleFlow(t *testing.T, p pools, users auth.PgUsers) {
 
 		// Reprovado sem execução: quem cadastrou também arquiva.
 		in := project.Input{Risk: project.NoRisk(), Details: project.NotApplicable(), Title: "Integração 1.3: reprovado", Objective: "Objetivo sintético", OwnerID: carla, ApproverID: ana, Due: due}
-		rid, err := st.Create(ctx, as(diego), in, true)
+		rid, err := p.sent(t, as(diego), in)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -43,7 +43,11 @@ func projectFlow(t *testing.T, p pools, users auth.PgUsers) {
 	}
 	create := func(a project.Actor, in project.Input, submit bool) int64 {
 		t.Helper()
-		id, err := st.Create(ctx, a, in, submit)
+		send := p.sent
+		if !submit {
+			send = func(_ *testing.T, a project.Actor, in project.Input) (int64, error) { return st.Create(ctx, a, in) }
+		}
+		id, err := send(t, a, in)
 		if err != nil {
 			t.Fatalf("criar %q: %v", in.Title, err)
 		}
@@ -82,7 +86,7 @@ func projectFlow(t *testing.T, p pools, users auth.PgUsers) {
 			"root como responsável":   {input("Integração: x6", root, ana), project.ErrOwnerRole},
 		}
 		for name, c := range bad {
-			if _, err := st.Create(ctx, as(carla), c.in, true); !errors.Is(err, c.want) {
+			if _, err := p.sent(t, as(carla), c.in); !errors.Is(err, c.want) {
 				t.Errorf("%s: %v", name, err)
 			}
 		}
@@ -103,6 +107,13 @@ func projectFlow(t *testing.T, p pools, users auth.PgUsers) {
 		if err := st.UpdateDraft(ctx, as(carla), id, input("Integração: envio editado", carla, bruno), false); err != nil {
 			t.Fatalf("editar: %v", err)
 		}
+		if err := st.Submit(ctx, as(carla), id); !errors.Is(err, project.ErrNoActivities) {
+			t.Errorf("enviar sem atividade: %v", err)
+		}
+		if err := st.UpdateDraft(ctx, as(carla), id, input("Integração: envio editado", carla, bruno), true); !errors.Is(err, project.ErrNoActivities) {
+			t.Errorf("salvar e enviar sem atividade: %v", err)
+		}
+		defer p.fill(t, id, diego)()
 		if err := st.Submit(ctx, as(carla), id); err != nil {
 			t.Fatalf("enviar: %v", err)
 		}

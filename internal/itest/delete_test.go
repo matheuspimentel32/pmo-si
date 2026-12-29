@@ -76,7 +76,7 @@ func deleteFlow(t *testing.T, p pools, users auth.PgUsers) {
 	exec(`UPDATE pmo.activities SET assignee_user_id = $1 WHERE id = $2`, busy, oacts["Espera"].ID)
 	led, _ := w.project("Conduzido")
 	exec(`UPDATE pmo.projects SET owner_user_id = $1 WHERE id = $2`, owner, led)
-	ask, err := w.st.Create(ctx, as(w.carla), project.Input{Risk: project.NoRisk(), Details: project.NotApplicable(), Title: "Pedido", Objective: "Objetivo", OwnerID: w.carla, ApproverID: approver, Due: w.due}, true)
+	ask, err := p.sent(t, as(w.carla), project.Input{Risk: project.NoRisk(), Details: project.NotApplicable(), Title: "Pedido", Objective: "Objetivo", OwnerID: w.carla, ApproverID: approver, Due: w.due})
 	w.ok(err)
 	for what, id := range map[string]int64{"atividade aberta": busy, "projeto em andamento": owner, "pedido a aprovar": approver} {
 		w.want(what, del(id), identity.ErrOpenDuties)
@@ -99,11 +99,11 @@ func deleteFlow(t *testing.T, p pools, users auth.PgUsers) {
 		want error
 	}{
 		"responsável": {func(id int64) error {
-			_, err := w.st.Create(ctx, as(w.carla), project.Input{Risk: project.NoRisk(), Details: project.NotApplicable(), Title: "Corrida 1", Objective: "Objetivo", OwnerID: id, ApproverID: w.ana, Due: w.due}, true)
+			_, err := p.sent(t, as(w.carla), project.Input{Risk: project.NoRisk(), Details: project.NotApplicable(), Title: "Corrida 1", Objective: "Objetivo", OwnerID: id, ApproverID: w.ana, Due: w.due})
 			return err
 		}, project.ErrOwnerRole},
 		"aprovador": {func(id int64) error {
-			_, err := w.st.Create(ctx, as(w.carla), project.Input{Risk: project.NoRisk(), Details: project.NotApplicable(), Title: "Corrida 2", Objective: "Objetivo", OwnerID: w.carla, ApproverID: id, Due: w.due}, true)
+			_, err := p.sent(t, as(w.carla), project.Input{Risk: project.NoRisk(), Details: project.NotApplicable(), Title: "Corrida 2", Objective: "Objetivo", OwnerID: w.carla, ApproverID: id, Due: w.due})
 			return err
 		}, project.ErrApproverRole},
 		"atividade": {func(id int64) error {
