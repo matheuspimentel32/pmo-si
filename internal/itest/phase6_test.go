@@ -76,6 +76,7 @@ func phase6Flow(t *testing.T, p pools, users auth.PgUsers) {
 		w.want("enviar", st.Submit(ctx, as(w.carla), id), project.ErrDetailsMissing)
 		w.want("salvar e enviar", st.UpdateDraft(ctx, as(w.carla), id, in, true), project.ErrDetailsMissing)
 		in.Details = project.NotApplicable()
+		in.Details["data"] = project.Detail{Text: "Nome e e-mail"}
 		w.ok(st.UpdateDraft(ctx, as(w.carla), id, in, false))
 		if d, err := st.Details(ctx, id); err != nil || !d["scope"].NA || d["scope"].Text != "" || len(d) != len(project.Sections) {
 			t.Errorf("detalhes: %+v %v", d, err)

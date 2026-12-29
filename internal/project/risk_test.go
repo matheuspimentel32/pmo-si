@@ -31,7 +31,16 @@ func TestCheckComplete(t *testing.T) {
 				t.Errorf("%v com detalhes %s: %v, esperado %v", r, name, got, want)
 			}
 		}
-		if got := checkComplete(r, NotApplicable()); got != nil {
+		var na error // com dado pessoal ou sigiloso, "Não se aplica" não serve para a seção de dados
+		if r["data"] {
+			na = ErrDataDetail
+		}
+		if got := checkComplete(r, NotApplicable()); !errors.Is(got, na) {
+			t.Errorf("%v com tudo \"não se aplica\": %v, esperado %v", r, got, na)
+		}
+		described := NotApplicable()
+		described["data"] = Detail{Text: "Nome e e-mail"}
+		if got := checkComplete(r, described); got != nil {
 			t.Errorf("%v com tudo respondido: %v", r, got)
 		}
 	}
@@ -41,6 +50,22 @@ func TestCheckComplete(t *testing.T) {
 		}
 		if r.Low() {
 			t.Errorf("%v: sem resposta não é risco baixo", r)
+		}
+	}
+}
+
+func TestMissingToSubmitPointsToTheField(t *testing.T) {
+	yes := Risk{"data": true, "vendor": false, "access": false}
+	for name, c := range map[string]struct {
+		d    Details
+		n    int
+		key  string
+		want error
+	}{"tudo não se aplica": {NotApplicable(), 1, "details.err.data_required", ErrDataDetail},
+		"nada respondido": {nil, len(Sections), "details.err.data_required", ErrDetailsMissing}} {
+		errs, err := Input{Risk: yes, Details: c.d}.MissingToSubmit()
+		if !errors.Is(err, c.want) || len(errs) != c.n || errs["detail_data"] != c.key {
+			t.Errorf("%s: %v %v", name, errs, err)
 		}
 	}
 }

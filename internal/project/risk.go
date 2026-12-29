@@ -21,6 +21,9 @@ const (
 // ErrRiskMissing: faltam respostas para enviar à aprovação.
 var ErrRiskMissing = errors.New("project: faltam as respostas de risco para enviar à aprovação")
 
+// ErrDataDetail: há dado pessoal ou sigiloso, e a seção de dados está como "Não se aplica" (F11, 11.6).
+var ErrDataDetail = errors.New("project: a seção de dados precisa de descrição para enviar à aprovação")
+
 // Risk são as respostas, pela pergunta. Ausente = não informado.
 type Risk map[string]bool
 
@@ -99,13 +102,19 @@ func riskFrom(data, vendor, access *bool) Risk {
 	return r
 }
 
-// checkComplete é a regra do envio: as três respostas e, com algum "sim", todos os detalhes.
+// lacksData diz se há dado pessoal ou sigiloso sem descrição na seção de dados.
+func lacksData(r Risk, d Details) bool { return r["data"] && d["data"].Text == "" }
+
+// checkComplete é a regra do envio: as três respostas; com algum "sim", todos os detalhes; e, com dado
+// pessoal ou sigiloso, a seção de dados descrita.
 func checkComplete(r Risk, d Details) error {
 	switch {
 	case len(r.Missing()) > 0:
 		return ErrRiskMissing
 	case r.Any() && len(d.Missing()) > 0:
 		return ErrDetailsMissing
+	case lacksData(r, d):
+		return ErrDataDetail
 	}
 	return nil
 }
@@ -116,8 +125,12 @@ func (in Input) MissingToSubmit() (FieldErrors, error) {
 	switch err {
 	case ErrRiskMissing:
 		return in.Risk.Missing(), err
-	case ErrDetailsMissing:
-		return in.Details.Missing(), err
+	case ErrDetailsMissing, ErrDataDetail:
+		missing := in.Details.Missing()
+		if lacksData(in.Risk, in.Details) {
+			missing["detail_data"] = "details.err.data_required"
+		}
+		return missing, err
 	}
 	return nil, nil
 }

@@ -41,7 +41,9 @@ func TestRiskOnProjectForm(t *testing.T) {
 		"enviar com resposta inválida":    {form("submit", "no", "no", "x", true), 400, "Faltam as perguntas de risco"},
 		"enviar, tudo não, sem detalhes":  {form("submit", "no", "no", "no", false), 303, ""},
 		"enviar, um sim, sem detalhes":    {form("submit", "no", "no", "yes", false), 400, "Faltam detalhes"},
-		"enviar, um sim, com os detalhes": {form("submit", "yes", "no", "no", true), 303, ""},
+		"enviar, um sim, com os detalhes": {form("submit", "no", "no", "yes", true), 303, ""},
+		"enviar, dados sem descrição":     {form("submit", "yes", "no", "no", true), 400, "descreva os dados na seção"},
+		"rascunho, dados sem descrição":   {form("draft", "yes", "no", "no", true), 303, ""},
 	} {
 		_, before := e.proj.last()
 		resp, body := post(t, c, draft, tc.f)

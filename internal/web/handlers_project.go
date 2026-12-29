@@ -187,6 +187,8 @@ func ruleError(err error) (field string, n notice, status int, ok bool) {
 		return "", notice{"error", "project.err.text_changed"}, http.StatusConflict, true
 	case errors.Is(err, project.ErrDetailsMissing):
 		return "", notice{"error", "details.err.submit"}, http.StatusBadRequest, true
+	case errors.Is(err, project.ErrDataDetail):
+		return "", notice{"error", "details.err.data_required"}, http.StatusBadRequest, true
 	case errors.Is(err, project.ErrRiskMissing):
 		return "", notice{"error", "risk.err.submit"}, http.StatusBadRequest, true
 	case errors.Is(err, project.ErrNoActivities):

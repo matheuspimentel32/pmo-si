@@ -39,7 +39,14 @@ func riskFlow(t *testing.T, p pools, users auth.PgUsers) {
 		}
 		w.want("enviar sem detalhes", st.Submit(ctx, as(w.carla), id), want)
 		undo()
-		_, err = p.sent(t, as(w.carla), input(r, project.NotApplicable()))
+		full, na := project.NotApplicable(), error(nil)
+		if r["data"] {
+			na = project.ErrDataDetail
+		}
+		_, err = p.sent(t, as(w.carla), input(r, full))
+		w.want("seção de dados como não se aplica", err, na)
+		full["data"] = project.Detail{Text: "Nome e e-mail"}
+		_, err = p.sent(t, as(w.carla), input(r, full))
 		w.ok(err)
 	}
 
