@@ -620,6 +620,7 @@
   "list.limit": "São exibidos os 500 primeiros projetos. Use os filtros para encontrar os demais.",
   "list.none": "Nenhum projeto com esses filtros.",
   "list.none_archived": "Nenhum projeto arquivado com esses filtros.",
+  "list.err.filter": "Filtro inválido. Escolha os valores nos campos acima ou limpe os filtros.",
   "project.slip": "Desvio do prazo",
   "project.slip.days": "dias",
   "project.slip.on_time": "no prazo",

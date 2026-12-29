@@ -4,8 +4,6 @@ import (
 	"net/url"
 	"strings"
 	"testing"
-
-	"pmo-si/internal/project"
 )
 
 func TestProjectSearch(t *testing.T) {
@@ -27,11 +25,5 @@ func TestProjectSearch(t *testing.T) {
 	get(t, c, e.srv.URL+"/relatorios/projetos.csv?q=cofre")
 	if e.proj.lastFilter.Text != "cofre" {
 		t.Error("o CSV deveria usar a mesma busca")
-	}
-	// Byte nulo, UTF-8 inválido e texto longo demais são ignorados.
-	for _, bad := range []string{"a\x00b", "\xff", strings.Repeat("a", project.MaxSearch+1)} {
-		if code, _ := get(t, c, e.srv.URL+"/projetos?q="+url.QueryEscape(bad)); code != 200 || e.proj.lastFilter.Text != "" {
-			t.Errorf("busca inválida %q: %d %q", bad, code, e.proj.lastFilter.Text)
-		}
 	}
 }

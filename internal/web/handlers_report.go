@@ -75,6 +75,10 @@ func (s *Server) projectsCSV(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, r, err)
 		return
 	}
+	if d.Invalid {
+		s.renderError(w, r, http.StatusBadRequest, "badrequest")
+		return
+	}
 	lang := PickLang(r)
 	var rows [][]string
 	for _, p := range d.Items {

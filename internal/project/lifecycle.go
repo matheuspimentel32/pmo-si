@@ -51,13 +51,15 @@ const (
 	foldTo   = "aaaaaeeeeiiiiooooouuuucnaaaaaeeeeiiiiooooouuuucn"
 )
 
-// CleanSearch tira os espaços das pontas; texto inválido ou longo demais vira "" (sem busca).
-func CleanSearch(s string) string {
-	s = strings.TrimSpace(s)
-	if !validText(s, 1, MaxSearch, false) {
-		return ""
+// CleanSearch tira os espaços das pontas e diz se o texto serve para a busca ("" = sem busca).
+func CleanSearch(s string) (string, bool) {
+	if s = strings.TrimSpace(s); s == "" {
+		return "", true
 	}
-	return s
+	if !validText(s, 1, MaxSearch, false) {
+		return "", false
+	}
+	return s, true
 }
 
 // ListStatuses são os status que aparecem nas listas (S1: tudo que não é rascunho).

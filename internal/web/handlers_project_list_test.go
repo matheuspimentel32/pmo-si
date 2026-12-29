@@ -27,11 +27,44 @@ func TestProjectListShowsFiltersAndSlip(t *testing.T) {
 	if f := e.proj.lastFilter; f.Archived || f.Status != "in_progress" || f.OwnerID != 3 {
 		t.Errorf("filtro: %+v", f)
 	}
-	// Filtro fora da lista fixa vale como "todos".
-	get(t, c, e.srv.URL+"/projetos?status="+url.QueryEscape("draft' OR 1=1")+"&owner=abc")
-	if f := e.proj.lastFilter; f.Status != "" || f.OwnerID != 0 {
-		t.Errorf("filtro inválido deveria ser ignorado: %+v", f)
+}
+
+// Filtro que não existe na tela é avisado, sem lista e sem consulta (relatório de 2026-12-29, nº 7).
+func TestInvalidListFilter(t *testing.T) {
+	e := newEnv(t)
+	c := e.client(t)
+	e.login(t, c, "fabio.lins@example.com")
+	seen := project.ListFilter{Text: "nenhuma consulta"}
+	csv := e.srv.URL + "/relatorios/projetos.csv"
+	for path, bad := range map[string][]string{
+		"/projetos": {"status=" + url.QueryEscape("draft' OR 1=1"), "status=draft", "owner=abc", "owner=-3", "owner=999", "health=xx",
+			"q=" + url.QueryEscape("a\x00b"), "q=%ff", "q=" + strings.Repeat("a", project.MaxSearch+1), "status=done&owner=abc"},
+		"/arquivados": {"status=in_progress", "health=red", "owner=999"},
+	} {
+		for _, q := range bad {
+			e.proj.lastFilter = seen
+			code, body := get(t, c, e.srv.URL+path+"?"+q)
+			if code != http.StatusOK || !strings.Contains(body, "Filtro inválido") || strings.Contains(body, `href="/projetos/5"`) ||
+				!strings.Contains(body, `href="`+path+`">Limpar filtros`) || strings.Contains(body, "projetos.csv") {
+				t.Errorf("%s?%s: %d", path, q, code)
+			}
+			if path == "/arquivados" {
+				q += "&archived=1"
+			}
+			if code, _ := get(t, c, csv+"?"+q); code != http.StatusBadRequest {
+				t.Errorf("CSV com %s: %d", q, code)
+			}
+			if e.proj.lastFilter != seen {
+				t.Errorf("%s: não deveria consultar a lista", q)
+			}
+		}
 	}
+	// Campo vazio, como o formulário manda, vale como "todos"; o que era válido continua marcado.
+	if _, body := get(t, c, e.srv.URL+"/projetos?q=&status=&owner=&health="); strings.Contains(body, "Filtro inválido") || !strings.Contains(body, `href="/projetos/5"`) {
+		t.Error("filtros vazios deveriam listar tudo")
+	}
+	_, body := get(t, c, e.srv.URL+"/projetos?status=done&owner=abc")
+	wantAll(t, body, `<option value="done" selected>`)
 }
 
 func TestArchivedList(t *testing.T) {

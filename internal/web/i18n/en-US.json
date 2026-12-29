@@ -620,6 +620,7 @@
   "list.limit": "The first 500 projects are shown. Use the filters to find the others.",
   "list.none": "No projects match these filters.",
   "list.none_archived": "No archived projects match these filters.",
+  "list.err.filter": "Invalid filter. Choose the values in the fields above or clear the filters.",
   "project.slip": "Schedule variance",
   "project.slip.days": "days",
   "project.slip.on_time": "on schedule",

@@ -25,7 +25,9 @@
     </select>
   </label>{{end}}
   <button type="submit">{{t "list.filter"}}</button>
+  {{if $d.Invalid}}<a class="button secondary" href="{{$d.Action}}">{{t "events.clear"}}</a>{{end}}
 </form>
+{{if $d.Invalid}}<div class="alert error" role="status">{{t "list.err.filter"}}</div>{{else}}
 <section class="card">
   {{if $d.Items}}
   <table class="stack">
@@ -49,5 +51,5 @@
   <p><a class="button secondary" href="{{$d.CSV}}">{{t "report.download"}}</a></p>
   {{if $d.Limit}}<p class="muted">{{t "list.limit"}}</p>{{end}}
   {{else}}<p class="muted">{{if $d.Archived}}{{t "list.none_archived"}}{{else}}{{t "list.none"}}{{end}}</p>{{end}}
-</section>
+</section>{{end}}
 {{end}}

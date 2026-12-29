@@ -2,6 +2,8 @@ package web
 
 import (
 	"net/http"
+	"net/url"
+	"slices"
 
 	"pmo-si/internal/project"
 )
@@ -10,6 +12,7 @@ import (
 
 type projectListData struct {
 	Archived bool
+	Invalid  bool   // algum filtro da URL não existe: nada é listado
 	Action   string // caminho do formulário de filtro
 	CSV      string // relatório com os mesmos filtros (3.3)
 	Items    []projectRow
@@ -48,17 +51,40 @@ func (s *Server) archivedList(w http.ResponseWriter, r *http.Request) {
 	s.renderProjectList(w, r, true, "/arquivados", "menu.archived")
 }
 
-// listFilter lê os filtros da URL. Valor fora da lista fixa ou id inválido vale como "todos".
-func listFilter(r *http.Request, archived bool) project.ListFilter {
-	f := project.ListFilter{Archived: archived}
-	if st := r.URL.Query().Get("status"); project.ValidListStatus(st) {
-		f.Status = st
+// listFilter lê os filtros da URL. ok é falso quando algum valor não existe na tela: responder com a
+// lista inteira daria a impressão de que o filtro valeu (relatório de 2026-12-29, nº 7).
+func listFilter(q url.Values, archived bool, owners []project.Person) (f project.ListFilter, health string, ok bool) {
+	f = project.ListFilter{Archived: archived}
+	statuses, levels := listOptions(archived)
+	ok = true
+	pick := func(name string, options []string) string {
+		v := q.Get(name)
+		if v == "" || slices.Contains(options, v) {
+			return v
+		}
+		ok = false
+		return ""
 	}
-	if id, ok := parseID(r.URL.Query().Get("owner")); ok {
-		f.OwnerID = id
+	f.Status, health = pick("status", statuses), pick("health", levels)
+	if v := q.Get("owner"); v != "" {
+		id, _ := parseID(v)
+		if slices.ContainsFunc(owners, func(p project.Person) bool { return p.ID == id }) {
+			f.OwnerID = id
+		} else {
+			ok = false
+		}
 	}
-	f.Text = project.CleanSearch(r.URL.Query().Get("q"))
-	return f
+	text, valid := project.CleanSearch(q.Get("q"))
+	f.Text = text
+	return f, health, ok && valid
+}
+
+// listOptions são os status e a saúde que cada lista oferece. Arquivados não têm saúde.
+func listOptions(archived bool) (statuses, healths []string) {
+	if archived {
+		return project.ClosedStatuses, nil
+	}
+	return project.ListStatuses, project.HealthLevels
 }
 
 func (s *Server) renderProjectList(w http.ResponseWriter, r *http.Request, archived bool, path, title string) {
@@ -71,31 +97,28 @@ func (s *Server) renderProjectList(w http.ResponseWriter, r *http.Request, archi
 	s.render(w, r, http.StatusOK, "project_list", title, d)
 }
 
-// projectListData lê a lista com os filtros da URL. Serve à tela e ao CSV.
+// projectListData lê a lista com os filtros da URL. Serve à tela e ao CSV. Com filtro inválido, vem sem itens.
 func (s *Server) projectListData(r *http.Request, archived bool) (projectListData, error) {
-	f := listFilter(r, archived)
-	f.Viewer = projectActor(r)
-	items, err := s.d.Projects.List(r.Context(), f)
+	viewer := projectActor(r)
+	owners, err := s.d.Projects.ListOwners(r.Context(), viewer, archived)
 	if err != nil {
 		return projectListData{}, err
 	}
-	owners, err := s.d.Projects.ListOwners(r.Context(), f.Viewer, archived)
+	f, level, ok := listFilter(r.URL.Query(), archived, owners)
+	f.Viewer = viewer
+	d := projectListData{Archived: archived, Invalid: !ok, Owners: owners, Status: f.Status, OwnerID: f.OwnerID, Text: f.Text, Health: level}
+	d.Statuses, d.Healths = listOptions(archived)
+	if !ok {
+		return d, nil
+	}
+	items, err := s.d.Projects.List(r.Context(), f)
 	if err != nil {
-		return projectListData{}, err
+		return d, err
 	}
 	healths, err := s.d.Projects.Healths(r.Context(), items)
 	if err != nil {
-		return projectListData{}, err
+		return d, err
 	}
-	level := r.URL.Query().Get("health")
-	if archived || !project.ValidHealth(level) {
-		level = ""
-	}
-	statuses := project.ListStatuses
-	if archived {
-		statuses = project.ClosedStatuses
-	}
-	return projectListData{Archived: archived, Items: healthRows(items, healths, level), Owners: owners,
-		Statuses: statuses, Status: f.Status, OwnerID: f.OwnerID, Text: f.Text,
-		Healths: project.HealthLevels, Health: level, Limit: len(items) >= project.MaxList}, nil
+	d.Items, d.Limit = healthRows(items, healths, level), len(items) >= project.MaxList
+	return d, nil
 }

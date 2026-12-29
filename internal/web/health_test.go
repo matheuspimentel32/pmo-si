@@ -55,10 +55,7 @@ func TestHealthFilterOnList(t *testing.T) {
 	if _, body = get(t, c, e.srv.URL+"/projetos?health=green"); strings.Contains(body, `href="/projetos/5"`) {
 		t.Error("filtro verde não mostra projeto em risco")
 	}
-	if _, body = get(t, c, e.srv.URL+"/projetos?health=xx"); !strings.Contains(body, `href="/projetos/5"`) {
-		t.Error("valor inválido vale como todas")
-	}
-	if _, body = get(t, c, e.srv.URL+"/arquivados?health=red"); strings.Contains(body, `name="health"`) || !strings.Contains(body, `href="/projetos/5"`) {
-		t.Error("arquivados ignora a saúde")
+	if _, body = get(t, c, e.srv.URL+"/arquivados"); strings.Contains(body, `name="health"`) || !strings.Contains(body, `href="/projetos/5"`) {
+		t.Error("arquivados não tem saúde")
 	}
 }
