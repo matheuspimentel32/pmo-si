@@ -948,6 +948,8 @@
   "access.value.hidden": "item in a restricted project",
   "access.open_hint": "Everyone with access to projects can view this project.",
   "access.restricted_hint": "Only participants and the people and groups added can view this project. Participants are the requester, the owner, the approver, the approver's substitute and anyone with an assigned activity.",
+  "access.after_submit": "Visibility after submission",
+  "access.draft_hint": "Only the requester, the owner, the assigned approver and the root account can view this project: it is a draft or was cancelled as a draft.",
   "access.form_hint": "After saving, add people and groups in the Project access section. The approver reviews access before approving.",
   "access.after_approval": "The people and groups added can view the project once it is approved.",
   "access.list": "People and groups added",

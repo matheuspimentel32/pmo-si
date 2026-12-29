@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -391,7 +392,7 @@ func (s *Server) loadProject(w http.ResponseWriter, r *http.Request) (project.Pr
 // recordHidden grava a tentativa de abrir projeto fora do alcance.
 func (s *Server) recordHidden(r *http.Request, p project.Project) {
 	reason := "restricted"
-	if p.Status == project.StatusDraft {
+	if p.Status == project.StatusDraft || !p.Restricted { // aberto e fora do alcance: rascunho cancelado (12.1)
 		reason = "draft"
 	}
 	s.recordDenied(r, reason)
@@ -481,6 +482,7 @@ type projectViewData struct {
 	Tag       string // conteúdo gravado agora, para recusar edição por cima de outra
 	Details   project.Details
 	Access    []project.AccessEntry // quem foi adicionado (8.3)
+	DraftOnly bool                  // rascunho, ou cancelado como rascunho: visibilidade de rascunho (12.1)
 	CanAccess bool
 	Decide    bool // aprovar, devolver, reprovar ou cancelar na ficha (6.1)
 	CanCopy   bool // duplicar (F10): quem pode cadastrar projeto
@@ -519,6 +521,7 @@ func (s *Server) renderProjectView(w http.ResponseWriter, r *http.Request, statu
 	if p.Status == project.StatusDraft {
 		d.Returned = project.Returned(hist)
 	}
+	d.DraftOnly = p.Status == project.StatusDraft || slices.ContainsFunc(hist, func(h project.HistoryEntry) bool { return h.Action == project.ActCancelDraft })
 	d.CanCopy = principal(r).Perms.Has(rbac.ProjectCreate)
 	d.Decide, d.CanAccess = ops[project.AllowDecide], ops[project.AllowAccess]
 	if d.Access, err = s.d.Projects.Access(r.Context(), p.ID); err != nil {

@@ -46,7 +46,8 @@
 </section>
 <section class="card" id="acesso">
   <h2>{{t "access.title"}}</h2>
-  <p>{{if $p.Restricted}}{{t "access.restricted_hint"}}{{else}}{{t "access.open_hint"}}{{end}}</p>
+  <p>{{if $d.DraftOnly}}{{t "access.draft_hint"}}{{else if $p.Restricted}}{{t "access.restricted_hint"}}{{else}}{{t "access.open_hint"}}{{end}}</p>
+  {{if eq $p.Status "draft"}}<p class="muted">{{t "access.after_submit"}}: {{if $p.Restricted}}{{t "access.value.restricted"}}{{else}}{{t "access.value.open"}}{{end}}</p>{{end}}
   {{if $d.Access}}<ul class="rows">{{range $d.Access}}
     <li><span>{{.Name}} <span class="badge">{{if .IsGroup}}{{t "access.group"}}{{else}}{{t "access.person"}}{{end}}</span></span><span class="muted">{{t (printf "access.value.%s" .Level)}}</span></li>{{end}}
   </ul>{{if not $p.Baseline}}<p class="muted">{{t "access.after_approval"}}</p>{{end}}{{end}}

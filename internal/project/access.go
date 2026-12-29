@@ -60,10 +60,15 @@ const addedSQL = `({p}.baseline_due_date IS NOT NULL AND EXISTS (SELECT 1 FROM p
 	WHERE vis_ac.project_id = {p}.id AND (vis_ac.user_id = {u} OR vis_ac.group_id IN
 		(SELECT vis_ug.group_id FROM pmo.user_groups vis_ug WHERE vis_ug.user_id = {u}))))`
 
-// visibleSQL é a regra única de quem abre o projeto. Rascunho: só quem cadastrou, responsável, aprovador
-// e root (F7.5).
+// draftSQL: rascunho, ou projeto cancelado enquanto era rascunho (12.1). Cancelado não reabre, então a
+// linha do histórico basta para reconhecer. Pedido cancelado pelo aprovador já tinha sido enviado e não entra.
+const draftSQL = `({p}.status = 'draft' OR {p}.status = 'cancelled' AND EXISTS (SELECT 1 FROM pmo.project_history vis_h
+	WHERE vis_h.project_id = {p}.id AND vis_h.action = '` + ActCancelDraft + `'))`
+
+// visibleSQL é a regra única de quem abre o projeto. Rascunho, também depois de cancelado: só quem
+// cadastrou, responsável, aprovador e root (F7.5 e 12.1).
 const visibleSQL = `({root} OR {u} IN ({p}.requester_user_id, {p}.owner_user_id, {p}.approver_user_id)
-	OR ({p}.status <> 'draft' AND (NOT {p}.restricted OR ` + participantSQL + ` OR ` + addedSQL + `)))`
+	OR (NOT ` + draftSQL + ` AND (NOT {p}.restricted OR ` + participantSQL + ` OR ` + addedSQL + `)))`
 
 // Visible monta a condição "a pessoa pode abrir o projeto do apelido". Só aceita trechos fixos do código.
 func Visible(alias, user, root string) string { return fill(visibleSQL, alias, user, root) }

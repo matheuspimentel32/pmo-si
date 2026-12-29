@@ -948,6 +948,8 @@
   "access.value.hidden": "item de projeto restrito",
   "access.open_hint": "Todas as pessoas com acesso aos projetos podem ver este projeto.",
   "access.restricted_hint": "Só os participantes e as pessoas e os grupos adicionados podem ver este projeto. Participam quem cadastrou, o responsável, o aprovador, o substituto do aprovador e quem tem atividade.",
+  "access.after_submit": "Visibilidade depois do envio",
+  "access.draft_hint": "Só quem cadastrou, o responsável, o aprovador indicado e a conta root podem ver este projeto: ele é um rascunho ou foi cancelado como rascunho.",
   "access.form_hint": "Depois de salvar, adicione pessoas e grupos na seção Acesso ao projeto. O aprovador confere o acesso antes de aprovar.",
   "access.after_approval": "As pessoas e os grupos adicionados passam a ver o projeto depois da aprovação.",
   "access.list": "Pessoas e grupos adicionados",

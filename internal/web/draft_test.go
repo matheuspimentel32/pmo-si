@@ -94,3 +94,29 @@ func TestDraftOpenToInvolved(t *testing.T) {
 		}
 	}
 }
+
+// A ficha diz quem pode ver: rascunho e rascunho cancelado não prometem "todas as pessoas" (12.1).
+func TestDraftSaysWhoSees(t *testing.T) {
+	const onlyThree, everyone = "ele é um rascunho ou foi cancelado como rascunho", "Todas as pessoas com acesso aos projetos"
+	for name, tc := range map[string]struct {
+		status, action string
+		draft          bool
+	}{
+		"rascunho":                 {project.StatusDraft, "", true},
+		"cancelado como rascunho":  {project.StatusCancelled, project.ActCancelDraft, true},
+		"cancelado pelo aprovador": {project.StatusCancelled, "cancel", false},
+	} {
+		e, c, _ := planEnv(t, "carla.nunes@example.com")
+		e.proj.status, e.proj.history = tc.status, []project.HistoryEntry{{Action: "create"}}
+		if tc.action != "" {
+			e.proj.history = append(e.proj.history, project.HistoryEntry{Action: tc.action})
+		}
+		_, body := get(t, c, e.srv.URL+"/projetos/5")
+		if strings.Contains(body, onlyThree) != tc.draft || strings.Contains(body, everyone) == tc.draft {
+			t.Errorf("%s: texto de quem pode ver", name)
+		}
+		if strings.Contains(body, "Visibilidade depois do envio") != (tc.status == project.StatusDraft) {
+			t.Errorf("%s: visibilidade depois do envio", name)
+		}
+	}
+}
