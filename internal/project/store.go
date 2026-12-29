@@ -256,13 +256,12 @@ func (s Store) Drafts(ctx context.Context, requesterID int64) ([]Project, error)
 }
 
 // Pending lista os pedidos que o ator pode decidir: como aprovador indicado ou como substituto,
-// fora os projetos em que ele é solicitante ou responsável (SD2). O root vê todos.
+// fora os projetos em que ele é solicitante ou responsável (SD2). O root vê todos os dos outros.
 func (s Store) Pending(ctx context.Context, a Actor) ([]Pending, error) {
-	sql := projectSelect + `WHERE p.status = 'pending_approval' AND (
-		$2 OR (
-		  (p.approver_user_id = $1 OR EXISTS (SELECT 1 FROM pmo.approver_substitutes sb
+	sql := projectSelect + `WHERE p.status = 'pending_approval'
+		AND p.requester_user_id <> $1 AND p.owner_user_id <> $1
+		AND ($2 OR p.approver_user_id = $1 OR EXISTS (SELECT 1 FROM pmo.approver_substitutes sb
 		     WHERE sb.approver_user_id = p.approver_user_id AND sb.substitute_user_id = $1))
-		  AND p.requester_user_id <> $1 AND p.owner_user_id <> $1))
 		ORDER BY p.due_date, p.id`
 	rows, err := s.Pool.Query(ctx, sql, a.ID, a.BreakGlass)
 	if err != nil {

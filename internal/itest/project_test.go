@@ -165,6 +165,36 @@ func projectFlow(t *testing.T, p pools, users auth.PgUsers) {
 		if n := count(t, p.app, `SELECT count(*) FROM pmo.security_events WHERE event_type = $1 AND break_glass`, project.EvCancel); n != 1 {
 			t.Error("decisão do root sem evento de break glass")
 		}
+
+		// F11, D1: o root não decide o pedido que ele mesmo cadastrou, nem o vê em Aprovações.
+		own := create(asRoot, input("Integração: pedido do root", diego, ana), true)
+		for _, dec := range []project.Decision{project.Approve, project.Return, project.Reject, project.Cancel} {
+			if err := st.Decide(ctx, asRoot, own, dec, "Motivo de integração"); !errors.Is(err, project.ErrSoD) {
+				t.Errorf("root em %s no próprio pedido: %v", dec, err)
+			}
+		}
+		other := create(as(carla), input("Integração: pedido de outra pessoa", diego, ana), true)
+		seen := map[int64]bool{}
+		pending, err := st.Pending(ctx, asRoot)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, pd := range pending {
+			seen[pd.ID] = true
+		}
+		if seen[own] || !seen[other] {
+			t.Errorf("Aprovações do root: próprio %v, de outra pessoa %v", seen[own], seen[other])
+		}
+		pr, _, err := st.Get(ctx, own)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ops, err := st.Allowed(ctx, asRoot, pr); err != nil || ops[project.AllowDecide] || !ops[string(project.OpWithdraw)] {
+			t.Errorf("ações do root no próprio pedido: %v %v", ops, err)
+		}
+		if err := st.Decide(ctx, as(ana), own, project.Approve, "Motivo de integração"); err != nil {
+			t.Errorf("a aprovadora decide o pedido do root: %v", err)
+		}
 	})
 
 	t.Run("decisões simultâneas: só uma vence", func(t *testing.T) {

@@ -127,6 +127,8 @@ func TestCheckDecisionSD2(t *testing.T) {
 		{"já decidido", decider{actor: Actor{ID: 1}, hasApprove: true}, StatusInProgress, ErrStatus},
 		{"rascunho", decider{actor: Actor{ID: 1}, hasApprove: true}, StatusDraft, ErrStatus},
 		{"root", decider{actor: Actor{ID: 9, BreakGlass: true}}, StatusPending, nil},
+		{"root no pedido que cadastrou", decider{actor: Actor{ID: 3, BreakGlass: true}}, StatusPending, ErrSoD},
+		{"root no projeto que conduz", decider{actor: Actor{ID: 4, BreakGlass: true}}, StatusPending, ErrSoD},
 		{"root e status errado", decider{actor: Actor{ID: 9, BreakGlass: true}}, StatusRejected, ErrStatus},
 	}
 	for _, c := range cases {

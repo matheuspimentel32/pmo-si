@@ -146,21 +146,19 @@ type decider struct {
 	isSubstitute bool // substituto cadastrado do aprovador indicado
 }
 
-// checkDecision aplica a SD2. O root decide qualquer pedido (exceção D1.1, com marca).
+// checkDecision aplica a SD2. O root decide o pedido dos outros (exceção D1.1, com marca), nunca o
+// próprio: ninguém aprova o projeto que cadastrou ou conduz (F11, D1).
 func checkDecision(d decider, p people, status string) error {
 	if status != StatusPending {
 		return ErrStatus
 	}
-	if d.actor.BreakGlass {
-		return nil
-	}
-	if !d.hasApprove {
+	if !d.actor.BreakGlass && !d.hasApprove {
 		return ErrNotApprover
 	}
 	if d.actor.ID == p.requester || d.actor.ID == p.owner {
 		return ErrSoD
 	}
-	if d.actor.ID == p.approver || d.isSubstitute {
+	if d.actor.BreakGlass || d.actor.ID == p.approver || d.isSubstitute {
 		return nil
 	}
 	return ErrNotApprover
