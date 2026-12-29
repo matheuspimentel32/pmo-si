@@ -47,6 +47,8 @@ main.with-nav { margin-left: var(--nav-largura); }
 .card { background: var(--cartao); border: 1px solid var(--borda); border-radius: .5rem; padding: 1.25rem; margin-bottom: 1rem; }
 .grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
 .alert { padding: .75rem 1rem; border-radius: .4rem; margin-bottom: 1rem; border: 1px solid var(--borda); }
+.alert ul { margin: .5rem 0 0; padding-left: 1.25rem; } .alert li { overflow-wrap: anywhere; }
+[id^="campo-"] { scroll-margin-top: 8rem; } /* o rótulo fica acima do campo, abaixo da barra fixa */
 .alert.warn { background: var(--alerta); } .alert.error { background: var(--erro); } .alert.ok { background: var(--ok); }
 .auth { max-width: 26rem; margin: 3rem auto; }
 label.field { display: block; margin-bottom: .9rem; font-weight: 600; }

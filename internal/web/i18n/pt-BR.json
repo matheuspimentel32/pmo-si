@@ -211,6 +211,7 @@
   "identity.err.group_desc": "Descrição inválida: no máximo 500 caracteres.",
   "identity.err.duplicate": "Já existe um registro com esse identificador, e-mail ou nome.",
   "identity.err.invalid": "Dados inválidos. Confira os campos.",
+  "form.err.summary": "Confira os campos abaixo:",
   "identity.err.break_glass": "A conta root não pode ser alterada nesta página. A tentativa foi registrada.",
   "identity.err.self_lockout": "Você não pode retirar o próprio acesso de administrador. A tentativa foi registrada.",
   "identity.err.last_admin": "Recusado: o sistema ficaria sem nenhum usuário ativo com o papel Administrador. A tentativa foi registrada.",

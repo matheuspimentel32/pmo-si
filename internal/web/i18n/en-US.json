@@ -211,6 +211,7 @@
   "identity.err.group_desc": "Invalid description: at most 500 characters.",
   "identity.err.duplicate": "A record with that identifier, email or name already exists.",
   "identity.err.invalid": "Invalid data. Please check the fields.",
+  "form.err.summary": "Check the fields below:",
   "identity.err.break_glass": "The root account cannot be changed on this page. The attempt was recorded.",
   "identity.err.self_lockout": "You cannot remove your own administrator access. The attempt was recorded.",
   "identity.err.last_admin": "Refused: the system would have no active user with the Administrator role. The attempt was recorded.",

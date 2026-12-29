@@ -2,41 +2,41 @@
 {{$d := .Data}}{{$in := .Data.In}}
 <p class="crumbs"><a href="/projetos/{{$d.Project.ID}}#etapas">{{$d.Project.Title}}</a></p>
 <h1>{{if $d.New}}{{t "activity.new"}}{{else}}{{t "activity.edit"}}{{end}}</h1>
-{{with $d.Notice}}<div class="alert {{.Class}}" role="status">{{t .Key}}</div>{{end}}
+{{template "form_errors" (formerrors $d.Notice $d.Errors)}}
 <section class="card form">
   <form method="post" action="/projetos/{{$d.Project.ID}}/atividades/{{if $d.New}}nova{{else}}{{$d.Activity.ID}}/editar{{end}}" novalidate>
     <input type="hidden" name="csrf" value="{{.CSRF}}">
     {{if not $d.New}}<input type="hidden" name="version" value="{{$d.Activity.Version}}">{{end}}
     <label class="field">{{t "project.title_field"}}
-      <input type="text" name="title" value="{{$in.Title}}" required maxlength="200" autocomplete="off">
+      <input type="text" id="campo-title" name="title" value="{{$in.Title}}" required maxlength="200" autocomplete="off">
       {{with index $d.Errors "title"}}<span class="field-error">{{t .}}</span>{{end}}
     </label>
     <label class="field">{{t "activity.stage"}}
-      <select name="stage_id" required>
+      <select id="campo-stage_id" name="stage_id" required>
         <option value="">{{t "project.choose"}}</option>
         {{range $d.Stages}}<option value="{{.ID}}"{{if eq .ID $in.StageID}} selected{{end}}>{{.Name}}</option>{{end}}
       </select>
       {{with index $d.Errors "stage_id"}}<span class="field-error">{{t .}}</span>{{end}}
     </label>
     <label class="field">{{t "project.owner"}}
-      <select name="assignee_id" required>
+      <select id="campo-assignee_id" name="assignee_id" required>
         <option value="">{{t "project.choose"}}</option>
         {{range $d.People}}<option value="{{.ID}}"{{if eq .ID $in.AssigneeID}} selected{{end}}>{{.Name}}</option>{{end}}
       </select>
       {{with index $d.Errors "assignee_id"}}<span class="field-error">{{t .}}</span>{{end}}
     </label>
     <label class="field">{{t "activity.due"}}
-      <input type="date" name="due" value="{{$in.Due}}" min="{{$d.MinDue}}" max="{{$d.MaxDue}}" required>
+      <input type="date" id="campo-due" name="due" value="{{$in.Due}}" min="{{$d.MinDue}}" max="{{$d.MaxDue}}" required>
       <span class="hint">{{t "activity.project_due"}}: {{date $d.Project.Due}}</span>
       {{with index $d.Errors "due"}}<span class="field-error">{{t .}}</span>{{end}}
     </label>
     <label class="field">{{t "activity.weight"}}
-      <input type="number" name="weight" value="{{$in.Weight}}" min="1" max="100" step="1" inputmode="numeric">
+      <input type="number" id="campo-weight" name="weight" value="{{$in.Weight}}" min="1" max="100" step="1" inputmode="numeric">
       <span class="hint">{{t "activity.weight_hint"}}</span>
       {{with index $d.Errors "weight"}}<span class="field-error">{{t .}}</span>{{end}}
     </label>
     <label class="field">{{t "reference.key"}}
-      <input type="text" name="reference" value="{{$in.Reference}}" maxlength="200" autocomplete="off">
+      <input type="text" id="campo-reference" name="reference" value="{{$in.Reference}}" maxlength="200" autocomplete="off">
       <span class="hint">{{t "reference.hint"}}</span>
       {{with index $d.Errors "reference"}}<span class="field-error">{{t .}}</span>{{end}}
     </label>

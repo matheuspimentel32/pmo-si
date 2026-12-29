@@ -89,10 +89,12 @@
 {{define "details_list"}}<dl class="summary details">{{range dfields . nil}}
     <dt>{{t (printf "details.%s" .Section)}}</dt><dd class="text">{{if .NA}}<span class="muted">{{t "details.na"}}</span>{{else if .Text}}{{.Text}}{{else}}<span class="muted">{{t "details.empty"}}</span>{{end}}</dd>{{end}}
   </dl>{{end}}
+{{define "form_errors"}}{{with .}}<div class="alert {{.Class}}" role="status">{{t .Title}}{{if .Items}}
+  <ul>{{range .Items}}<li><a href="#{{.Anchor}}">{{t .Label}}</a>: {{t .Err}}</li>{{end}}</ul>{{end}}</div>{{end}}{{end}}
 {{define "details_fields"}}{{range .}}<fieldset class="detail">
       <legend>{{t (printf "details.%s" .Section)}}</legend>
       <label class="field"><span class="hint">{{t (printf "details.%s.hint" .Section)}}</span>
-        <textarea name="detail_{{.Section}}" maxlength="4000" rows="3" aria-label="{{t (printf "details.%s" .Section)}}">{{.Text}}</textarea></label>
+        <textarea id="campo-detail_{{.Section}}" name="detail_{{.Section}}" maxlength="4000" rows="3" aria-label="{{t (printf "details.%s" .Section)}}">{{.Text}}</textarea></label>
       <label class="choice"><input type="checkbox" name="na_{{.Section}}" value="1"{{if .NA}} checked{{end}}> {{t "details.na"}}</label>
       {{with .Err}}<span class="field-error">{{t .}}</span>{{end}}
     </fieldset>

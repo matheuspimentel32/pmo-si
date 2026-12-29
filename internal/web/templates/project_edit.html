@@ -2,7 +2,7 @@
 {{$p := .Data.Project}}{{$d := .Data}}
 <p class="crumbs"><a href="/projetos/{{$p.ID}}">{{$p.Title}}</a></p>
 <h1>{{t "project.edit_active"}}</h1>
-{{with $d.Notice}}<div class="alert {{.Class}}" role="status">{{t .Key}}</div>{{end}}
+{{template "form_errors" (formerrors $d.Notice $d.Errors)}}
 <p class="muted">{{t "project.edit_plan_hint"}} <a href="/projetos/{{$p.ID}}#etapas">{{t "plan.title"}}</a></p>
 {{if $d.CanOwner}}
 <section class="card form" id="responsavel">
@@ -53,11 +53,11 @@
     <input type="hidden" name="csrf" value="{{.CSRF}}">
     <input type="hidden" name="seen" value="{{$d.Tag}}">
     <label class="field">{{t "project.title_field"}}
-      <input type="text" name="title" value="{{$d.In.Title}}" required maxlength="200" autocomplete="off">
+      <input type="text" id="campo-title" name="title" value="{{$d.In.Title}}" required maxlength="200" autocomplete="off">
       {{with index $d.Errors "title"}}<span class="field-error">{{t .}}</span>{{end}}
     </label>
     <label class="field">{{t "project.objective"}}
-      <textarea name="objective" required maxlength="4000" rows="4">{{$d.In.Objective}}</textarea>
+      <textarea id="campo-objective" name="objective" required maxlength="4000" rows="4">{{$d.In.Objective}}</textarea>
       {{with index $d.Errors "objective"}}<span class="field-error">{{t .}}</span>{{end}}
     </label>
     {{template "details_fields" (dfields $d.In.Details $d.Errors)}}
