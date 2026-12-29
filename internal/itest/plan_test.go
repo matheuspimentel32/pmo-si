@@ -85,7 +85,9 @@ func planFlow(t *testing.T, p pools, users auth.PgUsers) {
 		for _, name := range []string{"A", "B", "C"} {
 			ok(t, "criar etapa", st.CreateStage(ctx, as(carla), id, name))
 		}
+		want(t, "nome repetido (F11)", st.CreateStage(ctx, as(carla), id, " a "), project.ErrStageExists)
 		pl := plan(t, id)
+		want(t, "renomear para nome repetido", st.RenameStage(ctx, as(carla), id, pl[0].ID, pl[0].Version, "b"), project.ErrStageExists)
 		want(t, "primeira não sobe", st.MoveStage(ctx, as(carla), id, pl[0].ID, pl[0].Version, true), project.ErrNoChange)
 		ok(t, "C sobe", st.MoveStage(ctx, as(carla), id, pl[2].ID, pl[2].Version, true))
 		want(t, "versão antiga", st.RenameStage(ctx, as(carla), id, pl[2].ID, pl[2].Version, "Z"), project.ErrItemChanged)
@@ -101,7 +103,11 @@ func planFlow(t *testing.T, p pools, users auth.PgUsers) {
 		want(t, "etapa com atividade", st.RemoveStage(ctx, as(carla), id, pl[0].ID, pl[0].Version, "Motivo"), project.ErrStageNotEmpty)
 		want(t, "remover sem motivo", st.RemoveStage(ctx, as(carla), id, pl[2].ID, pl[2].Version, ""), project.ErrInvalid)
 		ok(t, "remover vazia", st.RemoveStage(ctx, as(carla), id, pl[2].ID, pl[2].Version, "Não precisa"))
-		if len(plan(t, id)) != 2 || count(t, p.app, `SELECT count(*) FROM pmo.stages WHERE project_id = $1 AND name <> 'Provisória do teste'`, id) != 3 {
+		ok(t, "só a grafia do próprio nome", st.RenameStage(ctx, as(carla), id, pl[0].ID, pl[0].Version, "a"))
+		ok(t, "nome de etapa removida pode voltar", st.CreateStage(ctx, as(carla), id, "B"))
+		back := plan(t, id)[2]
+		ok(t, "e sair de novo", st.RemoveStage(ctx, as(carla), id, back.ID, back.Version, "Não precisa"))
+		if len(plan(t, id)) != 2 || count(t, p.app, `SELECT count(*) FROM pmo.stages WHERE project_id = $1 AND name <> 'Provisória do teste'`, id) != 4 {
 			t.Error("removida sai da tela e fica no banco (D3 = A)")
 		}
 		want(t, "atividade em etapa removida", st.CreateActivity(ctx, as(carla), id, in(pl[2].ID, diego)), project.ErrNotFound)

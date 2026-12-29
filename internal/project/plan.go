@@ -159,6 +159,25 @@ func seenStage(ctx context.Context, tx pgx.Tx, projectID, id int64, version int)
 	return st, err
 }
 
+// checkStageName recusa o nome de outra etapa do projeto, sem diferenciar maiúsculas (F11, 11.9). Quem
+// chama já travou o projeto. Etapas repetidas de antes continuam valendo.
+func checkStageName(ctx context.Context, tx pgx.Tx, projectID, self int64, name string) error {
+	rows, err := tx.Query(ctx, `SELECT name FROM pmo.stages WHERE project_id = $1 AND id <> $2 AND removed_at IS NULL`, projectID, self)
+	if err != nil {
+		return err
+	}
+	names, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return err
+	}
+	for _, n := range names {
+		if strings.EqualFold(n, name) {
+			return ErrStageExists
+		}
+	}
+	return nil
+}
+
 // CreateStage acrescenta uma etapa no fim.
 func (s Store) CreateStage(ctx context.Context, a Actor, projectID int64, name string) error {
 	name = strings.TrimSpace(name)
@@ -173,6 +192,9 @@ func (s Store) CreateStage(ctx context.Context, a Actor, projectID int64, name s
 		}
 		if active >= maxStages {
 			return ErrLimit
+		}
+		if err := checkStageName(ctx, tx, projectID, 0, name); err != nil {
+			return err
 		}
 		var id int64
 		if err := tx.QueryRow(ctx, `INSERT INTO pmo.stages (project_id, name, position)
@@ -196,6 +218,9 @@ func (s Store) RenameStage(ctx context.Context, a Actor, projectID, id int64, ve
 		}
 		if st.Name == name {
 			return ErrNoChange
+		}
+		if err := checkStageName(ctx, tx, projectID, id, name); err != nil {
+			return err
 		}
 		if _, err := tx.Exec(ctx, `UPDATE pmo.stages SET name = $2, version = version + 1, updated_at = now()
 			WHERE id = $1`, id, name); err != nil {
@@ -415,6 +440,9 @@ func (s Store) RemoveActivity(ctx context.Context, a Actor, projectID, id int64,
 		return h.add(ctx, tx, reason, map[string]string{"activity_id": idText(id), "item": cur.Title})
 	})
 }
+
+// ErrStageExists: o projeto já tem etapa com esse nome.
+var ErrStageExists = errors.New("project: já existe etapa com esse nome")
 
 // ErrDepsPending: a atividade ainda espera outro item, e concluir assim exige justificativa própria (F11, 11.5).
 var ErrDepsPending = errors.New("project: a atividade tem dependência pendente")

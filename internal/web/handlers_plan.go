@@ -162,6 +162,7 @@ func planNotice(err error) (notice, int, bool) {
 		errReasonMissing:         "project.err.reason",
 		errStageName:             "stage.err.name",
 		project.ErrStageNotEmpty: "stage.err.not_empty",
+		project.ErrStageExists:   "stage.err.exists",
 		project.ErrLimit:         "activity.err.limit",
 		project.ErrHasStages:     "template.err.has_stages",
 		errReference:             "reference.err.text",

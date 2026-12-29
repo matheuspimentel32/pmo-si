@@ -679,6 +679,7 @@
   "stage.ok.removed": "Stage removed.",
   "stage.err.name": "Enter a name of up to 100 characters.",
   "stage.err.not_empty": "Only stages without activities can be removed. Move or remove the activities first.",
+  "stage.err.exists": "This project already has a stage with that name. Choose another one.",
   "activity.new": "New activity",
   "activity.edit": "Edit activity",
   "activity.remove": "Remove activity",

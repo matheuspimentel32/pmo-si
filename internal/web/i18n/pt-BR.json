@@ -679,6 +679,7 @@
   "stage.ok.removed": "Etapa removida.",
   "stage.err.name": "Informe um nome de até 100 caracteres.",
   "stage.err.not_empty": "Somente etapas sem atividades podem ser removidas. Mova ou remova as atividades antes.",
+  "stage.err.exists": "Este projeto já tem uma etapa com esse nome. Escolha outro.",
   "activity.new": "Nova atividade",
   "activity.edit": "Editar atividade",
   "activity.remove": "Remover atividade",
