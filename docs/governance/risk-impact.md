@@ -71,6 +71,14 @@ Uma página. Baseada nas funções Map, Measure e Manage do NIST AI RMF e na ava
 | Dependência pendente ignorada ao concluir a atividade | Média | Médio | Justificativa própria obrigatória, no histórico e na exportação; o texto é livre e cabe ao responsável do projeto conferir |
 | Descrição genérica na seção de dados só para passar no envio | Média | Médio | O aprovador lê a seção antes de decidir e pode devolver para correção |
 
+## 5.4 Correções do segundo relatório de testes (F12, 2026-12-29)
+| Risco | Prob. | Impacto | Controle |
+| --- | --- | --- | --- |
+| Rascunho cancelado exposto a quem não via o rascunho | Baixa | Médio | Regra única de acesso (`access.go`), reconhecida pelo histórico, que o banco não deixa apagar; teste com cada perfil em cada tela |
+| Administrador desbloqueia conta sob ataque de senha | Média | Médio | Senha do administrador de novo, evento na trilha, aviso na tela para confirmar com a pessoa e novo bloqueio depois de cinco erros |
+| Administrador desbloqueia a própria conta para continuar tentando | Baixa | Médio | Recusado no servidor, com registro; a conta root também só espera o prazo |
+| Dois aprovadores substitutos um do outro aprovam pedidos em troca de favor | Baixa | Médio | Ninguém decide pedido que cadastrou ou conduz; cada decisão tem motivo, histórico e marca de substituto |
+
 ## 6. Decisões sobre as lacunas em aberto
 | Tema | Decisão | Motivo |
 | --- | --- | --- |

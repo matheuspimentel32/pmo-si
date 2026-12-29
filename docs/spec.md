@@ -216,3 +216,10 @@ Plano: F11, aprovado em 2026-12-29, com D1 a D4 = A (**muda as §§4 a 7** e a d
 - Duas etapas ativas do mesmo projeto não têm o mesmo nome.
 - Filtro inválido nas listas é avisado, sem listar nada. Formulário com erro mostra no topo a lista dos campos, com link.
 - As telas de alertas seguem o idioma de quem lê e informam o idioma do envio. O botão da Microsoft só aparece quando esse login está ligado.
+
+## Adendo do dono: correções do segundo relatório de testes (2026-12-29)
+Plano: F12, aprovado em 2026-12-29, com D1 e D2 = A.
+- Projeto cancelado enquanto era rascunho mantém a visibilidade de rascunho: quem cadastrou, o responsável, o aprovador indicado e o root. Pedido cancelado pelo aprovador continua visível como antes.
+- A página da conta root é só de consulta.
+- A conta bloqueada por tentativas erradas aparece como bloqueada, com o prazo. Outro administrador pode desbloqueá-la antes, com a senha dele de novo e registro na trilha. Não vale para a própria conta nem para o root.
+- Dois aprovadores podem ser substitutos um do outro.
