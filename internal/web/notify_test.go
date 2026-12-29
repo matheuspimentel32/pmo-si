@@ -60,7 +60,10 @@ func TestMyAlertsAndPrefs(t *testing.T) {
 	c := e.client(t)
 	tok := e.login(t, c, "carla.nunes@example.com")
 	_, body := get(t, c, e.srv.URL+"/alertas?user=1")
-	wantAll(t, body, "Modo de simulação", "Proj &lt;i&gt;", "Daily summary", "Resumo diário")
+	wantAll(t, body, "Modo de simulação", "Proj &lt;i&gt;", "<strong>Resumo diário</strong>", "Idioma do envio: English (US)", "Idioma do envio: Português (Brasil)")
+	if strings.Contains(body, "Daily summary") {
+		t.Error("a tela segue o idioma de quem lê, não o do envio")
+	}
 	if strings.Contains(body, "Resumo semanal de todos") {
 		t.Error("resumo semanal só para quem aprova")
 	}

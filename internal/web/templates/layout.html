@@ -43,8 +43,9 @@
 {{define "health_key"}}<span class="badge health-{{.}}"><span aria-hidden="true">{{if eq . "green"}}✓{{else if eq . "yellow"}}▲{{else if eq . "red"}}✕{{else}}■{{end}}</span> {{t (printf "health.%s" .)}}</span>{{end}}
 {{define "health_reason"}}{{t (printf "health.reason.%s" .Key)}}{{if .Count}}: {{.Count}}{{end}}{{end}}
 {{define "dep_state"}}<span class="badge{{if eq . "waiting"}} warn{{else if eq . "orphan"}} late{{end}}">{{t (printf "deps.state.%s" .)}}</span>{{end}}
-{{define "message"}}{{$l := .Lang}}<strong>{{tl $l (printf "notify.kind.%s" .Kind)}}</strong>
-<ul class="lines">{{range .Items}}<li>{{tl $l (printf "notify.event.%s" .Event)}}{{if .Count}}: {{.Count}}{{end}}{{if .ProjectID}}: {{if not .Project}}{{tl $l "notify.restricted"}}{{else if .ActivityID}}<a href="/projetos/{{.ProjectID}}#etapas">{{.Activity}}</a> ({{.Project}}){{else}}<a href="/projetos/{{.ProjectID}}">{{.Project}}</a>{{end}}{{end}}</li>{{end}}</ul>{{end}}
+{{define "message"}}<strong>{{t (printf "notify.kind.%s" .Kind)}}</strong>
+<ul class="lines">{{range .Items}}<li>{{t (printf "notify.event.%s" .Event)}}{{if .Count}}: {{.Count}}{{end}}{{if .ProjectID}}: {{if not .Project}}{{t "notify.restricted"}}{{else if .ActivityID}}<a href="/projetos/{{.ProjectID}}#etapas">{{.Activity}}</a> ({{.Project}}){{else}}<a href="/projetos/{{.ProjectID}}">{{.Project}}</a>{{end}}{{end}}</li>{{end}}</ul>
+<span class="muted">{{t "notify.sent_in"}}: {{if eq .Lang "en-US"}}{{t "lang.en"}}{{else}}{{t "lang.pt"}}{{end}}</span>{{end}}
 {{define "reference"}}{{with reflink .}}<a href="{{.}}" rel="noopener noreferrer" target="_blank">{{$}}</a>{{else}}{{.}}{{end}}{{end}}
 {{define "pencil"}}<svg class="icon" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" focusable="false"><path d="M3 17l1-4L13.5 3.5a1.4 1.4 0 0 1 2 0l1 1a1.4 1.4 0 0 1 0 2L7 16l-4 1zM12 5l3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>{{end}}
 {{define "chart_svg"}}{{$c := .}}<ul class="legend">{{range $c.Lines}}<li><svg viewBox="0 0 24 8" width="24" height="8" aria-hidden="true"><path class="line line-{{.Key}}" d="M0 4L24 4"/></svg> {{t (printf "chart.%s" .Key)}}: <strong>{{.Last}}</strong></li>{{end}}</ul>

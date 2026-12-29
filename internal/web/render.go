@@ -147,8 +147,7 @@ type Renderer struct {
 func NewRenderer(d Dicts) (*Renderer, error) {
 	r := &Renderer{dicts: d, sets: map[string]*template.Template{}}
 	stub := template.FuncMap{"t": func(string) string { return "" },
-		"date": func(time.Time) string { return "" }, "isodate": func(string) string { return "" }, "datetime": func(time.Time) string { return "" }, "rows": newRowsView, "reflink": project.ReferenceLink, "join": strings.Join, "tform": newTemplateForm, "dfields": newDetailFields, "formerrors": newFormErrors, "dopen": detailsOpen, "rfields": newRiskFields, "textfield": textField, "evidence": newEvidenceView, "evprint": newEvidencePrint, "histview": newHistoryView,
-		"tl": func(string, string) string { return "" }}
+		"date": func(time.Time) string { return "" }, "isodate": func(string) string { return "" }, "datetime": func(time.Time) string { return "" }, "rows": newRowsView, "reflink": project.ReferenceLink, "join": strings.Join, "tform": newTemplateForm, "dfields": newDetailFields, "formerrors": newFormErrors, "dopen": detailsOpen, "rfields": newRiskFields, "textfield": textField, "evidence": newEvidenceView, "evprint": newEvidencePrint, "histview": newHistoryView}
 	for _, name := range pages {
 		t, err := template.New(name).Funcs(stub).ParseFS(templateFS, "templates/layout.html", "templates/"+name+".html")
 		if err != nil {
@@ -171,7 +170,7 @@ func (r *Renderer) Render(w http.ResponseWriter, status int, name string, p Page
 		http.Error(w, "template", http.StatusInternalServerError)
 		return
 	}
-	t.Funcs(template.FuncMap{"tl": r.dicts.T, "t": func(k string) string { return r.dicts.T(p.Lang, k) },
+	t.Funcs(template.FuncMap{"t": func(k string) string { return r.dicts.T(p.Lang, k) },
 		"date":    func(d time.Time) string { return formatDate(p.Lang, d) },
 		"isodate": func(v string) string { d, _ := project.ParseDue(v); return formatDate(p.Lang, d) }, "datetime": func(d time.Time) string { return formatDateTime(p.Lang, d) }})
 	var buf bytes.Buffer

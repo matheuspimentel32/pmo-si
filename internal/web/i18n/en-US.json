@@ -354,6 +354,7 @@
   "notify.pref.daily": "Daily summary of my pending items",
   "notify.pref.weekly": "Weekly summary of the projects I can access",
   "notify.pref.lang": "Alert language",
+  "notify.sent_in": "Sent in",
   "notify.restricted": "restricted project",
   "notify.recent": "Recent alerts",
   "notify.none": "No alerts.",
