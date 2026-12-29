@@ -11,7 +11,7 @@ import (
 func sampleHealth() project.Health {
 	return project.Health{Level: project.HealthRed, HasPlan: true, Planned: 60, Done: 25,
 		Reasons: []project.HealthReason{{Key: project.ReasonOverdue}, {Key: project.ReasonLate, Count: 2}, {Key: project.ReasonStalled},
-			{Key: project.ReasonBehind}, {Key: project.ReasonSoon, Count: 1}}}
+			{Key: project.ReasonBehind}, {Key: project.ReasonSoon, Count: 1}, {Key: project.ReasonAfterDue, Count: 4}}}
 }
 
 // Healths: todo projeto em andamento está em risco.
@@ -28,7 +28,7 @@ func (m *memProjects) Healths(_ context.Context, ps []project.Project) (map[int6
 func TestHealthOnProjectView(t *testing.T) {
 	e, c, _ := planEnv(t, "fabio.lins@example.com")
 	_, body := get(t, c, e.srv.URL+"/projetos/5")
-	wantAll(t, body, "Saúde", "Em risco", "Prazo final vencido", "Atividades atrasadas: 2", "Realizado: 25% · Planejado: 60%")
+	wantAll(t, body, "Saúde", "Em risco", "Prazo final vencido", "Atividades atrasadas: 2", "Atividades com prazo depois do prazo final do projeto: 4", "Realizado: 25% · Planejado: 60%")
 	e.proj.status = project.StatusPaused
 	if _, body = get(t, c, e.srv.URL+"/projetos/5"); strings.Contains(body, "Saúde") {
 		t.Error("projeto pausado não tem saúde (D2 = A)")

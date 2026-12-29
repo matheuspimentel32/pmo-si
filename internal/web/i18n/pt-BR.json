@@ -617,6 +617,7 @@
   "health.reason.stalled": "Dias sem atualização",
   "health.reason.behind": "Realizado abaixo do planejado",
   "health.reason.soon": "Atividades não iniciadas perto do prazo",
+  "health.reason.after_due": "Atividades com prazo depois do prazo final do projeto",
   "list.filter": "Filtrar",
   "list.limit": "São exibidos os 500 primeiros projetos. Use os filtros para encontrar os demais.",
   "list.none": "Nenhum projeto com esses filtros.",

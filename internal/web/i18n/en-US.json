@@ -617,6 +617,7 @@
   "health.reason.stalled": "Days without updates",
   "health.reason.behind": "Done is below planned",
   "health.reason.soon": "Activities not started and close to the due date",
+  "health.reason.after_due": "Activities due after the project due date",
   "list.filter": "Filter",
   "list.limit": "The first 500 projects are shown. Use the filters to find the others.",
   "list.none": "No projects match these filters.",

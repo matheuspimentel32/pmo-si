@@ -31,6 +31,8 @@ func TestAssess(t *testing.T) {
 		{"11 pontos abaixo", with(func(f *healthFacts) { f.weight, f.weightDue, f.weightDone = 100, 50, 39 }), HealthYellow, []string{ReasonBehind}},
 		{"adiantado", with(func(f *healthFacts) { f.weight, f.weightDone = 100, 80 }), HealthGreen, nil},
 		{"vence logo sem início", with(func(f *healthFacts) { f.soon = 1 }), HealthYellow, []string{ReasonSoon}},
+		{"atividade depois do prazo final", with(func(f *healthFacts) { f.afterDue = 1 }), HealthYellow, []string{ReasonAfterDue}},
+		{"depois do prazo final e atrasada", with(func(f *healthFacts) { f.afterDue, f.late = 1, 1 }), HealthRed, []string{ReasonLate, ReasonAfterDue}},
 		{"o mais grave vence", with(func(f *healthFacts) { f.late, f.soon, f.lastUpdate = 1, 1, at(30) }), HealthRed,
 			[]string{ReasonLate, ReasonStalled, ReasonSoon}},
 		{"parado antes de amarelo", with(func(f *healthFacts) { f.soon, f.lastUpdate = 1, at(8) }), HealthStalled,

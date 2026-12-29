@@ -27,11 +27,12 @@ func ValidHealth(s string) bool { return s == "" || contains(HealthLevels, s) }
 
 // Motivos da saúde (final da chave do dicionário health.reason.*).
 const (
-	ReasonOverdue = "overdue"
-	ReasonLate    = "late"
-	ReasonStalled = "stalled"
-	ReasonBehind  = "behind"
-	ReasonSoon    = "soon"
+	ReasonOverdue  = "overdue"
+	ReasonLate     = "late"
+	ReasonStalled  = "stalled"
+	ReasonBehind   = "behind"
+	ReasonSoon     = "soon"
+	ReasonAfterDue = "after_due"
 )
 
 // healthFacts são os números do projeto usados nas regras.
@@ -40,6 +41,7 @@ type healthFacts struct {
 	lastUpdate time.Time
 	late       int // atividades vencidas e não concluídas
 	soon       int // atividades sem início que vencem logo
+	afterDue   int // atividades não concluídas com prazo depois do prazo final do projeto
 	weight     int // peso total
 	weightDue  int // peso das que tinham prazo até hoje
 	weightDone int
@@ -103,6 +105,9 @@ func assess(f healthFacts, today time.Time, lim settings.Health) Health {
 	if f.soon > 0 {
 		h.add(HealthYellow, ReasonSoon, f.soon)
 	}
+	if f.afterDue > 0 {
+		h.add(HealthYellow, ReasonAfterDue, f.afterDue)
+	}
 	if h.Level == "" {
 		h.Level = HealthGreen
 	}
@@ -128,11 +133,12 @@ func (s Store) Healths(ctx context.Context, projects []Project) (map[int64]Healt
 	today := Today(s.now())
 	rows, err := s.Pool.Query(ctx, `SELECT p.id, p.due_date,
 		COALESCE((SELECT max(h.occurred_at) FROM pmo.project_history h WHERE h.project_id = p.id), p.created_at),
-		x.late, x.soon, x.weight, x.weight_due, x.weight_done
+		x.late, x.soon, x.after_due, x.weight, x.weight_due, x.weight_done
 		FROM pmo.projects p
 		CROSS JOIN LATERAL (
 			SELECT count(*) FILTER (WHERE a.status <> 'done' AND a.due_date < $2::date) AS late,
 			       count(*) FILTER (WHERE a.status = 'todo' AND a.due_date BETWEEN $2::date AND $3::date) AS soon,
+			       count(*) FILTER (WHERE a.status <> 'done' AND a.due_date > p.due_date) AS after_due,
 			       COALESCE(sum(a.weight), 0) AS weight,
 			       COALESCE(sum(a.weight) FILTER (WHERE a.due_date <= $2::date), 0) AS weight_due,
 			       COALESCE(sum(a.weight) FILTER (WHERE a.status = 'done'), 0) AS weight_done
@@ -143,7 +149,7 @@ func (s Store) Healths(ctx context.Context, projects []Project) (map[int64]Healt
 	}
 	var id int64
 	var f healthFacts
-	_, err = pgx.ForEachRow(rows, []any{&id, &f.due, &f.lastUpdate, &f.late, &f.soon, &f.weight, &f.weightDue, &f.weightDone},
+	_, err = pgx.ForEachRow(rows, []any{&id, &f.due, &f.lastUpdate, &f.late, &f.soon, &f.afterDue, &f.weight, &f.weightDue, &f.weightDone},
 		func() error {
 			out[id] = assess(f, today, lim)
 			return nil
