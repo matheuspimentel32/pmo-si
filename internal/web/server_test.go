@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/cookiejar"
@@ -147,6 +148,7 @@ func (m *memSessions) count() int {
 
 type memAudit struct {
 	mu     sync.Mutex
+	fail   string // tipo de evento que não grava
 	events []audit.Event
 }
 
@@ -156,6 +158,9 @@ func (m *memAudit) Record(_ context.Context, e audit.Event) error {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if e.Type == m.fail {
+		return errors.New("trilha fora do ar")
+	}
 	m.events = append(m.events, e)
 	return nil
 }

@@ -44,7 +44,7 @@ var overviewSQL = `WITH people AS (
 		(SELECT count(DISTINCT r.code) FROM pmo.user_groups ug JOIN pmo.group_roles gr ON gr.group_id = ug.group_id
 		   JOIN pmo.roles r ON r.id = gr.role_id WHERE ug.user_id = u.id AND r.code IN ('admin', 'approver')) AS conflicting
 	FROM pmo.users u WHERE NOT u.is_break_glass AND u.deleted_at IS NULL),
-	recent AS (SELECT event_type, result, occurred_at FROM pmo.security_events WHERE occurred_at > now() - interval '7 days')
+	recent AS (SELECT id, event_type, result, severity, request_id, occurred_at FROM pmo.security_events WHERE occurred_at > now() - interval '7 days')
 	SELECT
 	(SELECT count(*) FROM people WHERE active),
 	(SELECT count(*) FROM people WHERE active AND coalesce(last_login, created_at) < now() - make_interval(days => $1)),
@@ -54,7 +54,8 @@ var overviewSQL = `WITH people AS (
 	(SELECT count(*) FROM people WHERE active AND conflicting = 2),
 	(SELECT count(*) FROM recent WHERE ` + loginFailure + ` AND occurred_at > now() - interval '24 hours'),
 	(SELECT count(*) FROM recent WHERE ` + loginFailure + `),
-	(SELECT count(*) FROM recent WHERE event_type = 'access.denied'),
+	-- Uma recusa por tentativa: a do root gera dois eventos na mesma requisição.
+	(SELECT count(DISTINCT coalesce(request_id, id::text)) FROM recent WHERE result = 'denied' AND severity = 'critical'),
 	(SELECT count(*) FROM recent WHERE event_type = 'breakglass.login' AND result = 'success'),
 	(SELECT count(*) FROM pmo.projects p WHERE ` + project.Stuck + `),
 	(SELECT count(*) FROM pmo.projects WHERE status = 'pending_approval')`

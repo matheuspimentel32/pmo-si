@@ -89,7 +89,7 @@ func newAdminData(o overview.Overview, perms rbac.Set, secretExpiring bool) admi
 		d.Security = []adminTile{
 			{Key: "failures_day", Count: o.LoginFailuresDay, Href: "/admin/eventos?category=auth&result=failure", Alert: o.LoginFailuresDay > 0},
 			{Key: "failures_week", Count: o.LoginFailuresWeek, Href: "/admin/eventos?category=auth&result=failure"},
-			{Key: "denied", Count: o.DeniedWeek, Href: "/admin/eventos?category=access&result=denied"},
+			{Key: "denied", Count: o.DeniedWeek, Href: "/admin/eventos?severity=critical&result=denied"},
 			{Key: "root", Count: o.RootLoginsWeek, Href: "/admin/eventos?category=breakglass", Alert: o.RootLoginsWeek > 0},
 		}
 	}

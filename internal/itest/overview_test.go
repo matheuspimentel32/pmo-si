@@ -8,6 +8,7 @@ import (
 	"pmo-si/internal/auth"
 	"pmo-si/internal/identity"
 	"pmo-si/internal/overview"
+	"pmo-si/internal/project"
 	"pmo-si/internal/rbac"
 )
 
@@ -34,6 +35,14 @@ func overviewFlow(t *testing.T, p pools, users auth.PgUsers) {
 	want.NoGroup++
 	want.LoginFailuresDay++
 	want.LoginFailuresWeek++
+	want.DeniedWeek++
+	// Toda recusa conta, não só access.denied; a do root gera dois eventos na mesma requisição e conta uma vez.
+	w.ok(rec.Record(ctx, audit.Event{ActorID: audit.ID(id), Type: project.EvApprove, Result: audit.Denied}))
+	want.DeniedWeek++
+	req := audit.WithRequest(ctx, audit.Request{ID: "0123456789abcdef0123456789abcdef"})
+	for _, typ := range []string{audit.BreakGlassUse, audit.AccessDenied} {
+		w.ok(rec.Record(req, audit.Event{ActorID: audit.ID(w.root.ID), BreakGlass: true, Type: typ, Result: audit.Denied}))
+	}
 	want.DeniedWeek++
 	if got := load(); got != want {
 		t.Errorf("depois da conta nova: %+v, esperado %+v", got, want)

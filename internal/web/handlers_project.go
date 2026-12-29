@@ -386,9 +386,16 @@ func (s *Server) recordHidden(r *http.Request, p project.Project) {
 	if p.Status == project.StatusDraft {
 		reason = "draft"
 	}
-	if err := s.d.Audit.Record(r.Context(), audit.Event{ActorID: audit.ID(principal(r).UserID), Type: audit.AccessDenied,
+	s.recordDenied(r, reason)
+}
+
+// recordDenied grava a recusa de uma tela. A falha de gravação só vai para o log: a resposta já é de recusa,
+// e um 500 revelaria que o projeto existe.
+func (s *Server) recordDenied(r *http.Request, reason string) {
+	p := principal(r)
+	if err := s.d.Audit.Record(r.Context(), audit.Event{ActorID: audit.ID(p.UserID), BreakGlass: p.BreakGlass, Type: audit.AccessDenied,
 		Result: audit.Denied, Detail: map[string]string{"reason": reason, "path": r.URL.Path}}); err != nil {
-		s.d.Logger.Error("denied_event_failed", "error", err.Error()) // sem 500: revelaria que o projeto existe
+		s.d.Logger.Error("denied_event_failed", "error", err.Error())
 	}
 }
 

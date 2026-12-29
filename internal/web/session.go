@@ -54,20 +54,15 @@ func (s *Server) authed(next http.Handler) http.Handler {
 			http.Redirect(w, r, "/reauth?next=/painel", http.StatusSeeOther)
 			return
 		}
-		if user.BreakGlass {
-			// D1.1: cada ação do root vira evento de segurança.
-			if err := s.d.Audit.Record(ctx, audit.Event{ActorID: audit.ID(user.ID), BreakGlass: true,
-				Type: audit.BreakGlassUse, Result: audit.Success,
-				Detail: map[string]string{"method": r.Method, "path": r.URL.Path}}); err != nil {
-				s.internal(w, r, err)
-				return
-			}
-		}
+		h := next
 		if p.Step != "" && r.URL.Path != p.Step && r.URL.Path != "/logout" {
-			http.Redirect(w, r, p.Step, http.StatusSeeOther)
+			h = http.RedirectHandler(p.Step, http.StatusSeeOther)
+		}
+		if user.BreakGlass {
+			s.serveRoot(w, r, h) // D1.1: cada ação do root vira evento de segurança
 			return
 		}
-		next.ServeHTTP(w, r)
+		h.ServeHTTP(w, r)
 	})
 }
 

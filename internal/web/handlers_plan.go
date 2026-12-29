@@ -221,6 +221,7 @@ func (s *Server) editablePlan(w http.ResponseWriter, r *http.Request) (project.P
 		return p, nil, false
 	}
 	if !rights.Edit {
+		s.recordDenied(r, "plan")
 		s.renderError(w, r, http.StatusForbidden, "forbidden")
 		return p, nil, false
 	}
