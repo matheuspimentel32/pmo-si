@@ -93,7 +93,6 @@
   "error.internal.text": "Não foi possível concluir a operação. Tente novamente em alguns instantes.",
   "error.back": "Voltar ao início",
   "sso.microsoft": "Entrar com a Microsoft",
-  "sso.or": "ou",
   "sso.not_configured": "O SSO não está configurado neste ambiente. Use e-mail e senha.",
   "login.emergency": "Conta de emergência",
   "login.emergency.hint": "Uso restrito a falhas no login da Microsoft. Todo uso é registrado.",

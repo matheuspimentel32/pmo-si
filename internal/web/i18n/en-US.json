@@ -93,7 +93,6 @@
   "error.internal.text": "The operation could not be completed. Try again in a few moments.",
   "error.back": "Back to home",
   "sso.microsoft": "Sign in with Microsoft",
-  "sso.or": "or",
   "sso.not_configured": "SSO is not configured in this environment. Use email and password.",
   "login.emergency": "Emergency account",
   "login.emergency.hint": "For use only when Microsoft sign-in fails. All use is recorded.",

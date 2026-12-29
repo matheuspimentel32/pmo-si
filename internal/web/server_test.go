@@ -461,8 +461,9 @@ func TestSSOMicrosoftNotConfigured(t *testing.T) {
 	e := newEnv(t)
 	c := e.client(t)
 	_, body := get(t, c, e.srv.URL+"/login")
-	if !strings.Contains(body, `href="/sso/microsoft"`) || !strings.Contains(body, "Entrar com a Microsoft") || !strings.Contains(body, "/static/microsoft.svg") {
-		t.Fatal("botão da Microsoft ausente")
+	// Sem o login da Microsoft ligado, o botão só levaria a um aviso de erro (F11, 11.11).
+	if strings.Contains(body, "/sso/microsoft") || strings.Contains(body, "Entrar com a Microsoft") || strings.Contains(body, `class="divider"`) {
+		t.Fatal("botão da Microsoft sem função na tela de login")
 	}
 	if !strings.Contains(body, `name="password"`) {
 		t.Fatal("login por e-mail e senha deveria continuar")
