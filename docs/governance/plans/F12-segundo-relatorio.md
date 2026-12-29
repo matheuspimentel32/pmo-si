@@ -1,6 +1,6 @@
 # F12: correções do segundo relatório de testes (2026-12-29)
 
-**G1 pendente.** Pedido do dono em 2026-12-29: "Coloque ele na sua esteira de correções também", sobre o relatório de testes com a root e os seis usuários na 8080 (13 pontos, duas regras a confirmar e uma melhoria no login). Zona proibida: autorização (12.1) e login (12.3). Sem migração e sem biblioteca nova.
+**G1 aprovado pelo dono em 2026-12-29, com D1 = A e D2 = A** ("Sim, eu aprovo. Pode executar."). Pedido do dono em 2026-12-29: "Coloque ele na sua esteira de correções também", sobre o relatório de testes com a root e os seis usuários na 8080 (13 pontos, duas regras a confirmar e uma melhoria no login). Zona proibida: autorização (12.1) e login (12.3). Sem migração e sem biblioteca nova.
 
 ## O que o relatório repete
 O teste foi feito na versão anterior à F11: o relatório ainda mostra o botão da Microsoft no login e a root aprovando o próprio pedido. Os pontos 1 a 10, o prazo da atividade depois do prazo do projeto e o botão da Microsoft já foram corrigidos na F11 (11.1 a 11.12), no ar na 8080 desde 2026-12-29 09:58. Nada a refazer; o dono confere pela seção 14 do roteiro.
