@@ -62,6 +62,15 @@ Uma página. Baseada nas funções Map, Measure e Manage do NIST AI RMF e na ava
 | Reabrir retoma projeto sem nova aprovação | Média | Médio | Motivo obrigatório; responsável e aprovador avisados; o aprovador pode cancelar |
 | Cópia de projeto restrito vira aberta | Baixa | Médio | Nasce restrita; o aprovador confere o acesso; a trilha liga a cópia à origem |
 
+## 5.3 Correções do relatório de testes (F11, 2026-12-29)
+| Risco | Prob. | Impacto | Controle |
+| --- | --- | --- | --- |
+| Root cadastra e aprova o próprio projeto | Baixa | Alto | Recusado no servidor desde a F11; antes era exceção aceita. O root ainda aprova pedidos de outras pessoas, com registro crítico |
+| Instalação só com o root: o pedido dele fica sem quem decida | Baixa | Médio | Cadastrar um aprovador ativo; a varredura avisa que não há aprovador disponível |
+| Evento do root gravado depois da ação: se a gravação falhar, a ação já ocorreu | Baixa | Médio | A mudança em projeto tem histórico próprio, na mesma transação, com a marca do root; a falha vai para o log do servidor |
+| Dependência pendente ignorada ao concluir a atividade | Média | Médio | Justificativa própria obrigatória, no histórico e na exportação; o texto é livre e cabe ao responsável do projeto conferir |
+| Descrição genérica na seção de dados só para passar no envio | Média | Médio | O aprovador lê a seção antes de decidir e pode devolver para correção |
+
 ## 6. Decisões sobre as lacunas em aberto
 | Tema | Decisão | Motivo |
 | --- | --- | --- |

@@ -1,6 +1,6 @@
 # F11: correções do relatório de testes (2026-12-29)
 
-**G1 aprovado pelo dono em 2026-12-29** ("Aprovo"), com as opções recomendadas: D1 a D4 = A. Pedido do dono em 2026-12-29: "corrija de acordo com o relatório", sobre o relatório de testes feito com a conta root na 8080 (dez pontos, uma regra a confirmar e uma melhoria no login). Zona proibida: autorização (11.1), registro de acesso negado (11.2) e tela de login (11.11). Sem migração e sem biblioteca nova.
+**G1 aprovado pelo dono em 2026-12-29** ("Aprovo"), com as opções recomendadas: D1 a D4 = A. **Código completo em 2026-12-29; G4 pendente.** Pedido do dono em 2026-12-29: "corrija de acordo com o relatório", sobre o relatório de testes feito com a conta root na 8080 (dez pontos, uma regra a confirmar e uma melhoria no login). Zona proibida: autorização (11.1), registro de acesso negado (11.2) e tela de login (11.11). Sem migração e sem biblioteca nova.
 
 ## Entregas
 | # | Problema | Causa no código | Correção |

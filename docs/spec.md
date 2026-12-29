@@ -74,7 +74,7 @@ Menu lateral esquerdo fixo. Em tela pequena, ele vira menu recolhível. Abas:
 - Guarde um **retrato diário** (snapshot) por projeto, para o gráfico ter histórico mesmo que o escopo mude.
 - **Saúde calculada automaticamente e mostrada com texto e ícone, nunca só por cor:**
   - Verde: no ritmo.
-  - Amarelo: realizado abaixo do planejado além de uma tolerância, ou atividade vencendo em até 2 dias sem início.
+  - Amarelo: realizado abaixo do planejado além de uma tolerância, ou atividade vencendo em até 2 dias sem início, ou atividade não concluída com prazo depois do prazo final do projeto (adendo de 2026-12-29).
   - Vermelho: atividade atrasada ou prazo final vencido.
   - **Parado:** projeto Em andamento sem nenhuma atualização há **7 dias** (parâmetro ajustável).
 - Estas regras são uma proposta minha. Na proposta do G0, mostre-as de forma clara e eu ajusto.
@@ -158,7 +158,7 @@ Siga o baseline §7.1. Resumo do que é exigido:
 
 ## Adendos do dono (G1 da funcionalidade 1.1)
 - 2026-12-20 (break glass): "Ninguém pode apagar esse root. Ele tem propriedade sobre tudo no sistema. Opção A" — as permissões do root ficam fixas no código, sem depender de grupos, e o root não pode ser apagado.
-- 2026-12-20 (root e aprovação): "Sim, letra B": o root pode tudo, inclusive aprovar projetos. É uma exceção à §5 (separação de funções), válida só para o root. Cada uso fica no log e no histórico do projeto.
+- 2026-12-20 (root e aprovação): "Sim, letra B": o root pode tudo, inclusive aprovar projetos. É uma exceção à §5 (separação de funções), válida só para o root. Cada uso fica no log e no histórico do projeto. **Restringida em 2026-12-29:** o root não decide o pedido que ele mesmo cadastrou (adendo da F11).
 - 2026-12-20 (escopo da 1.1): "Pode ser a letra A": a 1.1 traz só a consulta de acessos. A edição de usuários, grupos e papéis vira a funcionalidade 1.1b, logo em seguida.
 
 ## Adendo do dono: eficiência de tokens (2026-12-20)
@@ -203,3 +203,16 @@ Plano: F10, aprovado em 2026-12-28. "Pode ajustar todos eles", sobre cinco lacun
 - O responsável, o aprovador, o substituto ou um administrador reabre projeto concluído, com motivo. A linha de base e o prazo ficam (D2 = A, mais o administrador).
 - Quem pode cadastrar duplica qualquer projeto que possa ver. A cópia é um rascunho seu, sem evidências, comentários, histórico, dependências, referências nem lista de acesso.
 - O administrador só age em projeto que ele possa ver: no restrito, só a conta root.
+
+## Adendo do dono: correções do relatório de testes (2026-12-29)
+Plano: F11, aprovado em 2026-12-29, com D1 a D4 = A (**muda as §§4 a 7** e a decisão de 2026-12-20 sobre root e aprovação).
+- O root não decide o pedido que ele mesmo cadastrou. Continua decidindo os dos outros e pode retirar o próprio.
+- Enviar para aprovação exige pelo menos uma atividade. O projeto novo é sempre salvo como rascunho; o envio é feito depois, na ficha ou na edição do rascunho.
+- Com dado pessoal ou sigiloso, a seção Dados e privacidade precisa de descrição para o envio: "Não se aplica" não é aceito.
+- Concluir atividade com dependência pendente exige justificativa própria, que fica no histórico.
+- Atividade com prazo depois do prazo final do projeto é aceita, e a saúde passa a "Atenção".
+- O aprovador e o substituto são avisados no momento do envio e da troca de aprovador.
+- A trilha mostra o resultado real de cada ação do root. A visão geral conta também as ações recusadas.
+- Duas etapas ativas do mesmo projeto não têm o mesmo nome.
+- Filtro inválido nas listas é avisado, sem listar nada. Formulário com erro mostra no topo a lista dos campos, com link.
+- As telas de alertas seguem o idioma de quem lê e informam o idioma do envio. O botão da Microsoft só aparece quando esse login está ligado.
