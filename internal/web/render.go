@@ -19,7 +19,7 @@ var templateFS embed.FS
 var pages = []string{"login", "sso_callback", "admin_sso", "reauth", "password", "mfa_code", "mfa_enroll", "admin_user_password", "home", "construction", "me", "admin", "error",
 	"admin_users", "admin_user_form", "admin_groups", "admin_group_form", "admin_identity_config",
 	"project_form", "project_view", "project_access", "project_approver", "project_duplicate", "project_edit", "project_export", "project_import", "approvals", "admin_substitutes", "project_list",
-	"stage_form", "activity_form", "my_items", "dashboard", "admin_params", "dependencies", "blocked", "alerts", "outbox", "admin_templates", "events", "siem_queue", "admin_roles", "admin_retention", "admin_sso_off"}
+	"stage_form", "activity_form", "my_items", "dashboard", "admin_params", "dependencies", "blocked", "alerts", "outbox", "admin_templates", "events", "siem_queue", "admin_roles", "admin_retention", "admin_antivirus", "admin_sso_off"}
 
 // MenuItem é uma aba do menu lateral. Perm vazio = qualquer pessoa logada.
 type MenuItem struct {
@@ -62,6 +62,7 @@ var adminMenu = []MenuGroup{
 	{Key: "admin.group.security", Items: []MenuItem{
 		{Href: auditPath, Key: "events.title", Perm: rbac.AdminAuditView},
 		{Href: retentionPath, Key: "admin.retention.title", Perm: rbac.AdminAuditView},
+		{Href: antivirusPath, Key: "antivirus.title", Perm: rbac.AdminAccess},
 		{Href: siemPath, Key: "siem.title", Perm: rbac.AdminSIEM}}},
 	{Key: "admin.group.projects", Items: []MenuItem{
 		{Href: templatesPath, Key: "template.title", Perm: rbac.AdminParamsManage},
@@ -147,7 +148,7 @@ type Renderer struct {
 func NewRenderer(d Dicts) (*Renderer, error) {
 	r := &Renderer{dicts: d, sets: map[string]*template.Template{}}
 	stub := template.FuncMap{"t": func(string) string { return "" },
-		"date": func(time.Time) string { return "" }, "isodate": func(string) string { return "" }, "datetime": func(time.Time) string { return "" }, "rows": newRowsView, "reflink": project.ReferenceLink, "join": strings.Join, "tform": newTemplateForm, "dfields": newDetailFields, "formerrors": newFormErrors, "dopen": detailsOpen, "rfields": newRiskFields, "textfield": textField, "evidence": newEvidenceView, "evprint": newEvidencePrint, "histview": newHistoryView}
+		"date": func(time.Time) string { return "" }, "isodate": func(string) string { return "" }, "datetime": func(time.Time) string { return "" }, "rows": newRowsView, "reflink": project.ReferenceLink, "join": strings.Join, "tform": newTemplateForm, "dfields": newDetailFields, "formerrors": newFormErrors, "dopen": detailsOpen, "rfields": newRiskFields, "textfield": textField, "evidence": newEvidenceView, "evprint": newEvidencePrint, "histview": newHistoryView, "scantext": func(project.Evidence) string { return "" }}
 	for _, name := range pages {
 		t, err := template.New(name).Funcs(stub).ParseFS(templateFS, "templates/layout.html", "templates/"+name+".html")
 		if err != nil {
@@ -170,7 +171,8 @@ func (r *Renderer) Render(w http.ResponseWriter, status int, name string, p Page
 		http.Error(w, "template", http.StatusInternalServerError)
 		return
 	}
-	t.Funcs(template.FuncMap{"t": func(k string) string { return r.dicts.T(p.Lang, k) },
+	text := func(k string) string { return r.dicts.T(p.Lang, k) }
+	t.Funcs(template.FuncMap{"t": text, "scantext": func(e project.Evidence) string { return scanText(text, e) },
 		"date":    func(d time.Time) string { return formatDate(p.Lang, d) },
 		"isodate": func(v string) string { d, _ := project.ParseDue(v); return formatDate(p.Lang, d) }, "datetime": func(d time.Time) string { return formatDateTime(p.Lang, d) }})
 	var buf bytes.Buffer

@@ -575,7 +575,7 @@ func TestEveryTemplateRendersInBothLanguages(t *testing.T) {
 	p := &rbac.Principal{UserID: 1, DisplayName: "Teste", Perms: rbac.BreakGlassSet(), BreakGlass: true}
 	data := map[string]any{
 		"login": loginData{}, "reauth": reauthData{}, "password": passwordData{Notice: &notice{"error", "password.weak"}, Current: true}, "home": sampleHome(), "my_items": sampleMine(),
-		"construction": nil, "me": meData{}, "admin": newAdminData(sampleOverview(), rbac.BreakGlassSet(), true), "admin_sso_off": nil, "admin_retention": overview.Retention{Total: 3}, "admin_roles": sampleRoles(), "sso_callback": "/sso/microsoft/finish?code=a", "admin_sso": sampleSSOConfig(), "error": errorData{Kind: "notfound"},
+		"construction": nil, "me": meData{}, "admin": newAdminData(sampleOverview(), rbac.BreakGlassSet(), true), "admin_sso_off": nil, "admin_retention": overview.Retention{Total: 3}, "admin_antivirus": antivirusData{State: "down"}, "admin_roles": sampleRoles(), "sso_callback": "/sso/microsoft/finish?code=a", "admin_sso": sampleSSOConfig(), "error": errorData{Kind: "notfound"},
 		"admin_users":         usersData{Users: sampleUsers(), Statuses: userStatuses, Notice: &notice{"ok", "identity.ok.saved"}},
 		"admin_user_form":     userFormData{User: sampleUsers()[0], Errors: identity.FieldErrors{"email": "identity.err.email"}},
 		"mfa_code":            codeData{Notice: &notice{"error", "mfa.code.error"}},
@@ -634,7 +634,7 @@ func TestEveryTemplateRendersInBothLanguages(t *testing.T) {
 			if w.Code != 200 || !strings.Contains(body, `rel="icon"`) {
 				t.Fatalf("%s/%s não renderizou", lang, name)
 			}
-			if regexp.MustCompile(`>(mfa|menu|login|password|bg|sso|home|me|admin|error|role|construction|identity|project|approvals|status|history|subst|plan|stage|activity|mine|list|health|dash|report|params|chart|deps|notify|template|reference|events|siem|teams|ssocfg|details|risk|comments|evidence|export|import|access|request|approver|owner)\.[a-z_.]+<`).MatchString(body) {
+			if regexp.MustCompile(`>(mfa|menu|login|password|bg|sso|home|me|admin|error|role|construction|identity|project|approvals|status|history|subst|plan|stage|activity|mine|list|health|dash|report|params|chart|deps|notify|template|reference|events|siem|teams|ssocfg|details|risk|comments|evidence|antivirus|export|import|access|request|approver|owner)\.[a-z_.]+<`).MatchString(body) {
 				t.Fatalf("%s/%s mostra chave sem tradução", lang, name)
 			}
 		}

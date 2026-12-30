@@ -226,6 +226,7 @@ func exportActivityRows(t func(string) string, lang, stage string, a exportActiv
 		}
 		if e.FileName != "" {
 			put("evidence.file", e.FileName+" · "+strconv.Itoa(e.KB())+" KB · SHA-256 "+e.SHA256+" · "+by)
+			put("evidence.scan", scanText(t, e))
 		}
 	}
 }

@@ -32,7 +32,7 @@ func newWorld(t *testing.T, p pools, users auth.PgUsers) world {
 		}
 		return u.ID
 	}
-	return world{t: t, p: p, st: project.Store{Pool: p.app}, ana: uid("ana.prado"), bruno: uid("bruno.teles"), carla: uid("carla.nunes"), diego: uid("diego.ramos"), fab: uid("fabio.lins"),
+	return world{t: t, p: p, st: project.Store{Pool: p.app, Scanner: testScanner{}}, ana: uid("ana.prado"), bruno: uid("bruno.teles"), carla: uid("carla.nunes"), diego: uid("diego.ramos"), fab: uid("fabio.lins"),
 		root: project.Actor{ID: uid("root"), BreakGlass: true}, due: project.Today(time.Now()).AddDate(0, 1, 0).Format(time.DateOnly)}
 }
 

@@ -31,14 +31,23 @@ type site struct {
 }
 
 func newSite(t *testing.T, p pools, users auth.PgUsers, creds []seed.Credential) site {
+	return newSiteWith(t, p, users, creds, testScanner{})
+}
+
+// newSiteWith sobe o site com o antivírus dado; nil = não configurado.
+func newSiteWith(t *testing.T, p pools, users auth.PgUsers, creds []seed.Credential, scanner project.Scanner) site {
 	t.Helper()
 	log := slog.New(slog.DiscardHandler)
 	rec := audit.PgRecorder{Pool: p.app}
 	a := &auth.Authenticator{Users: users, Audit: rec}
-	st := project.Store{Pool: p.app}
-	h, err := web.New(web.Deps{Provider: auth.PasswordProvider{A: a}, Auth: a, Users: users, Sessions: auth.PgSessions{Pool: p.app},
+	st := project.Store{Pool: p.app, Scanner: scanner}
+	deps := web.Deps{Provider: auth.PasswordProvider{A: a}, Auth: a, Users: users, Sessions: auth.PgSessions{Pool: p.app},
 		Perms: rbac.Resolver{Pool: p.app}, Audit: rec, Logger: log, Projects: st, Settings: settings.Store{Pool: p.app},
-		Notify: notify.Store{Pool: p.app, Projects: st}})
+		Notify: notify.Store{Pool: p.app, Projects: st}}
+	if scanner != nil {
+		deps.Antivirus = scanner
+	}
+	h, err := web.New(deps)
 	if err != nil {
 		t.Fatal(err)
 	}

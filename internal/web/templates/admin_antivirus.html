@@ -1,0 +1,24 @@
+{{define "content"}}
+{{template "admin_crumbs" .}}
+<h1>{{t "antivirus.title"}}</h1>
+<section class="card">
+  <h2>{{t "antivirus.service"}}</h2>
+  <dl class="summary">
+    <dt>{{t "antivirus.state"}}</dt><dd><strong>{{t (printf "antivirus.state.%s" .Data.State)}}</strong></dd>
+    {{if eq .Data.State "active"}}<dt>{{t "antivirus.engine"}}</dt><dd>{{.Data.Status.Engine}}</dd>
+    <dt>{{t "antivirus.definitions"}}</dt><dd>{{.Data.Status.Definitions}}</dd>
+    <dt>{{t "antivirus.updated"}}</dt><dd>{{datetime .Data.Status.Updated}}{{if .Data.Old}} <span class="field-error">{{t "antivirus.old"}}</span>{{end}}</dd>{{end}}
+  </dl>
+  {{if ne .Data.State "active"}}<p class="alert error" role="status">{{t (printf "antivirus.help.%s" .Data.State)}}</p>{{end}}
+</section>
+<section class="card">
+  <h2>{{t "antivirus.files"}}</h2>
+  <dl class="summary">
+    <dt>{{t "antivirus.count.clean"}}</dt><dd>{{.Data.Counts.Clean}}</dd>
+    <dt>{{t "antivirus.count.pending"}}</dt><dd>{{.Data.Counts.Pending}}</dd>
+    <dt>{{t "antivirus.count.infected"}}</dt><dd>{{.Data.Counts.Infected}}</dd>
+    <dt>{{t "antivirus.count.unverifiable"}}</dt><dd>{{.Data.Counts.Unverifiable}}</dd>
+  </dl>
+  <p class="hint">{{t "antivirus.files_hint"}}</p>
+</section>
+{{end}}

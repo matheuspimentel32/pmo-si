@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"pmo-si/internal/antivirus"
 )
 
 // Etapas e atividades (funcionalidade 1.4): leitura e gravação.
@@ -464,16 +466,41 @@ type StatusChange struct {
 	File      *File
 }
 
+// errRehearsed encerra o ensaio: a mudança passaria, e nada foi gravado.
+var errRehearsed = errors.New("project: ensaio")
+
 // SetActivityStatus muda o status: responsável pela atividade ou pelo projeto, ou o root (S3).
 // Concluir exige evidência (6.3): o comentário (Reason), um arquivo ou os dois.
+// O arquivo passa pelo antivírus fora da transação (14.5), e só depois de um ensaio com as mesmas regras:
+// quem não pode concluir é recusado antes, e a verificação não segura o projeto.
 func (s Store) SetActivityStatus(ctx context.Context, a Actor, projectID, id int64, version int, c StatusChange) error {
-	status, reason, depReason, file := c.Status, CleanReason(c.Reason), CleanReason(c.DepReason), c.File
-	if !contains(ActivityStatuses, status) || !ActivityReasonOK(status, reason) {
+	c.Reason, c.DepReason = CleanReason(c.Reason), CleanReason(c.DepReason)
+	if !contains(ActivityStatuses, c.Status) || !ActivityReasonOK(c.Status, c.Reason) {
 		return ErrInvalid
 	}
-	if err := checkEvidence(status, reason, file); err != nil {
-		return err
+	invalid := checkEvidence(c.Status, c.Reason, c.File)
+	if invalid != nil && !errors.Is(invalid, errWrongType) {
+		return invalid
 	}
+	var scan antivirus.Result
+	if c.File != nil {
+		if err := s.changeActivityStatus(ctx, a, projectID, id, version, c, nil); !errors.Is(err, errRehearsed) {
+			return err
+		}
+		var err error
+		scan, err = s.scanFile(ctx, a, projectID, id, c.File)
+		if invalid != nil && !errors.Is(err, ErrInfected) {
+			return invalid
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return s.changeActivityStatus(ctx, a, projectID, id, version, c, &scan)
+}
+
+// changeActivityStatus confere e grava a mudança. Sem scan (nil), só confere e devolve errRehearsed.
+func (s Store) changeActivityStatus(ctx context.Context, a Actor, projectID, id int64, version int, c StatusChange, scan *antivirus.Result) error {
 	d := map[string]string{"project_id": idText(projectID), "activity_id": idText(id)}
 	return s.run(ctx, a, EvActivityStatus, d, func(tx pgx.Tx) error {
 		cur, err := lockProject(ctx, tx, projectID)
@@ -494,23 +521,28 @@ func (s Store) SetActivityStatus(ctx context.Context, a Actor, projectID, id int
 		if act.Version != version {
 			return ErrItemChanged
 		}
-		if act.Status == status {
+		if act.Status == c.Status {
 			return ErrNoChange
 		}
 		detail := map[string]string{"activity_id": idText(id), "item": act.Title,
-			"from_activity_status": act.Status, "to_activity_status": status}
-		if status == ActivityDone {
+			"from_activity_status": act.Status, "to_activity_status": c.Status}
+		if c.Status == ActivityDone {
 			waiting, err := pendingDeps(ctx, tx, id)
 			if err != nil {
 				return err
 			}
 			if waiting {
-				if !ValidReason(depReason) {
+				if !ValidReason(c.DepReason) {
 					return ErrDepsPending
 				}
-				detail["dep_reason"] = depReason
+				detail["dep_reason"] = c.DepReason
 			}
-			e, err := s.addEvidence(ctx, tx, a, projectID, act, reason, file)
+		}
+		if scan == nil {
+			return errRehearsed
+		}
+		if c.Status == ActivityDone {
+			e, err := s.addEvidence(ctx, tx, a, projectID, act, c.Reason, c.File, *scan)
 			if err != nil {
 				return err
 			}
@@ -520,11 +552,11 @@ func (s Store) SetActivityStatus(ctx context.Context, a Actor, projectID, id int
 			}
 		}
 		if _, err := tx.Exec(ctx, `UPDATE pmo.activities SET status = $2, version = version + 1, updated_at = now()
-			WHERE id = $1`, id, status); err != nil {
+			WHERE id = $1`, id, c.Status); err != nil {
 			return err
 		}
 		h := planHistory{a, projectID, cur.status, historyAction(EvActivityStatus)}
-		return h.add(ctx, tx, reason, detail)
+		return h.add(ctx, tx, c.Reason, detail)
 	})
 }
 

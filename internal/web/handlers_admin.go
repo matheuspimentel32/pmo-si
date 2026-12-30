@@ -24,6 +24,7 @@ type Overview interface {
 
 func (s *Server) adminRoutes() {
 	s.mux.Handle("GET "+adminPath, s.authed(s.require(rbac.AdminAccess, http.HandlerFunc(s.admin))))
+	s.mux.Handle("GET "+antivirusPath, s.authed(s.require(rbac.AdminAccess, http.HandlerFunc(s.antivirus))))
 	s.mux.Handle("GET "+rolesPath, s.authed(s.require(rbac.AdminIdentityManage, http.HandlerFunc(s.rolesList))))
 	if s.d.Overview != nil {
 		s.mux.Handle("GET "+retentionPath, s.authed(s.require(rbac.AdminAuditView, http.HandlerFunc(s.retention))))

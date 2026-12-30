@@ -41,7 +41,8 @@ func resultOf(method string, status int) string {
 	switch {
 	case status == http.StatusForbidden || status == http.StatusUnauthorized || status == http.StatusConflict:
 		return audit.Denied
-	case method == http.MethodPost && (status == http.StatusBadRequest || status == http.StatusRequestEntityTooLarge):
+	case method == http.MethodPost && (status == http.StatusBadRequest || status == http.StatusRequestEntityTooLarge ||
+		status == http.StatusServiceUnavailable): // 503: arquivo não aceito porque o antivírus não respondeu
 		return audit.Denied
 	case status >= http.StatusBadRequest:
 		return audit.Failure

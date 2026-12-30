@@ -6,7 +6,7 @@ Variáveis de ambiente em `docs/config.md`. O `install` usa `PMO_ENV`, `PMO_DATA
 
 1. Prepare o PostgreSQL (`docs/setup/postgres-local.md`) e a pasta: `mkdir -p -m 700 ~/.config/pmo-si/secrets`.
 2. Com o servidor **parado** e **sem acesso pela rede**, rode `pmo-si install`. Ele aplica as migrações, dá ao root a senha inicial, encerra as sessões de todos e grava o identificador da instalação no banco e em `PMO_SECRETS_DIR/installation-id`.
-3. Suba o servidor (`pmo-si serve`) e entre com `root@pmo-si.invalid`, senha inicial **`root`**.
+3. Para aceitar arquivos de evidência, instale o antivírus (`docs/setup/clamav.md`) e defina `PMO_CLAMAV_ADDR`. Suba o servidor (`pmo-si serve`) e entre com `root@pmo-si.invalid`, senha inicial **`root`**.
 4. O sistema só deixa trocar a senha ou sair. Escolha a senha nova (14 caracteres ou mais, com maiúscula, minúscula, número e especial) e guarde num cofre.
 5. **Só então libere o servidor na rede.** Até a troca, qualquer pessoa que alcance o servidor entra como root (risco aceito no G1).
 

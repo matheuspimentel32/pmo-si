@@ -38,6 +38,24 @@ func TestSimulatedAcceptedInTest(t *testing.T) {
 	}
 }
 
+func TestAntivirusAddress(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	m := map[string]string{"PMO_ENV": "test", "PMO_AUTH_MODE": "simulated", "PMO_DATABASE_URL": goodURL, "PMO_SECRETS_DIR": dir}
+	if c, err := Load(env(m)).Antivirus(); c != nil || err != nil {
+		t.Errorf("sem endereço o servidor sobe, sem antivírus: %v %v", c, err)
+	}
+	for addr, ok := range map[string]bool{"/run/clamav/clamd.ctl": true, "127.0.0.1:3310": true, "[::1]:3310": true,
+		"0.0.0.0:3310": false, "10.0.0.5:3310": false, "clamav.example.com:3310": false, "run/clamd.ctl": false} {
+		m["PMO_CLAMAV_ADDR"] = addr
+		if err := Load(env(m)).ValidateServer(); (err == nil) != ok {
+			t.Errorf("%s: %v", addr, err)
+		}
+	}
+}
+
 func TestMissingOrInvalidEnv(t *testing.T) {
 	for _, e := range []string{"", "dev"} {
 		c := Load(env(map[string]string{"PMO_ENV": e, "PMO_AUTH_MODE": "simulated", "PMO_DATABASE_URL": goodURL}))

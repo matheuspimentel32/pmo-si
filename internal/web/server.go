@@ -53,22 +53,23 @@ type Perms interface {
 
 // Deps reúne as dependências do servidor.
 type Deps struct {
-	Provider auth.Provider
-	SSO      SSO // Entra ID (5.1); nil = PMO_AUTH_MODE=simulated
-	Auth     *auth.Authenticator
-	Users    Users
-	Sessions Sessions
-	Perms    Perms
-	Audit    audit.Recorder
-	Identity Identity                    // edição de usuários e grupos (1.1b); nil desliga as telas
-	Proxies  []netip.Prefix              // proxies confiáveis, para o IP de origem na trilha (8.2)
-	Projects Projects                    // cadastro e aprovação (1.2); nil deixa as abas "em construção"
-	Notify   Notify                      // alertas simulados (2.3); nil desliga as telas
-	Overview Overview                    // indicadores da Administração (8.1); nil = zeros
-	Settings Settings                    // parâmetros do sistema (2.1); nil desliga a tela
-	Ping     func(context.Context) error // banco, para o /health (7.3); nil = não confere
-	Logger   *slog.Logger
-	Now      func() time.Time
+	Provider  auth.Provider
+	SSO       SSO // Entra ID (5.1); nil = PMO_AUTH_MODE=simulated
+	Auth      *auth.Authenticator
+	Users     Users
+	Sessions  Sessions
+	Perms     Perms
+	Audit     audit.Recorder
+	Identity  Identity                    // edição de usuários e grupos (1.1b); nil desliga as telas
+	Proxies   []netip.Prefix              // proxies confiáveis, para o IP de origem na trilha (8.2)
+	Projects  Projects                    // cadastro e aprovação (1.2); nil deixa as abas "em construção"
+	Notify    Notify                      // alertas simulados (2.3); nil desliga as telas
+	Overview  Overview                    // indicadores da Administração (8.1); nil = zeros
+	Antivirus Antivirus                   // situação do ClamAV (14.5); nil = não configurado
+	Settings  Settings                    // parâmetros do sistema (2.1); nil desliga a tela
+	Ping      func(context.Context) error // banco, para o /health (7.3); nil = não confere
+	Logger    *slog.Logger
+	Now       func() time.Time
 }
 
 // Server é o handler HTTP da aplicação.

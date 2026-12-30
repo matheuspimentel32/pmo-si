@@ -151,9 +151,10 @@ type SubstituteRow struct {
 
 // Store grava no PostgreSQL. SQL sempre parametrizado.
 type Store struct {
-	Pool   *pgxpool.Pool
-	Logger *slog.Logger
-	Now    func() time.Time
+	Pool    *pgxpool.Pool
+	Logger  *slog.Logger
+	Now     func() time.Time
+	Scanner Scanner // antivírus (14.5); nil = nenhum arquivo é aceito
 }
 
 func (s Store) now() time.Time {

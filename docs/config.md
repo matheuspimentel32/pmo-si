@@ -9,10 +9,12 @@ Nenhum valor secreto fica no repositório. Crie o seu `.env` fora do controle de
 | `PMO_SECRETS_DIR` | para `install` e `serve` | `/home/matheus/.config/pmo-si/secrets` | Pasta do identificador da instalação, do client secret e da chave do MFA (`mfa-key`), fora do repositório e com `chmod 700`. O servidor recusa subir se outros usuários puderem ler |
 | `PMO_LISTEN_ADDR` | não | `127.0.0.1:8080` (padrão) | Endereço do servidor HTTP |
 | `PMO_TRUSTED_PROXIES` | só atrás de proxy | `10.0.0.5/32,10.0.0.6/32` | Endereços dos proxies na frente do servidor. Só deles o `X-Forwarded-For` é aceito para gravar o IP de origem na trilha de auditoria. Sem ela, atrás de um proxy, a trilha mostra o IP do proxy |
+| `PMO_CLAMAV_ADDR` | para aceitar arquivo de evidência | `/run/clamav/clamd.ctl` ou `127.0.0.1:3310` | Endereço do antivírus (`clamd`), só neste computador. Sem ela, o servidor sobe e recusa todo arquivo de evidência. Instalação: `docs/setup/clamav.md` |
 | `PMO_DATABASE_URL` | para `install`, `serve`, `seed`, `break-glass` | `postgres://pmo_app:<senha>@localhost:5432/pmo_si?sslmode=verify-full&sslrootcert=/home/matheus/.config/pmo-si/root.crt` | Usuário sem DDL |
 | `PMO_MIGRATE_DATABASE_URL` | para `install` e `migrate` | o mesmo, com `pmo_migrator` | Usuário com DDL |
 | `PMO_TEST_DATABASE_URL` | para testes de integração | o mesmo, banco `pmo_si_test`, usuário `pmo_app` | Sem ela, `internal/itest` é pulado |
 | `PMO_TEST_MIGRATE_DATABASE_URL` | para testes de integração | o mesmo, banco `pmo_si_test`, usuário `pmo_migrator` | **Os testes apagam e recriam o schema do `pmo_si_test`** |
+| `PMO_TEST_CLAMAV_ADDR` | não | `/run/clamav/clamd.ctl` | Testes com o ClamAV de verdade. Sem ela, essa parte aparece como SKIP |
 
 Regras conferidas no código: `sslmode=verify-full` e `sslrootcert` são obrigatórios; `default_query_exec_mode` na URL é recusado (condição do G2).
 

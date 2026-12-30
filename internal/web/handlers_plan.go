@@ -160,20 +160,27 @@ func formVersion(r *http.Request) int {
 // planNotice traduz o erro da gravação de etapa ou atividade.
 func planNotice(err error) (notice, int, bool) {
 	for target, key := range map[error]string{
-		errReasonMissing:         "project.err.reason",
-		errStageName:             "stage.err.name",
-		project.ErrStageNotEmpty: "stage.err.not_empty",
-		project.ErrStageExists:   "stage.err.exists",
-		project.ErrLimit:         "activity.err.limit",
-		project.ErrHasStages:     "template.err.has_stages",
-		errReference:             "reference.err.text",
-		project.ErrEvidence:      "evidence.err.missing",
-		project.ErrEvidenceFile:  "evidence.err.file",
-		project.ErrDepsPending:   "deps.err.pending",
+		errReasonMissing:          "project.err.reason",
+		errStageName:              "stage.err.name",
+		project.ErrStageNotEmpty:  "stage.err.not_empty",
+		project.ErrStageExists:    "stage.err.exists",
+		project.ErrLimit:          "activity.err.limit",
+		project.ErrHasStages:      "template.err.has_stages",
+		errReference:              "reference.err.text",
+		project.ErrEvidence:       "evidence.err.missing",
+		project.ErrEvidenceFile:   "evidence.err.file",
+		project.ErrInfected:       "evidence.err.infected",
+		project.ErrFilePassword:   "evidence.err.password",
+		project.ErrFileLimits:     "evidence.err.limits",
+		project.ErrFileUnreadable: "evidence.err.unreadable",
+		project.ErrDepsPending:    "deps.err.pending",
 	} {
 		if errors.Is(err, target) {
 			return notice{"error", key}, http.StatusBadRequest, true
 		}
+	}
+	if errors.Is(err, project.ErrScanUnavailable) {
+		return notice{"error", "evidence.err.unavailable"}, http.StatusServiceUnavailable, true
 	}
 	_, n, status, ok := ruleError(err)
 	return n, status, ok

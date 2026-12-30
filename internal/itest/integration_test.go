@@ -255,6 +255,7 @@ func TestIntegration(t *testing.T) {
 	t.Run("aceite da entrega (14.2)", func(t *testing.T) { acceptanceFlow(t, p, users, creds) })
 	t.Run("trilha da root (14.3)", func(t *testing.T) { rootTrailFlow(t, p, users, creds) })
 	t.Run("dossiê (14.4)", func(t *testing.T) { dossierFlow(t, p, users, creds) })
+	t.Run("antivírus (14.5)", func(t *testing.T) { antivirusFlow(t, p, users, creds) })
 	t.Run("conta bloqueada (12.3)", func(t *testing.T) { unlockFlow(t, p, users, creds) })
 }
 

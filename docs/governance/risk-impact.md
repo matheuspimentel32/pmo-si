@@ -79,6 +79,21 @@ Uma página. Baseada nas funções Map, Measure e Manage do NIST AI RMF e na ava
 | Administrador desbloqueia a própria conta para continuar tentando | Baixa | Médio | Recusado no servidor, com registro; a conta root também só espera o prazo |
 | Dois aprovadores substitutos um do outro aprovam pedidos em troca de favor | Baixa | Médio | Ninguém decide pedido que cadastrou ou conduz; cada decisão tem motivo, histórico e marca de substituto |
 
+## 5.5 Pedido de prazo, aceite, trilha da root, dossiê e antivírus (F14, 2026-12-30)
+**Exceção à regra de registro** (só números na trilha, nunca nomes): o **nome do arquivo** recusado ou bloqueado pelo antivírus vai para a trilha, a pedido do dono. O nome pode ter dado pessoal e a trilha não se apaga. Reavaliar no G5 com a pessoa responsável pela privacidade.
+
+| Risco | Prob. | Impacto | Controle |
+| --- | --- | --- | --- |
+| Quem pede decide o próprio prazo ou aceite | Média | Alto | Uma regra só no servidor, repetida no banco, com a root incluída; recusa na trilha |
+| Aprovador ausente e sem substituto trava o pedido ou o aceite | Média | Médio | Retirar e pedir de novo, indicando outra pessoa; trocar o aprovador antes do envio |
+| A root envia a entrega para aceite e depois não está disponível: só ela retira o envio | Baixa | Baixo | O aprovador pode devolver a entrega |
+| Arquivo malicioso guardado como evidência | Média | Alto | ClamAV antes de guardar; o banco recusa arquivo novo sem resultado limpo; download só de arquivo limpo |
+| Ameaça que o ClamAV não conhece passa como limpa | Média | Alto | Arquivo sempre baixado, nunca aberto na página; definições atualizadas pelo freshclam e aviso após 7 dias. O arquivo não é verificado de novo depois |
+| PDF com senha esconde o conteúdo do antivírus | Média | Médio | Aceito (S10); reavaliar no G5 |
+| ClamAV fora do ar impede anexar arquivo | Média | Baixo | Recusa com aviso, tela Administração > Antivírus e conclusão por comentário |
+| ZIP feito para esgotar memória ou disco | Média | Médio | Limites de arquivos, níveis e tamanho aberto de verdade; 30 s; duas verificações por vez |
+| Dossiê em PDF circula fora do sistema | Média | Médio | Só para quem vê o projeto; cada geração fica na trilha; rodapé com quem gerou e quando |
+
 ## 6. Decisões sobre as lacunas em aberto
 | Tema | Decisão | Motivo |
 | --- | --- | --- |

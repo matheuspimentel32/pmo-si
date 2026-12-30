@@ -71,17 +71,18 @@ func attachment(w http.ResponseWriter, contentType, name string) {
 	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": name}))
 }
 
-// evidenceView é uma evidência na ficha (com link) ou na exportação (com o SHA-256).
+// evidenceView é uma evidência na ficha (com link, se o arquivo estiver limpo) ou na exportação (com o SHA-256).
 type evidenceView struct {
 	ProjectID int64
 	E         project.Evidence
 	Link      bool
+	Print     bool
 }
 
 func newEvidenceView(projectID int64, e project.Evidence) evidenceView {
-	return evidenceView{projectID, e, true}
+	return evidenceView{ProjectID: projectID, E: e, Link: e.Downloadable()}
 }
-func newEvidencePrint(e project.Evidence) evidenceView { return evidenceView{E: e} }
+func newEvidencePrint(e project.Evidence) evidenceView { return evidenceView{E: e, Print: true} }
 
 func (s *Server) evidenceDownload(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.loadProject(w, r)
@@ -96,6 +97,10 @@ func (s *Server) evidenceDownload(w http.ResponseWriter, r *http.Request) {
 	e, content, err := s.d.Projects.EvidenceFile(r.Context(), projectActor(r), p.ID, item)
 	if errors.Is(err, project.ErrNotFound) {
 		s.notFound(w, r)
+		return
+	}
+	if errors.Is(err, project.ErrEvidenceBlocked) { // 14.5: só arquivo limpo sai daqui
+		s.renderProjectView(w, r, http.StatusConflict, p, projectViewData{Notice: &notice{"error", "evidence.err.blocked"}})
 		return
 	}
 	if err != nil {

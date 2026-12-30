@@ -229,3 +229,12 @@ Plano: F13, aprovado em 2026-12-30, com D1 = A e uma mudança posterior do dono.
 - A tela tem sempre o mesmo formato: título acima do cartão, Usuário, Senha, Entrar, "ou" e Entrar com a Microsoft. O campo Usuário recebe o e-mail.
 - O botão da Microsoft aparece sempre. Com esse login desligado ou não configurado, o clique volta ao login com um aviso.
 - A tela não informa que é ambiente de teste nem que usuário e senha são da conta de emergência. Quem pode entrar com senha não mudou.
+
+## Adendo do dono: prazo por pedido, aceite, trilha da root, dossiê e antivírus (2026-12-30)
+Plano: F14, aprovado em 2026-12-30, com D1 a D3 = A (**muda as §§4, 5 e 7**).
+- O prazo final de projeto aprovado só muda com pedido aprovado, com motivo de quem pede e de quem decide. Decidem o aprovador, o substituto ou uma pessoa indicada com papel de Aprovador. Um pedido pendente por vez.
+- Concluir o projeto exige o aceite da entrega: o responsável envia, o aprovador aceita ou devolve com motivo. Enquanto isso, o projeto fica Aguardando aceite. Projeto reaberto precisa de novo aceite.
+- Quem pede não decide, nem a root. Quem cadastrou ou conduz o projeto também não.
+- Toda ação da root fica na trilha, aceita ou recusada, inclusive telas abertas, login e endereço inexistente. A trilha tem filtro só da root.
+- O projeto pode ser exportado como dossiê em PDF, com o histórico completo, por quem pode vê-lo.
+- Todo arquivo de evidência passa pelo ClamAV antes de ser guardado, com o conteúdo do ZIP. Sem verificação limpa, não é guardado nem baixado. ZIP com senha é recusado.

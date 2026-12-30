@@ -39,6 +39,7 @@ type memProjects struct {
 	restricted bool                   // projeto 5 restrito (8.3)
 	history    []project.HistoryEntry // substitui sampleHistory
 	asks       []project.Request      // pedidos do projeto 5 (F14)
+	evidence   []project.Evidence     // substitui sampleEvidence
 	moved      int                    // atividades passadas ao responsável em Duplicate
 }
 

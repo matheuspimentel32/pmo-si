@@ -97,6 +97,15 @@ func serve(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		logger.Warn("mfa_key_created") // com usuários locais já cadastrados, será preciso redefinir o acesso deles
 	}
 	projects := project.Store{Pool: pool, Logger: logger}
+	scanner, err := cfg.Antivirus()
+	if err != nil {
+		return err
+	}
+	if scanner != nil {
+		projects.Scanner = scanner
+	} else {
+		logger.Warn("antivirus_not_configured") // sem PMO_CLAMAV_ADDR, nenhum arquivo de evidência é aceito
+	}
 	params := settings.Store{Pool: pool, Logger: logger}
 	a := &auth.Authenticator{Users: users, Audit: rec, Box: box, LocalOnly: oidcMode, LocalLogin: params.LocalLogin}
 	alerts := notify.Store{Pool: pool, Projects: projects}
@@ -104,6 +113,9 @@ func serve(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		Sessions: sessions, Perms: rbac.Resolver{Pool: pool}, Audit: rec, Logger: logger,
 		Identity: identity.Store{Pool: pool, Logger: logger},
 		Projects: projects, Notify: alerts, Settings: params, Overview: overview.Store{Pool: pool}, Ping: pool.Ping}
+	if scanner != nil {
+		deps.Antivirus = scanner
+	}
 	if oidcMode {
 		deps.SSO = sso.New(params, cfg.SecretsDir, cfg.Env == config.EnvTest, logger)
 	} else {
@@ -122,6 +134,7 @@ func serve(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	})
 	go every(ctx, logger, "snapshots", time.Hour, projects.TakeSnapshots)
 	go every(ctx, logger, "alerts", 5*time.Minute, alerts.Scan)
+	go every(ctx, logger, "evidence_scan", 10*time.Minute, projects.SweepEvidence)
 	go every(ctx, logger, "siem", time.Minute, params.QueueSIEM)
 	srv := &http.Server{Addr: cfg.ListenAddr, Handler: h, ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout: 30 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 120 * time.Second}

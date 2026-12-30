@@ -385,6 +385,11 @@ func (d *dossier) evidence() {
 				if e.FileName != "" {
 					d.field("dossier.size", fmt.Sprintf("%d KB (%d bytes)", e.KB(), e.Size))
 					d.field("dossier.sha256", e.SHA256)
+					scan := scanText(d.t, e)
+					if e.ScannedAt != nil {
+						scan += " · " + d.when(*e.ScannedAt)
+					}
+					d.field("evidence.scan", scan)
 				}
 			}
 		}

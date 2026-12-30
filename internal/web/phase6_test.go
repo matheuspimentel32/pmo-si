@@ -21,11 +21,17 @@ func (m *memProjects) Edit(_ context.Context, a project.Actor, id int64, seen st
 	return m.record(projCall{Op: "edit", Actor: a, ID: id, Arg: seen + "|" + in.Title + "|" + in.Details["scope"].Text + "|" + reason})
 }
 func (m *memProjects) Evidences(context.Context, int64) (map[int64][]project.Evidence, error) {
+	if m.evidence != nil {
+		return map[int64][]project.Evidence{22: m.evidence}, nil
+	}
 	return map[int64][]project.Evidence{22: sampleEvidence()}, nil
 }
 func (m *memProjects) EvidenceFile(_ context.Context, a project.Actor, pid, id int64) (project.Evidence, []byte, error) {
 	if id != 7 {
 		return project.Evidence{}, nil, project.ErrNotFound
+	}
+	if m.evidence != nil && !m.evidence[0].Downloadable() {
+		return project.Evidence{}, nil, project.ErrEvidenceBlocked
 	}
 	return sampleEvidence()[0], []byte("%PDF-1.7"), m.record(projCall{Op: "download", Actor: a, ID: pid})
 }
@@ -38,7 +44,7 @@ func (m *memProjects) ImportProject(_ context.Context, a project.Actor, data []b
 }
 
 func sampleEvidence() []project.Evidence {
-	return []project.Evidence{{ID: 7, ActivityID: 22, Comment: "Feito <b>", FileName: "laudo á.pdf", Kind: "pdf", Size: 1500, SHA256: "abc123", By: "Ana Prado"}}
+	return []project.Evidence{{ID: 7, ActivityID: 22, Comment: "Feito <b>", FileName: "laudo á.pdf", Kind: "pdf", Size: 1500, SHA256: "abc123", By: "Ana Prado", Scan: "clean"}}
 }
 
 func sampleEdits() []project.HistoryEntry {

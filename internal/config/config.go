@@ -9,6 +9,7 @@ import (
 	"os"
 	"strings"
 
+	"pmo-si/internal/antivirus"
 	"pmo-si/internal/sso"
 )
 
@@ -32,6 +33,7 @@ type Config struct {
 	DBURL      string // usuário pmo_app (sem DDL)
 	MigrateURL string // usuário pmo_migrator (com DDL)
 	Proxies    string // redes dos proxies confiáveis, separadas por vírgula; vazio = nenhum
+	ClamAV     string // endereço do clamd, neste computador; vazio = nenhum arquivo de evidência é aceito
 	SecretsDir string // pasta do client secret do Entra ID; também guarda o identificador da instalação
 }
 
@@ -51,6 +53,7 @@ func Load(get Getenv) Config {
 		MigrateURL: get("PMO_MIGRATE_DATABASE_URL"),
 		SecretsDir: get("PMO_SECRETS_DIR"),
 		Proxies:    get("PMO_TRUSTED_PROXIES"),
+		ClamAV:     get("PMO_CLAMAV_ADDR"),
 	}
 	if c.ListenAddr == "" {
 		c.ListenAddr = "127.0.0.1:8080"
@@ -69,7 +72,18 @@ func (c Config) ValidateServer() error {
 	if _, err := c.TrustedProxies(); err != nil {
 		return err
 	}
+	if _, err := c.Antivirus(); err != nil {
+		return err
+	}
 	return CheckDBURL("PMO_DATABASE_URL", c.DBURL)
+}
+
+// Antivirus prepara o cliente do clamd; nil sem PMO_CLAMAV_ADDR.
+func (c Config) Antivirus() (*antivirus.Client, error) {
+	if c.ClamAV == "" {
+		return nil, nil
+	}
+	return antivirus.New(c.ClamAV)
 }
 
 // TrustedProxies lê as redes de PMO_TRUSTED_PROXIES. Só delas o X-Forwarded-For é aceito.

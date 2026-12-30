@@ -54,6 +54,7 @@ type Projects interface {
 	Edit(ctx context.Context, a project.Actor, id int64, seen string, in project.EditInput, reason string) error
 	Evidences(ctx context.Context, projectID int64) (map[int64][]project.Evidence, error)
 	EvidenceFile(ctx context.Context, a project.Actor, projectID, id int64) (project.Evidence, []byte, error)
+	ScanCounts(ctx context.Context) (project.ScanCounts, error) // antivírus (14.5)
 	PreviewImport(ctx context.Context, a project.Actor, data []byte) (project.Import, []project.ImportError, error)
 	Comments      // comentários (7.2)
 	ProjectAccess // acesso por projeto (8.3)

@@ -126,8 +126,8 @@
     </fieldset>
     {{end}}{{end}}
 {{define "evidence"}}<span class="evidence"><strong>{{t "evidence.title"}}:</strong> {{with .E.Comment}}<span class="text">{{.}}</span>{{end}}
-            {{if .E.FileName}}{{if .Link}}<a href="/projetos/{{.ProjectID}}/evidencias/{{.E.ID}}">{{.E.FileName}}</a>{{else}}{{.E.FileName}}{{end}} ({{.E.KB}} KB){{end}}
-            <span class="muted">{{.E.By}} · {{datetime .E.At}}</span>{{if not .Link}}{{with .E.SHA256}}<code class="block">SHA-256 {{.}}</code>{{end}}{{end}}</span>{{end}}
+            {{if .E.FileName}}{{if .Link}}<a href="/projetos/{{.ProjectID}}/evidencias/{{.E.ID}}">{{.E.FileName}}</a>{{else}}{{.E.FileName}}{{end}} ({{.E.KB}} KB){{if not .Link}} <strong{{if not .Print}} class="field-error"{{end}}>{{if .Print}}{{t "evidence.scan"}}: {{end}}{{scantext .E}}</strong>{{end}}{{end}}
+            <span class="muted">{{.E.By}} · {{datetime .E.At}}</span>{{if .Print}}{{with .E.SHA256}}<code class="block">SHA-256 {{.}}</code>{{end}}{{end}}</span>{{end}}
 {{define "admin_crumbs"}}<p class="crumbs"><a href="/admin">{{t "admin.title"}}</a>{{with .Section}} <span>› {{t .}}</span>{{end}}</p>{{end}}
 {{define "code_field"}}<label class="field">{{t "mfa.code"}}<input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" required maxlength="7" pattern="[0-9]{3} ?[0-9]{3}"></label>{{end}}
 {{define "leave"}}<form method="post" action="/logout">

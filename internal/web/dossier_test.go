@@ -71,7 +71,7 @@ func TestDossierContent(t *testing.T) {
 		for _, h := range d.History { // cada linha do histórico, igual à da tela
 			has("histórico", tr("history."+h.Action)+" · "+formatDateTime(lang, h.At)+tr("dossier.by")+": "+h.ActorName+strings.ReplaceAll(historyText(tr, lang, h), "—", ""))
 		}
-		for _, want := range []string{d.Project.Objective, "<script>alert(1)</script>", "Listar <b>contas", "Preparo <i>", "Falta o <b>fornecedor", "laudo á.pdf", "abc123",
+		for _, want := range []string{d.Project.Objective, "<script>alert(1)</script>", "Listar <b>contas", "Preparo <i>", "Falta o <b>fornecedor", "laudo á.pdf", "abc123", tr("evidence.scan") + ": " + tr("evidence.scan.clean"),
 			"2 KB (1500 bytes)", tr("project.baseline") + ": " + formatDate(lang, *d.Project.Baseline), tr("report.slip_days") + ": 19",
 			"Etapa antiga [" + tr("dossier.removed"), "Atividade antiga [" + tr("dossier.removed"), tr("comments.one") + " [" + tr("dossier.removed"),
 			tr("dossier.decision.due.approved"), tr("dossier.decision.due.refused"), tr("dossier.decision.acceptance.approved"),

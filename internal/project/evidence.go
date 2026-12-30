@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"path"
 	"strings"
 	"time"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"pmo-si/internal/antivirus"
 	"pmo-si/internal/audit"
 )
 
@@ -33,6 +35,9 @@ const (
 var (
 	ErrEvidence     = errors.New("project: concluir a atividade exige comentário ou arquivo")
 	ErrEvidenceFile = errors.New("project: arquivo de evidência inválido")
+	// errWrongType: não é PDF nem ZIP. É recusado como os outros, mas antes passa pelo antivírus,
+	// para a trilha dizer quando alguém tentou enviar uma ameaça (14.5).
+	errWrongType = fmt.Errorf("%w: tipo", ErrEvidenceFile)
 )
 
 // File é um arquivo enviado. Nome e conteúdo não são confiáveis.
@@ -44,17 +49,19 @@ type File struct {
 // signatures são os primeiros bytes de cada tipo aceito.
 var signatures = map[string][]byte{"pdf": []byte("%PDF-"), "zip": []byte("PK\x03\x04")}
 
-// check devolve o nome limpo e o tipo. Extensão e conteúdo precisam concordar; o ZIP nunca é aberto.
+// check devolve o nome limpo e o tipo; com errWrongType, só o nome. Extensão e conteúdo precisam concordar; quem abre o ZIP é o antivírus.
 func (f File) check() (name, kind string, err error) {
 	name = strings.TrimSpace(path.Base(strings.ReplaceAll(f.Name, `\`, "/")))
 	kind = strings.TrimPrefix(strings.ToLower(path.Ext(name)), ".")
-	sig, ok := signatures[kind]
-	if !ok || !bytes.HasPrefix(f.Content, sig) || len(f.Content) > MaxEvidence || !validText(name, 1, maxFileName, false) {
+	if len(f.Content) > MaxEvidence || !validText(name, 1, maxFileName, false) {
 		return "", "", ErrEvidenceFile
 	}
 	// Caracteres invisíveis (como os que invertem a ordem do texto) escondem a extensão verdadeira.
 	if strings.ContainsFunc(name, func(r rune) bool { return unicode.Is(unicode.Cf, r) }) {
 		return "", "", ErrEvidenceFile
+	}
+	if sig, ok := signatures[kind]; !ok || !bytes.HasPrefix(f.Content, sig) {
+		return name, "", errWrongType
 	}
 	return name, kind, nil
 }
@@ -70,17 +77,22 @@ type Evidence struct {
 	SHA256     string
 	By         string
 	At         time.Time
+	Scan       string // resultado do antivírus (14.5); vazio = ainda não verificado
+	Threat     string // ameaça, ou o motivo de não ser verificável
+	ScannedAt  *time.Time
 }
 
 // KB é o tamanho em kilobytes, arredondado para cima.
 func (e Evidence) KB() int { return (e.Size + 1023) / 1024 }
 
 const evidenceSelect = `SELECT e.id, e.activity_id, coalesce(e.comment, ''), coalesce(e.file_name, ''), coalesce(e.file_kind, ''),
-	coalesce(octet_length(e.file_content), 0), coalesce(encode(e.file_sha256, 'hex'), ''), u.display_name, e.created_at
-	FROM pmo.activity_evidence e JOIN pmo.activities a ON a.id = e.activity_id JOIN pmo.users u ON u.id = e.created_by `
+	coalesce(octet_length(e.file_content), 0), coalesce(encode(e.file_sha256, 'hex'), ''), u.display_name, e.created_at,
+	coalesce(s.result, ''), coalesce(s.threat, ''), s.scanned_at
+	FROM pmo.activity_evidence e JOIN pmo.activities a ON a.id = e.activity_id JOIN pmo.users u ON u.id = e.created_by
+	LEFT JOIN pmo.evidence_scans s ON s.evidence_id = e.id `
 
 func (e *Evidence) dest() []any {
-	return []any{&e.ID, &e.ActivityID, &e.Comment, &e.FileName, &e.Kind, &e.Size, &e.SHA256, &e.By, &e.At}
+	return []any{&e.ID, &e.ActivityID, &e.Comment, &e.FileName, &e.Kind, &e.Size, &e.SHA256, &e.By, &e.At, &e.Scan, &e.Threat, &e.ScannedAt}
 }
 
 // Evidences lista as evidências do projeto pela atividade, da mais antiga à mais nova.
@@ -99,6 +111,7 @@ func (s Store) Evidences(ctx context.Context, projectID int64) (map[int64][]Evid
 }
 
 // EvidenceFile busca o arquivo para download e grava o evento. Sem evento, não há arquivo.
+// Sem verificação limpa também não: a tentativa fica na trilha.
 func (s Store) EvidenceFile(ctx context.Context, a Actor, projectID, id int64) (Evidence, []byte, error) {
 	var e Evidence
 	var content []byte
@@ -110,6 +123,9 @@ func (s Store) EvidenceFile(ctx context.Context, a Actor, projectID, id int64) (
 		if err != nil {
 			return err
 		}
+		if !e.Downloadable() {
+			return ErrEvidenceBlocked
+		}
 		if err := tx.QueryRow(ctx, `SELECT file_content FROM pmo.activity_evidence WHERE id = $1`, id).Scan(&content); err != nil {
 			return err
 		}
@@ -118,6 +134,14 @@ func (s Store) EvidenceFile(ctx context.Context, a Actor, projectID, id int64) (
 		}
 		return s.event(ctx, tx, a, EvEvidenceDownload, audit.Success, evidenceDetail(projectID, e))
 	})
+	if errors.Is(err, ErrEvidenceBlocked) {
+		d := evidenceDetail(projectID, e)
+		d["reason"] = "scan_" + e.ScanState()
+		if err := s.event(ctx, s.Pool, a, EvEvidenceDownload, audit.Denied, d); err != nil {
+			return Evidence{}, nil, err
+		}
+		s.log(a, EvEvidenceDownload, audit.Denied, nil)
+	}
 	if err != nil {
 		return Evidence{}, nil, err
 	}
@@ -132,7 +156,7 @@ func evidenceDetail(projectID int64, e Evidence) map[string]string {
 }
 
 // addEvidence grava a evidência da conclusão, antes da troca de status (o banco confere).
-func (s Store) addEvidence(ctx context.Context, tx pgx.Tx, a Actor, projectID int64, act Activity, comment string, f *File) (Evidence, error) {
+func (s Store) addEvidence(ctx context.Context, tx pgx.Tx, a Actor, projectID int64, act Activity, comment string, f *File, scan antivirus.Result) (Evidence, error) {
 	e := Evidence{ActivityID: act.ID, Comment: comment}
 	var name, kind *string
 	var sum, content []byte
@@ -153,6 +177,9 @@ func (s Store) addEvidence(ctx context.Context, tx pgx.Tx, a Actor, projectID in
 	}
 	if f == nil {
 		return e, nil
+	}
+	if _, err := addScan(ctx, tx, e.ID, scan, "upload"); err != nil { // o banco só aceita resultado limpo
+		return e, err
 	}
 	return e, s.event(ctx, tx, a, EvEvidenceAdd, audit.Success, evidenceDetail(projectID, e))
 }
