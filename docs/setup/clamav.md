@@ -18,12 +18,16 @@ Em `/etc/clamav/clamd.conf`, confira ou acrescente:
 LocalSocket /run/clamav/clamd.ctl
 AlertEncryptedArchive yes
 AlertExceedsMax yes
+EnableVersionCommand yes
 StreamMaxLength 25M
 ```
+
+**`EnableVersionCommand` é obrigatório.** O pacote do Ubuntu 26.04 vem com ele em `false`. Sem ele, o PMO SI não sabe a versão das definições, conta o antivírus como sem resposta e recusa todo arquivo. Troque a linha que já existe, sem repetir a opção.
 
 **Não ligue `TCPSocket`.** O protocolo do `clamd` não tem senha nem criptografia: quem alcança a porta usa e desliga o serviço. O socket local não fica exposto na rede.
 
 ```bash
+sudo systemctl enable clamav-freshclam   # liga as atualizações também depois de reiniciar
 sudo systemctl restart clamav-daemon
 ls -l /run/clamav/clamd.ctl              # aparece depois de as definições carregarem, em até um minuto
 ```
