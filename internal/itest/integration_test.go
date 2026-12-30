@@ -251,6 +251,7 @@ func TestIntegration(t *testing.T) {
 	t.Run("devolver, retirar, trocar aprovador, reabrir e duplicar (F10)", func(t *testing.T) { correctionFlow(t, p, users) })
 	t.Run("acesso por projeto (8.3)", func(t *testing.T) { accessFlow(t, p, users, creds) })
 	t.Run("rascunho cancelado (12.1)", func(t *testing.T) { cancelledDraftFlow(t, p, users, creds) })
+	t.Run("pedido de prazo (14.1)", func(t *testing.T) { dueRequestFlow(t, p, users, creds) })
 	t.Run("conta bloqueada (12.3)", func(t *testing.T) { unlockFlow(t, p, users, creds) })
 }
 

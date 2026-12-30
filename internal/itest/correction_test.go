@@ -210,9 +210,7 @@ func correctionFlow(t *testing.T, p pools, users auth.PgUsers) {
 		w.want("sem motivo", reopen(as(w.carla), id, done, ""), project.ErrInvalid)
 		w.want("quem só executa atividades", reopen(as(w.diego), id, done, "Motivo"), project.ErrNotManager)
 		// Prazo vencido não impede reabrir; a linha de base e o prazo ficam.
-		if _, err := p.app.Exec(ctx, `UPDATE pmo.projects SET due_date = current_date - 10 WHERE id = $1`, id); err != nil {
-			t.Fatal(err)
-		}
+		p.forceDue(t, id, "current_date - 10")
 		w.ok(reopen(as(w.fab), id, done, "Faltou um item")) // administrador
 		pr := get(id)
 		if pr.Status != run || pr.Baseline == nil || !pr.Baseline.Equal(*before.Baseline) || pr.Due.Equal(before.Due) {
@@ -228,7 +226,7 @@ func correctionFlow(t *testing.T, p pools, users auth.PgUsers) {
 			t.Error("responsável e aprovador são avisados; quem reabriu, não")
 		}
 		w.want("reabrir de novo", reopen(as(w.carla), id, done, "Motivo"), project.ErrStatus)
-		w.ok(w.st.ChangeDue(ctx, as(w.carla), id, run, pr.Due.Format(time.DateOnly), w.due, "Novo prazo"))
+		w.changeDue(id, w.due)
 		w.ok(w.st.Act(ctx, as(w.carla), id, project.OpComplete, run, "Fim de novo"))
 		w.ok(w.st.Act(ctx, as(w.carla), id, project.OpArchive, done, ""))
 		w.want("arquivado", reopen(as(w.carla), id, done, "Motivo"), project.ErrStatus)

@@ -106,6 +106,24 @@ func (s Store) Approvals(ctx context.Context) error {
 		JOIN pmo.users u ON `+project.CanDecide+prefJoin+`
 		WHERE p.status = 'pending_approval' AND coalesce(np.immediate, true)
 		ON CONFLICT (dedupe_key) DO NOTHING`)
+	if err != nil {
+		return err
+	}
+	return s.requests(ctx)
+}
+
+// requests avisa dos pedidos de prazo (F14) todos os que podem decidir. A chave é o pedido e a pessoa:
+// quem passa a poder decidir depois, por troca de aprovador ou de substituto, também recebe.
+func (s Store) requests(ctx context.Context) error {
+	_, err := s.Pool.Exec(ctx, `INSERT INTO pmo.outbox (channel, user_id, kind, lang, items, dedupe_key)
+		SELECT 'email', u.id, 'approval', `+prefLang+`,
+		       jsonb_build_array(jsonb_build_object('event', r.kind || '_approval', 'project_id', p.id)),
+		       'request:' || r.id || ':' || u.id
+		FROM pmo.project_requests r
+		JOIN pmo.projects p ON p.id = r.project_id
+		JOIN pmo.users u ON `+project.CanDecideRequest+prefJoin+`
+		WHERE r.status = 'pending' AND coalesce(np.immediate, true)
+		ON CONFLICT (dedupe_key) DO NOTHING`)
 	return err
 }
 

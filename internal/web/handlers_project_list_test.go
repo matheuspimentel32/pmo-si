@@ -176,42 +176,6 @@ func TestProjectActRuleErrors(t *testing.T) {
 	}
 }
 
-func TestProjectChangeDue(t *testing.T) {
-	e := newEnv(t)
-	e.proj.status = project.StatusInProgress
-	c := e.client(t)
-	tok := e.login(t, c, "carla.nunes@example.com")
-	f := url.Values{"csrf": {tok}, "seen": {"in_progress"}, "seen_due": {"2027-04-12"}, "due": {"2027-05-10"}, "reason": {"Fornecedor atrasou"}}
-	resp, _ := post(t, c, e.srv.URL+"/projetos/5/prazo", f)
-	if resp.StatusCode != http.StatusSeeOther || resp.Header.Get("Location") != "/projetos/5?m=due" {
-		t.Fatalf("mudar prazo: %d %s", resp.StatusCode, resp.Header.Get("Location"))
-	}
-	if call, _ := e.proj.last(); call.Op != "due" || call.Arg != "in_progress|2027-04-12|2027-05-10|Fornecedor atrasou" {
-		t.Fatalf("chamada: %+v", call)
-	}
-	bad := map[string]url.Values{
-		"Informe um prazo":  {"csrf": {tok}, "seen": {"in_progress"}, "seen_due": {"2027-04-12"}, "due": {"2026-01-01"}, "reason": {"Fornecedor atrasou"}},
-		"Escreva o motivo":  {"csrf": {tok}, "seen": {"in_progress"}, "seen_due": {"2027-04-12"}, "due": {"2027-05-10"}, "reason": {""}},
-		"Informe um prazo ": {"csrf": {tok}, "seen": {"in_progress"}, "seen_due": {"2027-04-12"}, "due": {"10/05/2027"}, "reason": {"Fornecedor atrasou"}},
-	}
-	for msg, f := range bad {
-		resp, body := post(t, c, e.srv.URL+"/projetos/5/prazo", f)
-		if resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, strings.TrimSpace(msg)) {
-			t.Errorf("%s: %d", msg, resp.StatusCode)
-		}
-	}
-	e.proj.nextErr = project.ErrNoChange
-	resp, body := post(t, c, e.srv.URL+"/projetos/5/prazo", f)
-	if resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, "igual ao atual") || !strings.Contains(body, `value="2027-05-10"`) {
-		t.Errorf("mesmo prazo: %d", resp.StatusCode)
-	}
-	e.proj.nextErr = project.ErrDueChanged // S5: outra aba mudou o prazo antes
-	resp, body = post(t, c, e.srv.URL+"/projetos/5/prazo", f)
-	if resp.StatusCode != http.StatusConflict || !strings.Contains(body, "O prazo foi alterado depois") {
-		t.Errorf("prazo desatualizado: %d", resp.StatusCode)
-	}
-}
-
 func TestProjectViewShowsDueHistory(t *testing.T) {
 	e := newEnv(t)
 	c := e.client(t)

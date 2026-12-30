@@ -74,6 +74,21 @@
       </details>{{end}}</span>
       <span class="muted">{{.ActorName}} · {{datetime .At}}</span></li>{{else}}<li class="muted">{{t "me.none"}}</li>{{end}}
   </ul>{{end}}
+{{define "request_due"}}<dl class="summary">
+    <dt>{{t "request.current_due"}}</dt><dd>{{date .DueFrom}}</dd>
+    <dt>{{t "request.proposed_due"}}</dt><dd><strong>{{date .DueTo}}</strong></dd>
+    <dt>{{t "request.reason"}}</dt><dd class="text">{{.Reason}}</dd>
+    {{template "request_who" .}}
+  </dl>{{end}}
+{{define "request_who"}}<dt>{{t "request.by"}}</dt><dd>{{.Requester}}{{if .RequesterRoot}} <span class="badge warn">{{t "history.break_glass"}}</span>{{end}}</dd>
+    <dt>{{t "request.at"}}</dt><dd>{{datetime .At}}</dd>
+    {{with .Named}}<dt>{{t "request.named_person"}}</dt><dd>{{.}}</dd>{{end}}{{end}}
+{{define "request_due_decide"}}<label class="field">{{t "approvals.reason"}}
+      <textarea name="reason" maxlength="1000" rows="2" required>{{.}}</textarea></label>
+    <div class="actions">
+      <button type="submit" name="decision" value="approve">{{t "request.approve"}}</button>
+      <button type="submit" name="decision" value="refuse" class="secondary">{{t "request.refuse"}}</button>
+    </div>{{end}}
 {{define "returned"}}{{with .}}<div class="alert warn" role="status"><strong>{{t "project.returned"}}</strong> {{t "project.returned_hint"}}
   <span class="text block">{{t "history.reason"}}: {{.Reason}}</span>
   <span class="muted">{{.ActorName}} · {{datetime .At}}</span></div>{{end}}{{end}}

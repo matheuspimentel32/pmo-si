@@ -96,18 +96,13 @@ func mineFlow(t *testing.T, p pools, users auth.PgUsers) {
 		t.Errorf("saúde em dia: %+v", h)
 	}
 	// Prazo do projeto antes do das atividades: contam as 3 abertas, sem a concluída e a removida (F11, 11.12).
-	shift := func(days int) {
-		t.Helper()
-		_, err := p.app.Exec(ctx, `UPDATE pmo.projects SET due_date = due_date + $2::int WHERE id = $1`, id, days)
-		ok(err)
-	}
-	shift(-1)
+	p.forceDue(t, id, "due_date - 1")
 	hs, err = st.Healths(ctx, []project.Project{pr})
 	ok(err)
 	if h := hs[id]; h.Level != project.HealthYellow || !slices.Contains(h.Reasons, project.HealthReason{Key: project.ReasonAfterDue, Count: 3}) {
 		t.Errorf("atividades depois do prazo final: %+v", h)
 	}
-	shift(1)
+	p.forceDue(t, id, "due_date + 1")
 	list, err := st.MyProjects(ctx, as(diego))
 	ok(err)
 	found := false

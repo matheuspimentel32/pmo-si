@@ -21,7 +21,9 @@
 {{if $d.CanDue}}
 <section class="card form" id="prazo">
   <h2>{{t "project.change_due"}}</h2>
-  <form method="post" action="/projetos/{{$p.ID}}/prazo">
+  <p>{{t "request.current_due"}}: <strong>{{date $p.Due}}</strong></p>
+  <p class="muted">{{t "request.due_hint"}}</p>
+  <form method="post" action="/projetos/{{$p.ID}}/pedidos/prazo">
     <input type="hidden" name="csrf" value="{{.CSRF}}">
     <input type="hidden" name="seen" value="{{$p.Status}}">
     <input type="hidden" name="seen_due" value="{{$p.Due.Format "2006-01-02"}}">
@@ -31,8 +33,15 @@
     <label class="field">{{t "project.due_reason"}}
       <textarea name="reason" maxlength="1000" rows="2" required>{{$d.Reason}}</textarea>
     </label>
+    <label class="field">{{t "request.named"}}
+      <select name="named_id"><option value="">{{t "request.named_none"}}</option>{{range $d.Named}}<option value="{{.ID}}"{{if eq .ID $d.NamedID}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
     <button type="submit">{{t "project.change_due"}}</button>
   </form>
+</section>
+{{else if $d.DueAsk}}
+<section class="card" id="prazo">
+  <h2>{{t "project.change_due"}}</h2>
+  <p>{{t "request.due_pending"}} <a href="/projetos/{{$p.ID}}#pedido-prazo">{{t "request.due_title"}}</a></p>
 </section>
 {{end}}
 {{if $d.Plan.CanEdit}}

@@ -4,7 +4,6 @@ import (
 	"context"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -12,7 +11,7 @@ import (
 // Condução do projeto depois da aprovação (funcionalidade 1.3, plano F1.3).
 
 // breakGlassMarked são as ações da 1.3: quando o root as faz, grava o evento EvBreakGlass.
-var breakGlassMarked = map[string]bool{EvChangeDue: true}
+var breakGlassMarked = map[string]bool{}
 
 func init() {
 	for _, op := range StatusOps {
@@ -154,8 +153,16 @@ func (s Store) Act(ctx context.Context, a Actor, id int64, op Op, seen, reason s
 			return setArchived(ctx, tx, a, id, cur.status, rule.archived, string(op), reason)
 		}
 		d["to"] = rule.to
+		if op == OpCancel {
+			if err := closeDueRequest(ctx, tx, a, id, cur.status); err != nil {
+				return err
+			}
+		}
 		var detail map[string]string
 		if op == OpComplete {
+			if err := noPending(ctx, tx, id, KindDue); err != nil {
+				return err
+			}
 			open, err := openActivities(ctx, tx, id)
 			if err != nil {
 				return err
@@ -168,36 +175,6 @@ func (s Store) Act(ctx context.Context, a Actor, id int64, op Op, seen, reason s
 			}
 		}
 		return setStatus(ctx, tx, a, id, cur.status, rule.to, string(op), reason, detail)
-	})
-}
-
-// ChangeDue muda o prazo final depois da aprovação, com justificativa (D4 = A).
-// A linha de base não muda; o prazo anterior e o novo ficam no histórico.
-// seenDue é o prazo que o usuário viu: se mudou no meio do caminho, recusa sem sobrescrever (S5).
-func (s Store) ChangeDue(ctx context.Context, a Actor, id int64, seen, seenDue, due, reason string) error {
-	due, reason = strings.TrimSpace(due), CleanReason(reason)
-	newDue, ok := ParseDue(due)
-	if !ok || !validDue(due, s.now()) || !ValidReason(reason) {
-		return ErrInvalid
-	}
-	d := map[string]string{"project_id": strconv.FormatInt(id, 10)}
-	return s.run(ctx, a, EvChangeDue, d, func(tx pgx.Tx) error {
-		cur, err := s.lockFor(ctx, tx, a, id, OpChangeDue, seen)
-		if err != nil {
-			return err
-		}
-		if cur.due.Format(time.DateOnly) != seenDue {
-			return ErrDueChanged
-		}
-		if cur.due.Equal(newDue) {
-			return ErrNoChange // S6
-		}
-		if _, err := tx.Exec(ctx, `UPDATE pmo.projects SET due_date = $2, updated_at = now()
-			WHERE id = $1`, id, newDue); err != nil {
-			return err
-		}
-		detail := map[string]string{"from_due": cur.due.Format(time.DateOnly), "to_due": due}
-		return addHistory(ctx, tx, a, id, string(OpChangeDue), cur.status, cur.status, reason, detail)
 	})
 }
 

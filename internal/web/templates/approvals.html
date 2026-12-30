@@ -3,9 +3,10 @@
 {{with .Data.Notice}}<div class="alert {{.Class}}" role="status">{{t .Key}}</div>{{end}}
 <p class="muted">{{t "approvals.hint"}}</p>
 {{$csrf := .CSRF}}{{$errID := .Data.ErrorID}}{{$reason := .Data.Reason}}
+<h2 id="inicio">{{t "approvals.start"}} <span class="badge">{{len .Data.Items}}</span></h2>
 {{range .Data.Items}}
 <section class="card form" id="p{{.ID}}">
-  <h2><a href="/projetos/{{.ID}}">{{.Title}}</a></h2>
+  <h3><a href="/projetos/{{.ID}}">{{.Title}}</a></h3>
   {{if .AsSubstitute}}<p><span class="badge">{{t "approvals.as_substitute"}}</span> {{.ApproverName}}</p>{{end}}
   <dl class="summary">
     <dt>{{t "project.objective"}}</dt><dd class="text">{{.Objective}}</dd>
@@ -14,7 +15,7 @@
     <dt>{{t "project.due"}}</dt><dd>{{date .Due}}</dd>
     <dt>{{t "access.visibility"}}</dt><dd>{{if .Restricted}}{{t "access.value.restricted"}}{{else}}{{t "access.value.open"}}{{end}} · <a href="/projetos/{{.ID}}/acesso">{{t "access.change"}}</a></dd>
   </dl>
-  <h3>{{t "risk.title"}}</h3>
+  <h4>{{t "risk.title"}}</h4>
   {{template "risk_list" .Risk}}
   <p><a class="button secondary" href="/projetos/{{.ID}}">{{t "approvals.see_all"}}</a></p>
   <form method="post" action="/aprovacoes/{{.ID}}">
@@ -33,4 +34,22 @@
 {{else}}
 <section class="card"><p class="muted">{{t "approvals.none"}}</p></section>
 {{end}}
+{{$askID := .Data.AskID}}
+<h2 id="prazos">{{t "approvals.dues"}} <span class="badge">{{len .Data.Dues}}</span></h2>
+{{range .Data.Dues}}
+<section class="card form" id="r{{.ID}}">
+  <h3><a href="/projetos/{{.Project.ID}}">{{.Project.Title}}</a></h3>
+  {{template "request_role" .}}
+  <dl class="summary"><dt>{{t "project.owner"}}</dt><dd>{{.Project.OwnerName}}</dd>
+    {{with .Project.Baseline}}<dt>{{t "project.baseline"}}</dt><dd>{{date .}}</dd>{{end}}</dl>
+  {{template "request_due" .Request}}
+  <form method="post" action="/projetos/{{.Project.ID}}/pedidos/{{.ID}}/decidir">
+    <input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="kind" value="due">
+    {{if eq .ID $askID}}{{template "request_due_decide" $reason}}{{else}}{{template "request_due_decide" ""}}{{end}}
+  </form>
+</section>
+{{else}}
+<section class="card"><p class="muted">{{t "approvals.none"}}</p></section>
 {{end}}
+{{end}}
+{{define "request_role"}}{{if .AsNamed}}<p><span class="badge">{{t "request.as_named"}}</span></p>{{else if .AsSub}}<p><span class="badge">{{t "approvals.as_substitute"}}</span> {{.Project.ApproverName}}</p>{{end}}{{end}}

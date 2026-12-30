@@ -230,7 +230,7 @@ func TestBreakGlassMarkedCoversOps(t *testing.T) {
 			t.Errorf("%s sem marca de root", op)
 		}
 	}
-	if !breakGlassMarked[EvChangeDue] || breakGlassMarked[EvApprove] {
+	if !securityOnSuccess[EvDueRequest] || breakGlassMarked[EvApprove] {
 		t.Error("marca de root")
 	}
 	d := map[string]string{"project_id": "5"}

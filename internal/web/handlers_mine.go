@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"net/http"
+	"strconv"
 	"time"
 
 	"pmo-si/internal/project"
@@ -45,7 +46,34 @@ type homeData struct {
 	Today     time.Time
 	Pending   block[project.MyActivity]
 	Projects  block[homeProject]
-	Approvals block[project.Pending]
+	Approvals block[homeApproval]
+}
+
+// homeApproval é um pedido aguardando a decisão da pessoa. Kind é o final da chave approvals.*.
+type homeApproval struct {
+	project.Project
+	Kind, Anchor          string
+	AsSubstitute, AsNamed bool
+}
+
+// homeApprovals junta os pedidos de início e os demais, na ordem da tela Aprovações.
+func (s *Server) homeApprovals(r *http.Request) ([]homeApproval, error) {
+	items, err := s.d.Projects.Pending(r.Context(), projectActor(r))
+	if err != nil {
+		return nil, err
+	}
+	asks, err := s.d.Projects.PendingRequests(r.Context(), projectActor(r))
+	if err != nil {
+		return nil, err
+	}
+	out := make([]homeApproval, 0, len(items)+len(asks))
+	for _, p := range items {
+		out = append(out, homeApproval{p.Project, "start", "p" + strconv.FormatInt(p.ID, 10), p.AsSubstitute, false})
+	}
+	for _, a := range asks {
+		out = append(out, homeApproval{a.Project, "dues", "r" + strconv.FormatInt(a.ID, 10), a.AsSub, a.AsNamed})
+	}
+	return out, nil
 }
 
 // mineGroup é um grupo da tela Meus itens. Key é o final da chave do dicionário (mine.*).
@@ -105,7 +133,7 @@ func (s *Server) homeData(r *http.Request) (homeData, error) {
 		}
 	}
 	if p.Perms.Has(rbac.ProjectApprove) {
-		items, err := s.d.Projects.Pending(r.Context(), projectActor(r))
+		items, err := s.homeApprovals(r)
 		if err != nil {
 			return d, err
 		}

@@ -32,7 +32,8 @@ const (
 	EvReopen           = "project.reopen"
 	EvSubstituteSet    = "identity.substitute.set"
 	EvSubstituteRemove = "identity.substitute.remove"
-	EvChangeDue        = "project.change_due"
+	// EvChangeDue é a troca direta do prazo, que a F14 substituiu por pedido: hoje só aparece recusada.
+	EvChangeDue = "project.change_due"
 	// EvBreakGlass marca o uso do root numa ação da 1.3 (plano F1.3 §5).
 	EvBreakGlass = "project.break_glass"
 )
@@ -282,11 +283,13 @@ func (s Store) History(ctx context.Context, viewer Actor, projectID int64) ([]Hi
 		coalesce(h.from_status, ''), coalesce(h.to_status, ''), coalesce(h.reason, ''),
 		coalesce(h.detail->>'as_substitute', '') = 'true',
 		h.detail, coalesce(uf.display_name, ''), coalesce(ut.display_name, ''),
-		coalesce(au.display_name, ag.name, ''), dp.id IS NOT NULL AND NOT `+Visible("dp", "$2::bigint", "$3::boolean")+`, h.id
+		coalesce(au.display_name, ag.name, ''), coalesce(rb.display_name, ''), coalesce(nm.display_name, ''), dp.id IS NOT NULL AND NOT `+Visible("dp", "$2::bigint", "$3::boolean")+`, h.id
 		FROM pmo.project_history h JOIN pmo.users u ON u.id = h.actor_user_id
 		LEFT JOIN pmo.users uf ON uf.id = coalesce(h.detail->>'from_assignee_id', h.detail->>'from_approver_id')::bigint
 		LEFT JOIN pmo.users ut ON ut.id = coalesce(h.detail->>'to_assignee_id', h.detail->>'to_approver_id')::bigint
 		LEFT JOIN pmo.users au ON au.id = (h.detail->>'access_user_id')::bigint
+		LEFT JOIN pmo.users rb ON rb.id = (h.detail->>'requested_by')::bigint
+		LEFT JOIN pmo.users nm ON nm.id = (h.detail->>'named_id')::bigint
 		LEFT JOIN pmo.groups ag ON ag.id = (h.detail->>'access_group_id')::bigint
 		LEFT JOIN pmo.dependencies d ON d.id = (h.detail->>'dependency_id')::bigint
 		LEFT JOIN pmo.activities da ON da.id = d.blocking_activity_id
@@ -303,7 +306,7 @@ func (s Store) History(ctx context.Context, viewer Actor, projectID int64) ([]Hi
 		var detail map[string]string
 		var names historyNames
 		err := row.Scan(&h.At, &h.ActorName, &h.BreakGlass, &h.Action, &h.From, &h.To, &h.Reason, &h.Substitute,
-			&detail, &names.from, &names.to, &names.access, &names.hideDep, &id)
+			&detail, &names.from, &names.to, &names.access, &names.requestedBy, &names.named, &names.hideDep, &id)
 		h.fill(detail, names)
 		index[id] = n
 		n++
@@ -331,8 +334,9 @@ func (s Store) History(ctx context.Context, viewer Actor, projectID int64) ([]Hi
 
 // historyNames são os nomes do cadastro atual; hideDep esconde o item de projeto que a pessoa não pode abrir.
 type historyNames struct {
-	from, to, access string
-	hideDep          bool
+	from, to, access   string
+	requestedBy, named string // pedidos da F14
+	hideDep            bool
 }
 
 // fill lê o detalhe do histórico. Os nomes das pessoas vêm do cadastro atual, não do histórico.
@@ -361,6 +365,8 @@ func (h *HistoryEntry) fill(d map[string]string, names historyNames) {
 		{Field: "evidence", To: d["to_evidence"]},
 		{Field: "dep_reason", To: d["dep_reason"]},
 		{Field: "access", To: names.access},
+		{Field: "requested_by", To: names.requestedBy},
+		{Field: "named", To: names.named},
 		{Field: "level", From: d["from_level"], To: d["to_level"], Coded: true},
 		{Field: "visibility", To: d["to_visibility"], Coded: true},
 	} {

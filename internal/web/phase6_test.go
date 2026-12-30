@@ -76,7 +76,7 @@ func TestPencilAndEditScreen(t *testing.T) {
 		t.Error("responsável não vê o lápis")
 	}
 	_, body := get(t, c, base+"/editar")
-	wantAll(t, body, `action="/projetos/5/dados"`, `action="/projetos/5/prazo"`, `action="/projetos/5/referencia"`, `name="detail_architecture"`, `name="na_risks"`)
+	wantAll(t, body, `action="/projetos/5/dados"`, `action="/projetos/5/pedidos/prazo"`, `action="/projetos/5/referencia"`, `name="detail_architecture"`, `name="na_risks"`)
 	tag := (project.EditInput{Title: "Revisão de acessos <b>", Objective: "Revisar\nacessos"}).Tag()
 	if !strings.Contains(body, `value="`+tag+`"`) {
 		t.Error("tela sem a marca do conteúdo visto")

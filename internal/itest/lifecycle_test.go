@@ -95,35 +95,6 @@ func lifecycleFlow(t *testing.T, p pools, users auth.PgUsers) {
 		}
 	})
 
-	t.Run("mudar prazo com justificativa; linha de base intocada (D4 = A)", func(t *testing.T) {
-		id := approved("Integração 1.3: prazo")
-		base := get(id).Baseline
-		newDue := today.AddDate(0, 2, 0).Format(time.DateOnly)
-		want(t, "sem justificativa", st.ChangeDue(ctx, as(carla), id, "in_progress", due, newDue, ""), project.ErrInvalid)
-		want(t, "data no passado", st.ChangeDue(ctx, as(carla), id, "in_progress", due, today.AddDate(0, 0, -1).Format(time.DateOnly), "Justificativa"), project.ErrInvalid)
-		want(t, "mesmo prazo (S6)", st.ChangeDue(ctx, as(carla), id, "in_progress", due, due, "Justificativa"), project.ErrNoChange)
-		want(t, "solicitante muda prazo", st.ChangeDue(ctx, as(diego), id, "in_progress", due, newDue, "Justificativa"), project.ErrNotManager)
-		if err := st.ChangeDue(ctx, as(carla), id, "in_progress", due, newDue, "Fornecedor atrasou"); err != nil {
-			t.Fatalf("mudar prazo: %v", err)
-		}
-		want(t, "prazo visto desatualizado (S5)", st.ChangeDue(ctx, as(carla), id, "in_progress", due,
-			today.AddDate(0, 3, 0).Format(time.DateOnly), "Justificativa"), project.ErrDueChanged)
-		pr := get(id)
-		if pr.Due.Format(time.DateOnly) != newDue || pr.Baseline == nil || !pr.Baseline.Equal(*base) || pr.Slip() <= 0 {
-			t.Errorf("prazo %s, linha de base %v, escorregamento %d", pr.Due.Format(time.DateOnly), pr.Baseline, pr.Slip())
-		}
-		hist, err := st.History(ctx, project.Actor{BreakGlass: true}, id)
-		if err != nil {
-			t.Fatal(err)
-		}
-		last := hist[len(hist)-1]
-		if last.Action != "change_due" || last.DueFrom.Format(time.DateOnly) != due || last.DueTo.Format(time.DateOnly) != newDue ||
-			last.Reason != "Fornecedor atrasou" {
-			t.Errorf("histórico da mudança de prazo: %+v", last)
-		}
-		mustFail(t, p.app, "linha de base não muda", `UPDATE pmo.projects SET baseline_due_date = due_date + 1 WHERE id = $1`, id)
-	})
-
 	t.Run("cancelar em andamento: só aprovador ou substituto (D2 = A)", func(t *testing.T) {
 		id := approved("Integração 1.3: cancelar")
 		want(t, "responsável cancela", st.Act(ctx, as(carla), id, project.OpCancel, "in_progress", "Motivo do teste"), project.ErrNotApprover)

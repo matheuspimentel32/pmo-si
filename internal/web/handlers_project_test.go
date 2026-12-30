@@ -38,6 +38,7 @@ type memProjects struct {
 	mineUsers  []int64                // usuários consultados por MyActivities (1.5)
 	restricted bool                   // projeto 5 restrito (8.3)
 	history    []project.HistoryEntry // substitui sampleHistory
+	asks       []project.Request      // pedidos do projeto 5 (F14)
 	moved      int                    // atividades passadas ao responsável em Duplicate
 }
 
@@ -646,10 +647,6 @@ func (m *memProjects) Allowed(_ context.Context, a project.Actor, p project.Proj
 func (m *memProjects) Act(_ context.Context, a project.Actor, id int64, op project.Op, seen, reason string) error {
 	return m.record(projCall{Op: "act:" + string(op), Actor: a, ID: id, Arg: seen + "|" + reason})
 }
-func (m *memProjects) ChangeDue(_ context.Context, a project.Actor, id int64, seen, seenDue, due, reason string) error {
-	return m.record(projCall{Op: "due", Actor: a, ID: id, Arg: seen + "|" + seenDue + "|" + due + "|" + reason})
-}
-
 func TestSubstitutesApproverWithoutAccess(t *testing.T) {
 	e := newEnv(t)
 	c := e.client(t)

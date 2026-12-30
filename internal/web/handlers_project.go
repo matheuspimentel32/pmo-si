@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
-	"strings"
 
 	"pmo-si/internal/audit"
 	"pmo-si/internal/project"
@@ -34,9 +33,9 @@ type Projects interface {
 	ListOwners(ctx context.Context, viewer project.Actor, archived bool) ([]project.Person, error)
 	Allowed(ctx context.Context, a project.Actor, p project.Project) (map[string]bool, error)
 	Act(ctx context.Context, a project.Actor, id int64, op project.Op, seen, reason string) error
-	ChangeDue(ctx context.Context, a project.Actor, id int64, seen, seenDue, due, reason string) error
-	Plans // etapas e atividades (1.4)
-	Mine  // Meus itens e Início (1.5)
+	Requests // pedidos de prazo (F14)
+	Plans    // etapas e atividades (1.4)
+	Mine     // Meus itens e Início (1.5)
 	// Healths calcula a saúde dos projetos em andamento (1.6).
 	Healths(ctx context.Context, projects []project.Project) (map[int64]project.Health, error)
 	Dependencies // dependências entre atividades (2.2)
@@ -88,7 +87,6 @@ func (s *Server) projectRoutes() {
 	h("GET /projetos/{id}", rbac.ProjectView, s.projectView)
 	// Quem pode cada ação é conferido no store, na transação (D1–D3).
 	h("POST /projetos/{id}/acao", rbac.ProjectView, s.projectAct)
-	h("POST /projetos/{id}/prazo", rbac.ProjectView, s.projectChangeDue)
 	h("GET /projetos/{id}/editar", rbac.ProjectCreate, s.projectEditForm)
 	h("POST /projetos/{id}/editar", rbac.ProjectCreate, s.projectUpdate)
 	h("POST /projetos/{id}/enviar", rbac.ProjectCreate, s.projectSubmit)
@@ -102,6 +100,7 @@ func (s *Server) projectRoutes() {
 	s.commentRoutes(h)
 	s.accessRoutes(h)
 	s.approverRoutes(h)
+	s.requestRoutes(h)
 	s.duplicateRoutes(h)
 	// Substitutos mudam quem pode aprovar: alteração crítica, pede a senha de novo (D2, S12).
 	s.mux.Handle("GET /admin/substitutos", s.authed(s.require(rbac.AdminIdentityManage,
@@ -135,7 +134,11 @@ var projectNotices = map[string]notice{
 	"reopen":    {"ok", "project.ok.reopen"},
 	"archive":   {"ok", "project.ok.archive"},
 	"unarchive": {"ok", "project.ok.unarchive"},
-	"due":       {"ok", "project.ok.due"},
+
+	"due_request":  {"ok", "request.ok.due_request"},
+	"due_withdraw": {"ok", "request.ok.due_withdraw"},
+	"due_approve":  {"ok", "request.ok.due_approve"},
+	"due_refuse":   {"ok", "request.ok.due_refuse"},
 
 	"stage_saved":      {"ok", "stage.ok.saved"},
 	"stage_moved":      {"ok", "stage.ok.moved"},
@@ -208,6 +211,14 @@ func ruleError(err error) (field string, n notice, status int, ok bool) {
 		return "", notice{"error", "activity.err.assignee_role"}, http.StatusForbidden, true
 	case errors.Is(err, project.ErrItemChanged):
 		return "", notice{"error", "plan.err.changed"}, http.StatusConflict, true
+	case errors.Is(err, project.ErrRequestPending):
+		return "", notice{"error", "request.err.pending"}, http.StatusConflict, true
+	case errors.Is(err, project.ErrDuePast):
+		return "", notice{"error", "request.err.due_past"}, http.StatusConflict, true
+	case errors.Is(err, project.ErrNamedPerson):
+		return "", notice{"error", "request.err.named"}, http.StatusForbidden, true
+	case errors.Is(err, project.ErrNotAuthorOfAsk):
+		return "", notice{"error", "request.err.withdraw"}, http.StatusForbidden, true
 	case errors.Is(err, project.ErrInvalid):
 		return "", notice{"error", "identity.err.invalid"}, http.StatusBadRequest, true
 	}
@@ -484,14 +495,18 @@ type projectViewData struct {
 	Access    []project.AccessEntry // quem foi adicionado (8.3)
 	DraftOnly bool                  // rascunho, ou cancelado como rascunho: visibilidade de rascunho (12.1)
 	CanAccess bool
-	Decide    bool // aprovar, devolver, reprovar ou cancelar na ficha (6.1)
-	CanCopy   bool // duplicar (F10): quem pode cadastrar projeto
-	Pencil    bool // há algo que a pessoa pode editar
+	Decide    bool   // aprovar, devolver, reprovar ou cancelar na ficha (6.1)
+	CanCopy   bool   // duplicar (F10): quem pode cadastrar projeto
+	AskReason string // motivo digitado na decisão de um pedido, devolvido no erro
+	Pencil    bool   // há algo que a pessoa pode editar
 	Reason    string
-	Due       string          // novo prazo digitado, devolvido no erro
-	Ops       map[string]bool // ações da 1.3 que o usuário pode fazer agora
-	Buttons   []project.Op    // botões de status visíveis, na ordem
-	CanDue    bool
+	Due       string           // novo prazo digitado, devolvido no erro
+	Ops       map[string]bool  // ações da 1.3 que o usuário pode fazer agora
+	Buttons   []project.Op     // botões de status visíveis, na ordem
+	CanDue    bool             // pode pedir outro prazo: não há pedido pendente (F14)
+	DueAsk    *project.Request // pedido de prazo pendente
+	Named     []project.Person // quem pode ser indicado para decidir
+	NamedID   int64            // indicado no formulário, devolvido no erro
 	MinDue    string
 	MaxDue    string
 	Plan      planView  // etapas e atividades (1.4)
@@ -520,6 +535,10 @@ func (s *Server) renderProjectView(w http.ResponseWriter, r *http.Request, statu
 	d.Project, d.History, d.CanEdit, d.Ops, d.CanDue = p, hist, canEditDraft(r, p), ops, ops[string(project.OpChangeDue)]
 	if p.Status == project.StatusDraft {
 		d.Returned = project.Returned(hist)
+	}
+	if err := s.loadRequests(r, &d); err != nil {
+		s.internal(w, r, err)
+		return
 	}
 	d.DraftOnly = p.Status == project.StatusDraft || slices.ContainsFunc(hist, func(h project.HistoryEntry) bool { return h.Action == project.ActCancelDraft })
 	d.CanCopy = principal(r).Perms.Has(rbac.ProjectCreate)
@@ -630,20 +649,6 @@ func (s *Server) projectAct(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (s *Server) projectChangeDue(w http.ResponseWriter, r *http.Request) {
-	reason := project.CleanReason(r.PostFormValue("reason"))
-	due := strings.TrimSpace(r.PostFormValue("due"))
-	s.projectAction(w, r, "due", func(a project.Actor, id int64) error {
-		if !project.ValidDueChange(due, s.d.Now()) {
-			return errDueInvalid
-		}
-		if !project.ValidReason(reason) {
-			return errReasonMissing
-		}
-		return s.d.Projects.ChangeDue(r.Context(), a, id, r.PostFormValue("seen"), r.PostFormValue("seen_due"), due, reason)
-	})
-}
-
 // projectAction roda uma ação da ficha (rascunho ou condução) e volta à ficha com aviso ou erro.
 func (s *Server) projectAction(w http.ResponseWriter, r *http.Request, okKey string, run func(project.Actor, int64) error) {
 	p, ok := s.loadProject(w, r)
@@ -660,6 +665,7 @@ func (s *Server) projectAction(w http.ResponseWriter, r *http.Request, okKey str
 		return
 	}
 	d := projectViewData{Reason: r.PostFormValue("reason"), Due: r.PostFormValue("due"), Editing: editActions[okKey]}
+	d.NamedID, _ = parseID(r.PostFormValue("named_id"))
 	if okKey == "edited" {
 		d.In = &project.EditInput{Title: r.PostFormValue("title"), Objective: r.PostFormValue("objective"), Details: detailsInput(r)}
 	}
@@ -685,8 +691,10 @@ func (s *Server) projectAction(w http.ResponseWriter, r *http.Request, okKey str
 type approvalsData struct {
 	Notice  *notice
 	Items   []project.Pending
-	ErrorID int64  // pedido em que o erro aconteceu
-	Reason  string // motivo digitado, devolvido no erro
+	Dues    []project.PendingRequest // pedidos de prazo (F14)
+	ErrorID int64                    // projeto em que o erro aconteceu
+	AskID   int64                    // pedido em que o erro aconteceu
+	Reason  string                   // motivo digitado, devolvido no erro
 }
 
 func (s *Server) approvalsList(w http.ResponseWriter, r *http.Request) {
@@ -700,6 +708,12 @@ func (s *Server) renderApprovals(w http.ResponseWriter, r *http.Request, status 
 		return
 	}
 	d.Items = items
+	asks, err := s.d.Projects.PendingRequests(r.Context(), projectActor(r))
+	if err != nil {
+		s.internal(w, r, err)
+		return
+	}
+	d.Dues = asks
 	s.render(w, r, status, "approvals", "approvals.title", d)
 }
 

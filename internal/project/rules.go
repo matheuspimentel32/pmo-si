@@ -104,6 +104,14 @@ func denyReason(err error) string {
 		return "assignee_role"
 	case errors.Is(err, ErrNotAccessManager):
 		return "not_access_manager"
+	case errors.Is(err, ErrNamedPerson):
+		return "named_person"
+	case errors.Is(err, ErrNotAuthorOfAsk):
+		return "not_requested_by"
+	case errors.Is(err, ErrRequestPending):
+		return "request_pending"
+	case errors.Is(err, ErrDuePast):
+		return "due_past"
 	}
 	return ""
 }
@@ -169,7 +177,7 @@ func checkDecision(d decider, p people, status string) error {
 // Op é uma ação de condução do projeto depois da aprovação.
 type Op string
 
-// Ações da 1.3 (plano F1.3 §2). OpChangeDue só entra por ChangeDue.
+// Ações da 1.3 (plano F1.3 §2). OpChangeDue é o pedido de prazo e só entra por RequestDue (F14).
 const (
 	OpWithdraw    Op = "withdraw" // quem cadastrou retira o pedido aguardando (F10)
 	OpPause       Op = "pause"

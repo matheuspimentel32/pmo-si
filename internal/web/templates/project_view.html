@@ -26,6 +26,21 @@
   </form>
 </section>
 {{end}}
+{{with $d.DueAsk}}
+<section class="card form" id="pedido-prazo">
+  <h2>{{t "request.due_title"}}</h2>
+  <p class="alert warn">{{t "request.due_pending"}}</p>
+  {{template "request_due" .}}
+  {{if .CanDecide}}<form method="post" action="/projetos/{{$p.ID}}/pedidos/{{.ID}}/decidir">
+    <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="kind" value="due"><input type="hidden" name="from" value="ficha">
+    {{template "request_due_decide" $d.AskReason}}
+  </form>{{end}}
+  {{if .CanWithdraw}}<form method="post" action="/projetos/{{$p.ID}}/pedidos/{{.ID}}/retirar">
+    <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="kind" value="due">
+    <button type="submit" class="secondary">{{t "request.withdraw"}}</button>
+  </form>{{end}}
+</section>
+{{end}}
 <section class="card">
   <p><strong class="badge st-{{$p.Status}}">{{t (printf "status.%s" $p.Status)}}</strong>{{if $p.Archived}} <span class="badge warn">{{t "project.archived"}}</span>{{end}}{{template "restricted" $p.Restricted}}</p>
   {{with $d.Health}}{{if .Level}}<div class="health">

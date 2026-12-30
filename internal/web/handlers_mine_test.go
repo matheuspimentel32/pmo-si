@@ -56,7 +56,8 @@ func sampleHome() homeData {
 	items, _ := m.MyActivities(context.Background(), 3)
 	list, _ := m.MyProjects(context.Background(), project.Actor{ID: 3})
 	mine := block[homeProject]{Total: 2, Items: []homeProject{{list[0], buildChart(sampleSnapshots(), burnup), true}, {MyProject: list[1], Chart: chartData{Kind: noPlan}}}}
-	pend := []project.Pending{{Project: sampleProject(project.StatusPending), AsSubstitute: true}}
+	pend := []homeApproval{{Project: sampleProject(project.StatusPending), Kind: "start", Anchor: "p5", AsSubstitute: true},
+		{Project: sampleProject(project.StatusInProgress), Kind: "dues", Anchor: "r8", AsNamed: true}}
 	return homeData{Today: mineDay(20), Pending: newBlock(items), Projects: mine, Approvals: newBlock(pend)}
 }
 

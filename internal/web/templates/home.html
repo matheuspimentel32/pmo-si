@@ -40,9 +40,9 @@
     <h2>{{t "home.approvals"}} <span class="badge">{{.Data.Approvals.Total}}</span></h2>
     {{with .Data.Approvals.Items}}<ul class="rows">{{range .}}
       <li><div class="activity">
-        <a class="item" href="/aprovacoes#p{{.ID}}">{{.Title}}</a>
-        <span class="muted">{{t "project.owner"}}: {{.OwnerName}} · {{date .Due}}</span>
-        {{if .AsSubstitute}}<span><span class="badge">{{t "approvals.as_substitute"}}</span> {{.ApproverName}}</span>{{end}}
+        <a class="item" href="/aprovacoes#{{.Anchor}}">{{.Title}}</a>
+        <span class="muted">{{t (printf "approvals.%s" .Kind)}} · {{t "project.owner"}}: {{.OwnerName}} · {{date .Due}}</span>
+        {{if .AsNamed}}<span class="badge">{{t "request.as_named"}}</span>{{else if .AsSubstitute}}<span><span class="badge">{{t "approvals.as_substitute"}}</span> {{.ApproverName}}</span>{{end}}
       </div></li>{{end}}
     </ul>{{else}}<p class="muted">{{t "approvals.none"}}</p>{{end}}
     <a class="more" href="/aprovacoes">{{t "home.all_approvals"}}</a>
