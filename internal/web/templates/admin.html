@@ -8,7 +8,7 @@
 <section class="card">
   <h2>{{t "admin.pending"}}</h2>
   {{if .Data.Pending}}<ul class="rows">{{range .Data.Pending}}
-    <li><span>{{t (printf "admin.pending.%s" .Key)}}{{if ne .Key "secret"}}: <strong>{{.Count}}</strong>{{end}}</span><a class="button secondary" href="{{.Href}}">{{t "admin.review"}}</a></li>{{end}}
+    <li><span>{{t (printf "admin.pending.%s" .Key)}}{{if not (or (eq .Key "secret") (eq .Key "mail_secret"))}}: <strong>{{.Count}}</strong>{{end}}</span><a class="button secondary" href="{{.Href}}">{{t "admin.review"}}</a></li>{{end}}
   </ul>{{else}}<p class="muted">{{t "admin.pending.none"}}</p>{{end}}
 </section>
 {{end}}

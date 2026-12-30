@@ -65,7 +65,16 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
 		}
 		expiring = st.Expiring
 	}
-	s.render(w, r, http.StatusOK, "admin", "admin.overview", newAdminData(o, principal(r).Perms, expiring))
+	d := newAdminData(o, principal(r).Perms, expiring)
+	mailSt, err := s.mailStatus(r)
+	if err != nil {
+		s.internal(w, r, err)
+		return
+	}
+	if mailSt.Expiring && principal(r).Perms.Has(rbac.AdminParamsManage) {
+		d.add("mail_secret", 1, mailPath)
+	}
+	s.render(w, r, http.StatusOK, "admin", "admin.overview", d)
 }
 
 // newAdminData mostra cada número só a quem pode abrir a tela dele.

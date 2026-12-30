@@ -188,6 +188,7 @@ type env struct {
 	users    *memUsers
 	settings *memSettings
 	alerts   *memNotify
+	mail     *fakeMail
 	now      *time.Time
 }
 
@@ -225,14 +226,15 @@ func newEnv(t *testing.T) *env {
 	proj := &memProjects{}
 	sets := newMemSettings()
 	alerts := &memNotify{prefs: map[int64]notify.Prefs{}}
+	mails := &fakeMail{}
 	s, err := New(Deps{Provider: auth.PasswordProvider{A: a}, Auth: a, Users: users, Sessions: sess,
-		Perms: users, Audit: au, Identity: ident, Projects: proj, Settings: sets, Overview: memOverview{}, Notify: alerts, Now: clock})
+		Perms: users, Audit: au, Identity: ident, Projects: proj, Settings: sets, Overview: memOverview{}, Notify: alerts, Mail: mails, Now: clock})
 	if err != nil {
 		t.Fatal(err)
 	}
 	srv := httptest.NewTLSServer(s) // HTTPS para os cookies Secure/__Host-
 	t.Cleanup(srv.Close)
-	return &env{srv: srv, sessions: sess, audit: au, ident: ident, proj: proj, users: users, settings: sets, alerts: alerts, now: &now}
+	return &env{srv: srv, sessions: sess, audit: au, ident: ident, proj: proj, users: users, settings: sets, alerts: alerts, mail: mails, now: &now}
 }
 
 func (e *env) client(t *testing.T) *http.Client {
@@ -596,7 +598,7 @@ func TestEveryTemplateRendersInBothLanguages(t *testing.T) {
 			Notice: &notice{"ok", "project.ok.submitted"}, Plan: samplePlanView()},
 		"project_list": projectListData{Items: healthRows([]project.Project{sampleProject(project.StatusInProgress), sampleProject(project.StatusPaused)},
 			nil, ""), Statuses: project.ListStatuses, Healths: project.HealthLevels},
-		"dashboard": sampleDashboard(), "dependencies": sampleDeps(), "blocked": sampleBlocked(), "alerts": alertsData{Approver: true, Messages: sampleMessages()}, "outbox": sampleMessages(), "admin_templates": templatesData{Items: sampleTemplates(), Failed: sampleTemplates()[1]}, "events": sampleEvents(), "siem_queue": siemData{Categories: settings.SIEMCategories, Queue: []settings.SIEMMessage{{Payload: "<b>"}}},
+		"dashboard": sampleDashboard(), "dependencies": sampleDeps(), "blocked": sampleBlocked(), "alerts": alertsData{Approver: true, Messages: sampleMessages()}, "outbox": outboxData{Messages: sampleMessages(), MailOn: true}, "admin_mail": sampleMailConfig(), "admin_templates": templatesData{Items: sampleTemplates(), Failed: sampleTemplates()[1]}, "events": sampleEvents(), "siem_queue": siemData{Categories: settings.SIEMCategories, Queue: []settings.SIEMMessage{{Payload: "<b>"}}},
 		"admin_params":      paramsData{Notice: &notice{"error", "params.err.invalid"}, Section: healthParamsPath},
 		"project_access":    sampleAccessData(),
 		"project_duplicate": duplicateData{Notice: &notice{"error", "duplicate.err.owner"}, Project: project.Project{ID: 5, Title: "T", Restricted: true}, Owners: samplePeople(), Approvers: samplePeople(), Errors: project.FieldErrors{"title": "project.err.title", "owner_id": "project.err.owner", "approver_id": "project.err.approver", "due": "project.err.due"}},
@@ -634,7 +636,7 @@ func TestEveryTemplateRendersInBothLanguages(t *testing.T) {
 			if w.Code != 200 || !strings.Contains(body, `rel="icon"`) {
 				t.Fatalf("%s/%s não renderizou", lang, name)
 			}
-			if regexp.MustCompile(`>(mfa|menu|login|password|bg|sso|home|me|admin|error|role|construction|identity|project|approvals|status|history|subst|plan|stage|activity|mine|list|health|dash|report|params|chart|deps|notify|template|reference|events|siem|teams|ssocfg|details|risk|comments|evidence|antivirus|export|import|access|request|approver|owner)\.[a-z_.]+<`).MatchString(body) {
+			if regexp.MustCompile(`>(mfa|menu|login|password|bg|sso|home|me|admin|error|role|construction|identity|project|approvals|status|history|subst|plan|stage|activity|mine|list|health|dash|report|params|chart|deps|notify|template|reference|events|siem|teams|ssocfg|mailcfg|details|risk|comments|evidence|antivirus|export|import|access|request|approver|owner)\.[a-z_.]+<`).MatchString(body) {
 				t.Fatalf("%s/%s mostra chave sem tradução", lang, name)
 			}
 		}

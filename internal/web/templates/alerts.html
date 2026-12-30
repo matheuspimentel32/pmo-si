@@ -1,7 +1,7 @@
 {{define "content"}}{{$p := .Data.Prefs}}
 <h1>{{t "notify.mine"}}</h1>
 {{with .Data.Notice}}<div class="alert {{.Class}}" role="status">{{t .Key}}</div>{{end}}
-<p class="alert warn">{{t "notify.simulated"}}</p>
+<p class="alert {{if .Data.MailOn}}ok{{else}}warn{{end}}">{{if .Data.MailOn}}{{t "notify.mail_on"}}{{else}}{{t "notify.simulated"}}{{end}}</p>
 <section class="card form">
   <h2>{{t "notify.prefs"}}</h2>
   <form method="post" action="/alertas">

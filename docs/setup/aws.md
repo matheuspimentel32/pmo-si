@@ -12,7 +12,7 @@ Ensaiado em 2026-12-30 em modo produção, com banco vazio, na máquina de desen
 | **ClamAV** | Dependência obrigatória para aceitar arquivo de evidência. Fica no **mesmo servidor** (`clamav.md`). Reserve 2 GB de memória livre e saída para `database.clamav.net` |
 | PostgreSQL | Banco, usuários e schema: `postgres-local.md`, seção 3. No RDS, ligue a criptografia em repouso ao criar a instância: depois não dá para só ligar |
 | Certificado do banco | Baixe o pacote de certificados do RDS na documentação da AWS e aponte `sslrootcert` para ele. O endereço na URL é o do RDS, sem apelido, porque o nome é conferido |
-| `PMO_SECRETS_DIR` | Pasta em disco **persistente**. Guarda a chave do MFA e o segredo da Microsoft. Em contêiner sem volume, ela some a cada troca e o sistema não sobe |
+| `PMO_SECRETS_DIR` | Pasta em disco **persistente**. Guarda a chave do MFA e os segredos do login e do e-mail. Em contêiner sem volume, ela some a cada troca e o sistema não sobe |
 | Relógio | Sincronizado: o código do MFA depende da hora |
 
 ## 2. Configuração
@@ -76,4 +76,4 @@ WantedBy=multi-user.target
 
 - Backup: snapshot do RDS e teste de restauração (`instalacao-restauracao.md`). Depois de restaurar, rode sempre o `install`.
 - Versão nova: faça o backup, pare o serviço, troque o arquivo, rode `pmo-si migrate up` e suba de novo. Não rode o `install` numa atualização: ele encerra as sessões e volta a senha da root para a inicial.
-- E-mail, Teams e SIEM: nesta versão os alertas aparecem só na tela. O envio ainda não foi desenvolvido.
+- E-mail: `email.md`. O servidor precisa de saída HTTPS para a Microsoft. Teams e SIEM ainda são simulados.

@@ -6,7 +6,7 @@ Nenhum valor secreto fica no repositório. Crie o seu `.env` fora do controle de
 | --- | --- | --- | --- |
 | `PMO_ENV` | sim | `test` ou `production` | Login simulado, `seed` e `migrate down` só funcionam com `test` |
 | `PMO_AUTH_MODE` | para `serve` | `simulated` ou `oidc` | `oidc` é o modo de produção, com ou sem o login da Microsoft ligado (tela **Administração > Login da Microsoft**). Com `simulated` fora de `test`, o servidor recusa subir |
-| `PMO_SECRETS_DIR` | para `install` e `serve` | `/home/matheus/.config/pmo-si/secrets` | Pasta do identificador da instalação, do client secret e da chave do MFA (`mfa-key`), fora do repositório e com `chmod 700`. O servidor recusa subir se outros usuários puderem ler |
+| `PMO_SECRETS_DIR` | para `install` e `serve` | `/home/matheus/.config/pmo-si/secrets` | Pasta do identificador da instalação, dos client secrets (login e e-mail) e da chave do MFA (`mfa-key`), fora do repositório e com `chmod 700`. O servidor recusa subir se outros usuários puderem ler |
 | `PMO_LISTEN_ADDR` | não | `127.0.0.1:8080` (padrão) | Endereço do servidor HTTP |
 | `PMO_TRUSTED_PROXIES` | só atrás de proxy | `10.0.0.5/32,10.0.0.6/32` | Endereços dos proxies na frente do servidor. Só deles o `X-Forwarded-For` é aceito para gravar o IP de origem na trilha de auditoria. Sem ela, atrás de um proxy, a trilha mostra o IP do proxy |
 | `PMO_CLAMAV_ADDR` | para aceitar arquivo de evidência | `/run/clamav/clamd.ctl` ou `127.0.0.1:3310` | Endereço do antivírus (`clamd`), só neste computador. Sem ela, o servidor sobe e recusa todo arquivo de evidência. Instalação: `docs/setup/clamav.md` |
@@ -40,6 +40,10 @@ A conta root (`root@pmo-si.invalid`) não tem MFA. Depois do `install`, a senha 
 3. Em **Administração > Login da Microsoft**, preencha os dados, salve, teste com essa pessoa e ligue. A tela traz os passos do Entra ID.
 
 O client secret fica só na pasta acima, fora do banco e do backup. Depois de restaurar em outro servidor, cole o segredo de novo. O proxy não deve gravar nos logs a parte da URL depois do `?` em `/sso/microsoft/`.
+
+## Envio de e-mail (F15)
+
+Não tem variável de ambiente: configure em **Administração > Envio de e-mail**. Passo a passo: `docs/setup/email.md`.
 
 ## Usuários locais, para empresa sem SSO (F9)
 

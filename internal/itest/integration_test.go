@@ -257,6 +257,7 @@ func TestIntegration(t *testing.T) {
 	t.Run("dossiê (14.4)", func(t *testing.T) { dossierFlow(t, p, users, creds) })
 	t.Run("antivírus (14.5)", func(t *testing.T) { antivirusFlow(t, p, users, creds) })
 	t.Run("conta bloqueada (12.3)", func(t *testing.T) { unlockFlow(t, p, users, creds) })
+	t.Run("envio de e-mail (F15)", func(t *testing.T) { mailFlow(t, p, users) })
 }
 
 // identityFlow cobre o plano F1.1b §6: mudança e evento juntos, regras P1, P3, P4 e o aviso da D4.

@@ -94,6 +94,15 @@ Uma página. Baseada nas funções Map, Measure e Manage do NIST AI RMF e na ava
 | ZIP feito para esgotar memória ou disco | Média | Médio | Limites de arquivos, níveis e tamanho aberto de verdade; 30 s; duas verificações por vez |
 | Dossiê em PDF circula fora do sistema | Média | Médio | Só para quem vê o projeto; cada geração fica na trilha; rodapé com quem gerou e quando |
 
+## 5.6 Envio de e-mail (F15, 2026-12-30)
+| Risco | Prob. | Impacto | Controle |
+| --- | --- | --- | --- |
+| Segredo vazado permite enviar por qualquer caixa da empresa (`Mail.Send`) | Baixa | Alto | Arquivo `600` fora do banco, do backup, do log e das telas; aplicativo próprio; limitar a uma caixa no Exchange (`docs/setup/email.md`), por conta de cada empresa |
+| Título de projeto sai do sistema por e-mail | Média | Médio | Só para quem pode ver o projeto na hora do envio; nunca no assunto; cada pessoa escolhe os seus alertas |
+| Administrador troca o remetente ou o aplicativo para desviar mensagens | Baixa | Médio | Senha de novo, evento na trilha e desligamento até novo teste, garantido pelo banco |
+| Segredo vencido para o envio sem ninguém notar | Média | Médio | Aviso 30 dias antes; motivo da falha em Alertas gerados; os alertas continuam na tela |
+| E-mail repetido se o servidor cair no meio do envio | Baixa | Baixo | Aceito (S8): melhor repetir do que perder |
+
 ## 6. Decisões sobre as lacunas em aberto
 | Tema | Decisão | Motivo |
 | --- | --- | --- |

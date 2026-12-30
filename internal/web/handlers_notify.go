@@ -10,7 +10,7 @@ import (
 	"pmo-si/internal/rbac"
 )
 
-// Alertas em modo simulação (funcionalidades 2.3 e 3.2): caixa de saída, meus alertas e preferências.
+// Alertas (funcionalidades 2.3, 3.2 e F15): caixa de saída, meus alertas e preferências.
 
 // Notify é o que as telas de alerta precisam.
 type Notify interface {
@@ -46,6 +46,12 @@ type alertsData struct {
 	Prefs    notify.Prefs
 	Messages []notify.Message
 	Approver bool
+	MailOn   bool // os e-mails saem de verdade
+}
+
+type outboxData struct {
+	Messages []notify.Message
+	MailOn   bool
 }
 
 func (s *Server) notifyRoutes() {
@@ -68,6 +74,12 @@ func (s *Server) myAlerts(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, r, err)
 		return
 	}
+	st, err := s.mailStatus(r)
+	if err != nil {
+		s.internal(w, r, err)
+		return
+	}
+	d.MailOn = st.Active()
 	s.render(w, r, http.StatusOK, "alerts", "notify.mine", d)
 }
 
@@ -92,5 +104,10 @@ func (s *Server) outboxList(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, r, err)
 		return
 	}
-	s.render(w, r, http.StatusOK, "outbox", "notify.outbox", ms)
+	st, err := s.mailStatus(r)
+	if err != nil {
+		s.internal(w, r, err)
+		return
+	}
+	s.render(w, r, http.StatusOK, "outbox", "notify.outbox", outboxData{ms, st.Active()})
 }

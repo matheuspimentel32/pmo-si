@@ -63,7 +63,8 @@ type Deps struct {
 	Identity  Identity                    // edição de usuários e grupos (1.1b); nil desliga as telas
 	Proxies   []netip.Prefix              // proxies confiáveis, para o IP de origem na trilha (8.2)
 	Projects  Projects                    // cadastro e aprovação (1.2); nil deixa as abas "em construção"
-	Notify    Notify                      // alertas simulados (2.3); nil desliga as telas
+	Notify    Notify                      // alertas (2.3); nil desliga as telas
+	Mail      Mail                        // envio de e-mail (F15); nil desliga a tela
 	Overview  Overview                    // indicadores da Administração (8.1); nil = zeros
 	Antivirus Antivirus                   // situação do ClamAV (14.5); nil = não configurado
 	Settings  Settings                    // parâmetros do sistema (2.1); nil desliga a tela
@@ -134,6 +135,7 @@ func (s *Server) routes() {
 	s.projectRoutes()
 	s.paramsRoutes()
 	s.notifyRoutes()
+	s.mailRoutes()
 
 	s.mux.Handle("GET /meus-itens", s.authed(http.HandlerFunc(s.myItems)))
 

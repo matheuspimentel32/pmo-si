@@ -20,6 +20,7 @@ import (
 	"pmo-si/internal/db"
 	"pmo-si/internal/identity"
 	"pmo-si/internal/install"
+	"pmo-si/internal/mail"
 	"pmo-si/internal/mfa"
 	"pmo-si/internal/notify"
 	"pmo-si/internal/overview"
@@ -109,7 +110,12 @@ func serve(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	params := settings.Store{Pool: pool, Logger: logger}
 	a := &auth.Authenticator{Users: users, Audit: rec, Box: box, LocalOnly: oidcMode, LocalLogin: params.LocalLogin}
 	alerts := notify.Store{Pool: pool, Projects: projects}
-	deps := web.Deps{Provider: auth.PasswordProvider{A: a}, Auth: a, Users: users,
+	render, err := web.NewMailRenderer()
+	if err != nil {
+		return err
+	}
+	mails := mail.New(params, alerts, render, cfg.SecretsDir, cfg.Env == config.EnvTest, logger)
+	deps := web.Deps{Mail: mails, Provider: auth.PasswordProvider{A: a}, Auth: a, Users: users,
 		Sessions: sessions, Perms: rbac.Resolver{Pool: pool}, Audit: rec, Logger: logger,
 		Identity: identity.Store{Pool: pool, Logger: logger},
 		Projects: projects, Notify: alerts, Settings: params, Overview: overview.Store{Pool: pool}, Ping: pool.Ping}
@@ -135,6 +141,7 @@ func serve(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	go every(ctx, logger, "snapshots", time.Hour, projects.TakeSnapshots)
 	go every(ctx, logger, "alerts", 5*time.Minute, alerts.Scan)
 	go every(ctx, logger, "evidence_scan", 10*time.Minute, projects.SweepEvidence)
+	go every(ctx, logger, "mail", time.Minute, mails.Deliver)
 	go every(ctx, logger, "siem", time.Minute, params.QueueSIEM)
 	srv := &http.Server{Addr: cfg.ListenAddr, Handler: h, ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout: 30 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 120 * time.Second}

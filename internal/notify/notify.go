@@ -1,7 +1,7 @@
 // Package notify gera os alertas por e-mail e do canal do Teams (funcionalidades 2.3 e 3.2).
 //
-// Nada é enviado: cada alerta vira uma linha na caixa de saída (pmo.outbox). O envio real entra no
-// Gate 5, lendo essa tabela. A varredura olha o estado do banco e a chave de repetição (dedupe_key)
+// Cada alerta vira uma linha na caixa de saída (pmo.outbox). O e-mail sai dela, se estiver ligado
+// (delivery.go e internal/mail); o canal do Teams continua em simulação. A varredura olha o estado do banco e a chave de repetição (dedupe_key)
 // impede o mesmo alerta duas vezes, mesmo com o servidor reiniciado ou duas cópias rodando.
 package notify
 
@@ -49,6 +49,8 @@ type Message struct {
 	Lang      string
 	Items     []Item
 	At        time.Time
+	// Situação do e-mail (F15), só na leitura: final das chaves notify.delivery.* e notify.reason.*.
+	Delivery, Reason string
 }
 
 // Prefs são as escolhas da pessoa.
@@ -315,15 +317,18 @@ func (s Store) team(ctx context.Context, today time.Time) error {
 // Messages lista as mensagens mais recentes; userID 0 = todas (tela da Administração). viewer é quem
 // está lendo: título de projeto que ele não pode abrir não aparece (planos F7.5 e F8).
 func (s Store) Messages(ctx context.Context, viewer project.Actor, userID int64, limit int) ([]Message, error) {
-	rows, err := s.Pool.Query(ctx, `SELECT o.id, o.channel, coalesce(u.display_name, ''), o.kind, o.lang, o.items, o.created_at
-		FROM pmo.outbox o LEFT JOIN pmo.users u ON u.id = o.user_id
+	rows, err := s.Pool.Query(ctx, `SELECT o.id, o.channel, coalesce(u.display_name, ''), o.kind, o.lang, o.items, o.created_at,
+		CASE WHEN o.channel <> 'email' THEN '' WHEN d.status IN ('sent', 'failed', 'skipped') THEN d.status
+		     WHEN NOT ms.enabled OR o.id <= ms.after_id THEN 'screen_only' WHEN d.status = 'retry' THEN 'retry' ELSE 'waiting' END, coalesce(d.reason, '')
+		FROM pmo.outbox o CROSS JOIN pmo.mail_settings ms LEFT JOIN pmo.users u ON u.id = o.user_id
+		LEFT JOIN pmo.mail_deliveries d ON d.outbox_id = o.id
 		WHERE $1::bigint = 0 OR o.user_id = $1 ORDER BY o.id DESC LIMIT $2`, userID, limit)
 	if err != nil {
 		return nil, err
 	}
 	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Message, error) {
 		var m Message
-		err := row.Scan(&m.ID, &m.Channel, &m.Recipient, &m.Kind, &m.Lang, &m.Items, &m.At)
+		err := row.Scan(&m.ID, &m.Channel, &m.Recipient, &m.Kind, &m.Lang, &m.Items, &m.At, &m.Delivery, &m.Reason)
 		return m, err
 	})
 	if err != nil {

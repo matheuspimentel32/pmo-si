@@ -19,7 +19,7 @@ var templateFS embed.FS
 var pages = []string{"login", "sso_callback", "admin_sso", "reauth", "password", "mfa_code", "mfa_enroll", "admin_user_password", "home", "construction", "me", "admin", "error",
 	"admin_users", "admin_user_form", "admin_groups", "admin_group_form", "admin_identity_config",
 	"project_form", "project_view", "project_access", "project_approver", "project_duplicate", "project_edit", "project_export", "project_import", "approvals", "admin_substitutes", "project_list",
-	"stage_form", "activity_form", "my_items", "dashboard", "admin_params", "dependencies", "blocked", "alerts", "outbox", "admin_templates", "events", "siem_queue", "admin_roles", "admin_retention", "admin_antivirus", "admin_sso_off"}
+	"stage_form", "activity_form", "my_items", "dashboard", "admin_params", "dependencies", "blocked", "alerts", "outbox", "admin_templates", "events", "siem_queue", "admin_roles", "admin_retention", "admin_antivirus", "admin_sso_off", "admin_mail"}
 
 // MenuItem é uma aba do menu lateral. Perm vazio = qualquer pessoa logada.
 type MenuItem struct {
@@ -69,6 +69,7 @@ var adminMenu = []MenuGroup{
 		{Href: healthParamsPath, Key: "params.health", Perm: rbac.AdminParamsManage}}},
 	{Key: "admin.group.notifications", Items: []MenuItem{
 		{Href: "/admin/alertas", Key: "notify.outbox", Perm: rbac.AdminParamsManage},
+		{Href: mailPath, Key: "mailcfg.title", Perm: rbac.AdminParamsManage},
 		{Href: teamsParamsPath, Key: "teams.title", Perm: rbac.AdminParamsManage}}},
 }
 

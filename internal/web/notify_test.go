@@ -36,6 +36,10 @@ func (m *memNotify) SetPrefs(_ context.Context, id int64, p notify.Prefs) error 
 	return nil
 }
 
+// deliverySamples são as situações do envio por e-mail (F15), com um motivo de cada.
+var deliverySamples = [][2]string{{"failed", "rejected"}, {"retry", "unavailable"}, {"retry", "credentials"}, {"retry", "permission"}, {"retry", "sender"},
+	{"retry", "throttled"}, {"skipped", "inactive"}, {"sent", ""}, {"waiting", ""}, {"screen_only", ""}}
+
 // sampleMessages usa todos os tipos e eventos: o teste de tradução confere cada um nos dois idiomas.
 func sampleMessages() []notify.Message {
 	var out []notify.Message
@@ -49,6 +53,7 @@ func sampleMessages() []notify.Message {
 			for _, ev := range events {
 				m.Items = append(m.Items, notify.Item{Event: ev, ProjectID: 5, ActivityID: 21, Project: "Proj <i>", Activity: "Ativ"}, notify.Item{Event: ev, Count: 2})
 			}
+			m.Delivery, m.Reason = deliverySamples[len(out)%len(deliverySamples)][0], deliverySamples[len(out)%len(deliverySamples)][1]
 			out = append(out, m)
 		}
 	}

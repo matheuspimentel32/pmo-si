@@ -19,6 +19,7 @@ Não reabrir sem pedido dele.
 - [ ] ClamAV no mesmo servidor do PMO SI (`docs/setup/clamav.md`)
 - [ ] Trocar a senha inicial da root **antes** de liberar o servidor na rede
 - [ ] Testar o login da Microsoft no tenant da empresa (o código nunca rodou num tenant real) ou o cadastro do autenticador com um celular real
+- [ ] Configurar o e-mail (`docs/setup/email.md`), testar no tenant da empresa e limitar o aplicativo a uma caixa
 - [ ] Backup na AWS e teste de restauração
 - [ ] Balanceador apontado para `/health` e aviso à equipe quando falhar
 - [ ] Limite de tentativas de login por origem no WAF ou proxy
@@ -27,7 +28,7 @@ Não reabrir sem pedido dele.
 
 ## Falta desenvolver
 
-- [ ] Envio real de e-mail, com configuração na Administração. Hoje os alertas só aparecem na tela e o banco não aceita outro estado além de "simulado": pede plano (G1) e migração (G3). Teams e SIEM estão na mesma situação
+- [ ] Envio real para o Teams e o SIEM: hoje são simulados. O e-mail foi desenvolvido na F15
 
 ## GitHub
 
