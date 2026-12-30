@@ -219,11 +219,12 @@ strong.button.secondary { background: #e8f0f9; }
 code { overflow-wrap: anywhere; }
 .payload { flex: 1 1 20rem; min-width: 0; font-size: .85rem; }
 
-/* Conta de emergência no login (5.1) */
-.emergency { margin-top: 1.25rem; border-top: 1px solid var(--borda); }
-.emergency > summary { display: flex; align-items: center; gap: .5rem; min-height: var(--toque); color: #5a6573; cursor: pointer; }
-.emergency > summary::before { content: "▸"; }
-.emergency[open] > summary::before { content: "▾"; }
+/* Login: título, cartão com os campos, "ou" e Microsoft (F13) */
+.login h1 { margin-bottom: .75rem; }
+.login .card { margin-bottom: .75rem; }
+.login button { width: 100%; }
+.or { display: flex; align-items: center; gap: .75rem; margin: 1rem 0; color: #5a6573; }
+.or::before, .or::after { content: ""; flex: 1; border-top: 1px solid var(--borda); }
 
 /* Fase 6: edição, detalhes, evidência, exportação e importação */
 .title-bar { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .5rem 1rem; }

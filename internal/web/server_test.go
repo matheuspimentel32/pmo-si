@@ -461,13 +461,7 @@ func TestSSOMicrosoftNotConfigured(t *testing.T) {
 	e := newEnv(t)
 	c := e.client(t)
 	_, body := get(t, c, e.srv.URL+"/login")
-	// Sem o login da Microsoft ligado, o botão só levaria a um aviso de erro (F11, 11.11).
-	if strings.Contains(body, "/sso/microsoft") || strings.Contains(body, "Entrar com a Microsoft") || strings.Contains(body, `class="divider"`) {
-		t.Fatal("botão da Microsoft sem função na tela de login")
-	}
-	if !strings.Contains(body, `name="password"`) {
-		t.Fatal("login por e-mail e senha deveria continuar")
-	}
+	wantLoginLayout(t, body)
 	resp, err := c.Get(e.srv.URL + "/sso/microsoft")
 	if err != nil {
 		t.Fatal(err)
@@ -477,8 +471,26 @@ func TestSSOMicrosoftNotConfigured(t *testing.T) {
 		t.Fatal("SSO não configurado deveria voltar ao login com evento")
 	}
 	_, page := get(t, c, e.srv.URL+"/login?m=sso")
-	if !strings.Contains(page, "SSO não está configurado") {
-		t.Fatal("aviso de SSO não configurado ausente")
+	wantAll(t, page, "O login da Microsoft não está configurado neste ambiente. Use usuário e senha.")
+	wantLoginLayout(t, page)
+}
+
+// wantLoginLayout confere o formato da F13: usuário, senha, Entrar, "ou" e Microsoft, nesta ordem e sempre à vista.
+func wantLoginLayout(t *testing.T, body string) {
+	t.Helper()
+	pos := 0
+	for _, part := range []string{"<h1>Entrar</h1>", `<div class="card">`, "Usuário<input", `name="email"`, `name="password"`, `<button type="submit">Entrar`,
+		`<p class="or"><span>ou</span>`, `href="/sso/microsoft"`, "Entrar com a Microsoft"} {
+		i := strings.Index(body[pos:], part)
+		if i < 0 {
+			t.Fatalf("login sem %q, ou fora de ordem", part)
+		}
+		pos += i
+	}
+	for _, out := range []string{"<details", "Ambiente de teste", "só da conta de emergência"} { // retirados pelo dono (F13)
+		if strings.Contains(body, out) {
+			t.Errorf("login com %q", out)
+		}
 	}
 }
 
@@ -600,7 +612,7 @@ func TestEveryTemplateRendersInBothLanguages(t *testing.T) {
 		data any
 	}
 	samples := []sample{ // variações do usuário local (F9)
-		{"login", loginData{SSO: true, Local: true}}, {"login", loginData{SSO: true, SSOActive: true, Emergency: true}},
+		{"login", loginData{Incomplete: true}},
 		{"reauth", reauthData{Code: true}}, {"password", passwordData{Current: true, Local: true}}, {"me", meData{SSO: true}},
 		{"admin_user_form", userFormData{New: true, SSO: true, User: identity.User{Active: true, Local: true}}},
 		{"admin_user_form", userFormData{SSO: true, SSOOn: true, User: sampleUsers()[2], Errors: identity.FieldErrors{"subject": "identity.err.subject"}}},

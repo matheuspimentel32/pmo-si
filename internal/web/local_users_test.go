@@ -143,7 +143,8 @@ func TestLocalUserFullAccess(t *testing.T) {
 	e, _ := addLocal(t)
 	c := e.client(t)
 	_, page := get(t, c, e.srv.URL+"/login")
-	if strings.Contains(page, "Conta de emergência") {
+	wantLoginLayout(t, page)
+	if strings.Contains(page, "conta de emergência") {
 		t.Fatal("com o SSO desligado, o login é o formulário comum")
 	}
 	secret := finishAccess(t, e, c)

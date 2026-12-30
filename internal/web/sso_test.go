@@ -216,12 +216,10 @@ func TestSSOPasswordOnlyForRoot(t *testing.T) {
 	e, _ := newSSOEnv(t)
 	c := e.client(t)
 	_, body := get(t, c, e.srv.URL+"/login")
-	if !strings.Contains(body, "<details") || !strings.Contains(body, "Conta de emergência") {
-		t.Fatal("bloco da conta de emergência ausente")
-	}
+	wantLoginLayout(t, body)
 	form := url.Values{"csrf": {csrfFrom(t, body)}, "email": {"carla.nunes@example.com"}, "password": {testPW}}
 	resp, page := post(t, c, e.srv.URL+"/login", form)
-	if resp.StatusCode != http.StatusUnauthorized || !strings.Contains(page, "Usuário ou senha inválidos.") || !strings.Contains(page, " open>") {
+	if resp.StatusCode != http.StatusUnauthorized || !strings.Contains(page, "Usuário ou senha inválidos.") {
 		t.Fatalf("senha de não root aceita: %d", resp.StatusCode)
 	}
 	tok := e.login(t, c, auth.BreakGlassEmail)
@@ -316,13 +314,28 @@ func TestSSOFirstAccess(t *testing.T) {
 	f.st = sso.Status{}
 	c := e.client(t)
 	_, page := get(t, c, e.srv.URL+"/login")
-	if strings.Contains(page, `href="/sso/microsoft"`) || strings.Contains(page, "<details") || !strings.Contains(page, `name="password"`) {
-		t.Fatal("sem SSO ligado, a tela deveria mostrar só o login por senha")
+	wantLoginLayout(t, page)
+	if strings.Contains(page, "conta de emergência") {
+		t.Fatal("sem SSO ligado, a senha vale para todos")
+	}
+	f.urlErr = &oidc.Error{Reason: sso.ReasonOff}
+	if loc := location(t, c, e.srv.URL+"/sso/microsoft"); loc != "/login?m=sso_off" {
+		t.Fatalf("Microsoft desligada: %q", loc)
+	}
+	_, page = get(t, c, e.srv.URL+"/login?m=sso_off")
+	wantAll(t, page, "O login da Microsoft está desligado. Use usuário e senha.")
+	f.urlErr = nil
+	if n := loginNotices["sso_off"]; n.Key != "sso.off" {
+		t.Fatal("a confirmação de identidade usa o aviso original")
 	}
 	f.st.Enabled = true // ligado, mas sem o client secret (banco restaurado): só a conta de emergência
-	if _, page = get(t, c, e.srv.URL+"/login"); strings.Contains(page, `href="/sso/microsoft"`) || !strings.Contains(page, " open>") {
-		t.Fatal("SSO incompleto deveria mostrar a conta de emergência aberta")
+	if _, page = get(t, c, e.srv.URL+"/login"); !strings.Contains(page, "Entre com a conta de emergência para corrigi-lo") {
+		t.Fatal("SSO incompleto deveria pedir a conta de emergência")
 	}
+	if _, off := get(t, c, e.srv.URL+"/login?m=sso_off"); strings.Contains(off, "Use usuário e senha") {
+		t.Fatal("com o SSO incompleto, a senha não vale para todos")
+	}
+	wantLoginLayout(t, page)
 	f.st.Enabled = false
 	rootReady(t, e, c)
 	if code, page := get(t, c, e.srv.URL+ssoConfigPath); code != http.StatusOK || strings.Contains(page, "/testar") {

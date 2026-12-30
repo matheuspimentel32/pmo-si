@@ -1,25 +1,17 @@
-{{define "password_form"}}<form method="post" action="/login">
-    <input type="hidden" name="csrf" value="{{.CSRF}}">
-    <label class="field">{{t "login.email"}}<input type="email" name="email" autocomplete="username" required maxlength="254" value="{{.Data.Email}}"></label>
-    <label class="field">{{t "login.password"}}<input type="password" name="password" autocomplete="current-password" required maxlength="1024"></label>
-    <button type="submit">{{t "login.submit"}}</button>
-  </form>{{end}}
 {{define "content"}}
-<section class="card auth">
+<section class="auth login">
   <h1>{{t "login.title"}}</h1>
-  {{if not .Data.SSO}}<p class="muted">{{t "login.subtitle"}}</p>{{end}}
-  {{with .Data.Notice}}<div class="alert {{.Class}}" role="status">{{t .Key}}</div>{{end}}
-  {{if .Data.SSOActive}}<a class="sso-ms" href="/sso/microsoft"><img src="/static/microsoft.svg" alt="" width="21" height="21"><span>{{t "sso.microsoft"}}</span></a>{{else if .Data.Local}}<p>{{t "login.local"}}</p>{{else if .Data.SSO}}<p>{{t "sso.first"}}</p>{{end}}
-  {{if .Data.Local}}
-  {{template "password_form" .}}
-  {{else if .Data.SSO}}
-  <details class="emergency"{{if .Data.Emergency}} open{{end}}>
-    <summary>{{t "login.emergency"}}</summary>
-    <p class="muted">{{t "login.emergency.hint"}}</p>
-    {{template "password_form" .}}
-  </details>
-  {{else}}
-  {{template "password_form" .}}
-  {{end}}
+  <div class="card">
+    {{with .Data.Notice}}<div class="alert {{.Class}}" role="status">{{t .Key}}</div>{{end}}
+    {{if .Data.Incomplete}}<p>{{t "sso.first"}}</p>{{end}}
+    <form method="post" action="/login">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <label class="field">{{t "login.user"}}<input type="email" name="email" autocomplete="username" required maxlength="254" value="{{.Data.Email}}"></label>
+      <label class="field">{{t "login.password"}}<input type="password" name="password" autocomplete="current-password" required maxlength="1024"></label>
+      <button type="submit">{{t "login.submit"}}</button>
+    </form>
+    <p class="or"><span>{{t "login.or"}}</span></p>
+    <a class="sso-ms" href="/sso/microsoft"><img src="/static/microsoft.svg" alt="" width="21" height="21"><span>{{t "sso.microsoft"}}</span></a>
+  </div>
 </section>
 {{end}}

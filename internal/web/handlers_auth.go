@@ -11,12 +11,9 @@ import (
 type notice struct{ Class, Key string }
 
 type loginData struct {
-	Notice    *notice
-	Email     string
-	SSO       bool // modo Entra ID: e-mail e senha só para a conta de emergência
-	SSOActive bool // login da Microsoft configurado e ligado
-	Local     bool // SSO desligado: os usuários locais entram com e-mail e senha (F9)
-	Emergency bool // abre o bloco da conta de emergência
+	Notice     *notice
+	Email      string
+	Incomplete bool // Microsoft ligada, mas sem algum dado: só a conta de emergência entra e corrige
 }
 
 type reauthData struct {
@@ -87,7 +84,7 @@ func (s *Server) loginForm(w http.ResponseWriter, r *http.Request) {
 	s.renderLogin(w, r, http.StatusOK, d)
 }
 
-// renderLogin completa a tela com a situação do SSO. Desligado, entram o root e os usuários locais.
+// renderLogin mostra sempre o mesmo formato (F13); quem pode entrar com senha é decidido no servidor.
 func (s *Server) renderLogin(w http.ResponseWriter, r *http.Request, status int, d loginData) {
 	if s.d.SSO != nil {
 		st, err := s.d.SSO.Status(r.Context())
@@ -95,8 +92,10 @@ func (s *Server) renderLogin(w http.ResponseWriter, r *http.Request, status int,
 			s.internal(w, r, err)
 			return
 		}
-		d.SSO, d.SSOActive, d.Local = true, st.Active(), !st.Enabled
-		d.Emergency = d.Emergency || !d.SSOActive
+		d.Incomplete = st.Enabled && !st.Active()
+		if !st.Enabled && d.Notice != nil && d.Notice.Key == "sso.off" { // desligada: a senha vale para todos
+			d.Notice.Key = "login.sso_off"
+		}
 	}
 	s.renderAnon(w, r, status, "login", "login.title", d)
 }
@@ -109,7 +108,7 @@ func (s *Server) loginSubmit(w http.ResponseWriter, r *http.Request) {
 	email := r.PostFormValue("email")
 	user, err := s.authenticate(r, email, r.PostFormValue("password"))
 	if errors.Is(err, auth.ErrInvalidCredentials) {
-		d := loginData{Notice: &notice{"error", "login.error"}, Emergency: true}
+		d := loginData{Notice: &notice{"error", "login.error"}}
 		if len(email) <= 254 {
 			d.Email = email
 		}

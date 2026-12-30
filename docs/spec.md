@@ -215,7 +215,7 @@ Plano: F11, aprovado em 2026-12-29, com D1 a D4 = A (**muda as §§4 a 7** e a d
 - A trilha mostra o resultado real de cada ação do root. A visão geral conta também as ações recusadas.
 - Duas etapas ativas do mesmo projeto não têm o mesmo nome.
 - Filtro inválido nas listas é avisado, sem listar nada. Formulário com erro mostra no topo a lista dos campos, com link.
-- As telas de alertas seguem o idioma de quem lê e informam o idioma do envio. O botão da Microsoft só aparece quando esse login está ligado.
+- As telas de alertas seguem o idioma de quem lê e informam o idioma do envio. O botão da Microsoft só aparece quando esse login está ligado (**desfeito pela F13**).
 
 ## Adendo do dono: correções do segundo relatório de testes (2026-12-29)
 Plano: F12, aprovado em 2026-12-29, com D1 e D2 = A.
@@ -223,3 +223,9 @@ Plano: F12, aprovado em 2026-12-29, com D1 e D2 = A.
 - A página da conta root é só de consulta.
 - A conta bloqueada por tentativas erradas aparece como bloqueada, com o prazo. Outro administrador pode desbloqueá-la antes, com a senha dele de novo e registro na trilha. Não vale para a própria conta nem para o root.
 - Dois aprovadores podem ser substitutos um do outro.
+
+## Adendo do dono: formato da tela de login (2026-12-30)
+Plano: F13, aprovado em 2026-12-30, com D1 = A e uma mudança posterior do dono.
+- A tela tem sempre o mesmo formato: título acima do cartão, Usuário, Senha, Entrar, "ou" e Entrar com a Microsoft. O campo Usuário recebe o e-mail.
+- O botão da Microsoft aparece sempre. Com esse login desligado ou não configurado, o clique volta ao login com um aviso.
+- A tela não informa que é ambiente de teste nem que usuário e senha são da conta de emergência. Quem pode entrar com senha não mudou.
