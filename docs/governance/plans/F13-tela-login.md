@@ -1,6 +1,6 @@
 # F13: formato da tela de login (2026-12-30)
 
-**G1 aprovado pelo dono em 2026-12-30**, com D1 = A. **Código completo, G4 pendente.** Pedido do dono em 2026-12-30, com a tela de login do PCT como exemplo: "A identidade visual deve ser mantida, mas quero que tenha os campos de usuário e senha e o de entrar com Microsoft nesse formato." Zona proibida: tela de login. Sem migração, sem biblioteca nova e sem mudança em quem consegue entrar.
+**G1 aprovado pelo dono em 2026-12-30**, com D1 = A. **Código completo e G4 aprovado pelo dono em 2026-12-30.** Pedido do dono em 2026-12-30, com a tela de login do PCT como exemplo: "A identidade visual deve ser mantida, mas quero que tenha os campos de usuário e senha e o de entrar com Microsoft nesse formato." Zona proibida: tela de login. Sem migração, sem biblioteca nova e sem mudança em quem consegue entrar.
 
 ## Entrega única
 | Parte | Hoje | Depois |
