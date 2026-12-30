@@ -1168,5 +1168,14 @@
   "event.project.acceptance_refuse": "Entrega devolvida",
   "notify.event.acceptance_approval": "Entrega aguardando o seu aceite",
   "notify.event.status_pending_acceptance": "Aguardando aceite",
-  "notify.event.team_acceptance_approve": "Projeto concluído"
+  "notify.event.team_acceptance_approve": "Projeto concluído",
+  "events.root_only": "Somente a conta root",
+  "events.d.request_id": "Número do pedido",
+  "events.d.evidence_id": "Número da evidência",
+  "events.d.dependency_id": "Número da dependência",
+  "events.d.named_id": "Número da pessoa indicada",
+  "events.d.requested_by": "Número de quem pediu",
+  "events.d.from_due": "Prazo anterior",
+  "events.d.to_due": "Prazo proposto",
+  "events.d.open_activities": "Atividades abertas"
 }

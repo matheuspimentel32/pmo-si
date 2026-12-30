@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"pmo-si/internal/audit"
 	"pmo-si/internal/identity"
 	"pmo-si/internal/oidc"
 	"pmo-si/internal/rbac"
@@ -75,6 +76,7 @@ func (s *Server) reauthPost(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		sess := sessionFrom(r.Context())
 		if sess == nil || !sess.ReauthValid(s.d.Now()) {
+			markRoot(w, audit.Denied, "reauth")
 			http.Redirect(w, r, "/reauth?next="+backPath(r.URL.Path), http.StatusSeeOther)
 			return
 		}

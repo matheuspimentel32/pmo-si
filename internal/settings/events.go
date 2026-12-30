@@ -52,6 +52,7 @@ type EventFilter struct {
 	Until     time.Time // fim do período, sem incluir
 	IP        netip.Addr
 	RequestID string
+	RootOnly  bool // só o que a conta root fez, inclusive o login sem ator (14.3)
 	Before    int64
 }
 
@@ -84,9 +85,9 @@ func (s Store) Events(ctx context.Context, f EventFilter, limit int) ([]Event, e
 		  AND ($3::text IS NULL OR e.severity = $3) AND ($4::bigint IS NULL OR e.actor_user_id = $4)
 		  AND ($5::timestamptz IS NULL OR e.occurred_at >= $5) AND ($6::timestamptz IS NULL OR e.occurred_at < $6)
 		  AND ($7::inet IS NULL OR e.source_ip = $7) AND ($8::text IS NULL OR e.request_id = $8)
-		  AND ($9::bigint IS NULL OR e.id < $9) ORDER BY e.id DESC LIMIT $10`,
+		  AND ($9::bigint IS NULL OR e.id < $9) AND (NOT $10::boolean OR e.break_glass) ORDER BY e.id DESC LIMIT $11`,
 		optional(f.Category), optional(f.Result), optional(f.Severity), optional(f.ActorID), optional(f.From), optional(f.Until),
-		optional(f.IP), optional(f.RequestID), optional(f.Before), limit)
+		optional(f.IP), optional(f.RequestID), optional(f.Before), f.RootOnly, limit)
 	if err != nil {
 		return nil, err
 	}

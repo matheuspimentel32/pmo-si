@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 
+	"pmo-si/internal/audit"
 	"pmo-si/internal/auth"
 	"pmo-si/internal/rbac"
 )
@@ -81,6 +82,7 @@ func (s *Server) passwordSubmit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if errors.Is(err, auth.ErrChangeRefused) {
+		markRoot(w, audit.Denied, "changed_meanwhile")
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return
 	}

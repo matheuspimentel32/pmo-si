@@ -131,6 +131,7 @@ func (s *Server) ssoConfigSwitch(w http.ResponseWriter, r *http.Request) {
 		m = "nochange"
 	case errors.Is(err, settings.ErrInvalid):
 		m = "untested"
+		markRoot(w, audit.Denied, m)
 	case err != nil:
 		s.internal(w, r, err)
 		return

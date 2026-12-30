@@ -42,6 +42,18 @@ func (s *Server) authed(next http.Handler) http.Handler {
 			Local: user.Local, Step: nextStep(user, sess), Perms: perms}
 		ctx := context.WithValue(rbac.WithPrincipal(r.Context(), p), sessKey{}, sess)
 		r = r.WithContext(ctx)
+		h := s.guarded(p, sess, next)
+		if user.BreakGlass {
+			s.serveRoot(w, r, h) // D1.1: cada ação do root vira evento de segurança, inclusive a que nem começa (14.3)
+			return
+		}
+		h.ServeHTTP(w, r)
+	})
+}
+
+// guarded confere o formulário, a trava do modo TV e as etapas do acesso antes de chegar à tela.
+func (s *Server) guarded(p *rbac.Principal, sess *auth.Session, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost && !readForm(w, r) {
 			s.renderError(w, r, http.StatusRequestEntityTooLarge, "toolarge")
 			return
@@ -54,15 +66,12 @@ func (s *Server) authed(next http.Handler) http.Handler {
 			http.Redirect(w, r, "/reauth?next=/painel", http.StatusSeeOther)
 			return
 		}
-		h := next
 		if p.Step != "" && r.URL.Path != p.Step && r.URL.Path != "/logout" {
-			h = http.RedirectHandler(p.Step, http.StatusSeeOther)
-		}
-		if user.BreakGlass {
-			s.serveRoot(w, r, h) // D1.1: cada ação do root vira evento de segurança
+			markRoot(w, audit.Denied, "access_step")
+			http.Redirect(w, r, p.Step, http.StatusSeeOther)
 			return
 		}
-		h.ServeHTTP(w, r)
+		next.ServeHTTP(w, r)
 	})
 }
 
@@ -195,6 +204,7 @@ func (s *Server) RequireReauth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		sess := sessionFrom(r.Context())
 		if sess == nil || !sess.ReauthValid(s.d.Now()) {
+			markRoot(w, audit.Denied, "reauth")
 			http.Redirect(w, r, "/reauth?next="+nextParam(r), http.StatusSeeOther)
 			return
 		}

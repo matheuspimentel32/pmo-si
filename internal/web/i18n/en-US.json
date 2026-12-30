@@ -1168,5 +1168,14 @@
   "event.project.acceptance_refuse": "Delivery returned",
   "notify.event.acceptance_approval": "Delivery waiting for your acceptance",
   "notify.event.status_pending_acceptance": "Awaiting acceptance",
-  "notify.event.team_acceptance_approve": "Project completed"
+  "notify.event.team_acceptance_approve": "Project completed",
+  "events.root_only": "Root account only",
+  "events.d.request_id": "Request number",
+  "events.d.evidence_id": "Evidence number",
+  "events.d.dependency_id": "Dependency number",
+  "events.d.named_id": "Named person number",
+  "events.d.requested_by": "Requester number",
+  "events.d.from_due": "Previous due date",
+  "events.d.to_due": "Proposed due date",
+  "events.d.open_activities": "Open activities"
 }

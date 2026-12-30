@@ -115,7 +115,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /login", s.loginForm)
 	s.mux.HandleFunc("POST /login", s.loginSubmit)
 	s.ssoRoutes()
-	s.mux.HandleFunc("GET /lang", s.switchLang)
+	s.mux.HandleFunc("GET /lang", s.open(s.switchLang))
 
 	s.mux.Handle("POST /logout", s.authed(http.HandlerFunc(s.logout)))
 	s.mux.Handle("GET "+passwordPath, s.authed(http.HandlerFunc(s.passwordForm)))
@@ -136,7 +136,7 @@ func (s *Server) routes() {
 
 	s.mux.Handle("GET /meus-itens", s.authed(http.HandlerFunc(s.myItems)))
 
-	s.mux.HandleFunc("/", s.notFound)
+	s.mux.HandleFunc("/", s.open(s.notFound))
 }
 
 // noListing recusa pasta: sem isso, /static/ mostraria a lista de arquivos.
@@ -247,6 +247,7 @@ func (s *Server) recordProblem(r *http.Request, typ string, detail map[string]st
 // csrfFailed recusa o formulário sem o token da sessão e registra a tentativa.
 func (s *Server) csrfFailed(w http.ResponseWriter, r *http.Request) {
 	s.recordProblem(r, audit.CSRFFailure, nil)
+	markRoot(w, audit.Denied, "csrf")
 	s.renderError(w, r, http.StatusForbidden, "forbidden")
 }
 

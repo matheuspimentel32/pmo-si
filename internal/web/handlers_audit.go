@@ -48,8 +48,9 @@ type eventsData struct {
 
 // eventFilter lê os filtros da tela. ok = false quando algum não vale.
 func eventFilter(q url.Values) (settings.EventFilter, bool) {
-	f := settings.EventFilter{Category: q.Get("category"), Result: q.Get("result"), Severity: q.Get("severity"), RequestID: q.Get("request")}
-	ok := true
+	f := settings.EventFilter{Category: q.Get("category"), Result: q.Get("result"), Severity: q.Get("severity"), RequestID: q.Get("request"),
+		RootOnly: q.Get("root") == "1"}
+	ok := q.Get("root") == "" || f.RootOnly
 	id := func(name string) int64 {
 		v := q.Get(name)
 		n, valid := parseID(v)
@@ -79,7 +80,7 @@ func eventFilter(q url.Values) (settings.EventFilter, bool) {
 // filterQuery devolve só os filtros conhecidos e preenchidos, para os links da tela.
 func filterQuery(q url.Values, before int64) string {
 	out := url.Values{}
-	for _, k := range []string{"category", "result", "severity", "actor", "from", "to", "ip", "request"} {
+	for _, k := range []string{"category", "result", "severity", "actor", "from", "to", "ip", "request", "root"} {
 		if v := q.Get(k); v != "" {
 			out.Set(k, v)
 		}

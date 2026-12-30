@@ -59,6 +59,7 @@ func (s *Server) ssoReauthStart(w http.ResponseWriter, r *http.Request) {
 	next := safeNext(r.URL.Query().Get("next"))
 	p := principal(r)
 	if s.d.SSO == nil || p.BreakGlass || p.Local {
+		markRoot(w, audit.Denied, "reauth")
 		http.Redirect(w, r, reauthURL(next, ""), http.StatusSeeOther)
 		return
 	}
@@ -250,6 +251,7 @@ func (s *Server) ssoFailed(w http.ResponseWriter, r *http.Request, event string,
 		s.internal(w, r, err)
 		return
 	}
+	markRoot(w, audit.Failure, reason)
 	http.Redirect(w, r, target, http.StatusSeeOther)
 }
 

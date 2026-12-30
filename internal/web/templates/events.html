@@ -11,6 +11,7 @@
   <label class="field">{{t "events.result"}}<select name="result"><option value="">{{t "list.all"}}</option>{{range $d.Results}}<option value="{{.}}"{{if eq . $d.Filter.Result}} selected{{end}}>{{t (printf "events.result.%s" .)}}</option>{{end}}</select></label>
   <label class="field">{{t "events.ip"}}<input type="text" name="ip" maxlength="45" value="{{$d.IP}}" autocomplete="off"></label>
   <label class="field">{{t "events.request"}}<input type="text" name="request" maxlength="32" value="{{$d.Filter.RequestID}}" autocomplete="off"></label>
+  <label class="choice"><input type="checkbox" name="root" value="1"{{if $d.Filter.RootOnly}} checked{{end}}> {{t "events.root_only"}}</label>
   <div class="actions"><button type="submit">{{t "list.filter"}}</button>
     <a class="button secondary" href="/admin/eventos">{{t "events.clear"}}</a></div>
 </form>

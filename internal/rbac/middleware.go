@@ -45,7 +45,7 @@ func Require(rec audit.Recorder, perm Permission, forbidden http.Handler, next h
 			actor = audit.ID(p.UserID)
 		}
 		_ = rec.Record(r.Context(), audit.Event{
-			ActorID: actor, Type: audit.AccessDenied, Result: audit.Denied,
+			ActorID: actor, BreakGlass: p != nil && p.BreakGlass, Type: audit.AccessDenied, Result: audit.Denied,
 			Detail: map[string]string{"permission": string(perm), "path": r.URL.Path},
 		})
 		forbidden.ServeHTTP(w, r)

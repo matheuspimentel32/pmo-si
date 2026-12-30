@@ -20,15 +20,15 @@ import (
 func TestEventFilter(t *testing.T) {
 	req := strings.Repeat("a1", 16)
 	f, ok := eventFilter(url.Values{"category": {"access"}, "result": {"denied"}, "severity": {"critical"}, "actor": {"3"},
-		"from": {"2026-12-01"}, "to": {"2026-12-01"}, "ip": {" 10.0.0.9 "}, "request": {req}})
+		"from": {"2026-12-01"}, "to": {"2026-12-01"}, "ip": {" 10.0.0.9 "}, "request": {req}, "root": {"1"}})
 	start := time.Date(2026, 12, 1, 0, 0, 0, 0, project.Zone)
 	want := settings.EventFilter{Category: "access", Result: "denied", Severity: "critical", ActorID: 3, From: start, Until: start.AddDate(0, 0, 1),
-		IP: netip.MustParseAddr("10.0.0.9"), RequestID: req}
+		IP: netip.MustParseAddr("10.0.0.9"), RequestID: req, RootOnly: true}
 	if !ok || f != want {
 		t.Errorf("filtro: %+v %v", f, ok)
 	}
 	for _, bad := range []url.Values{{"category": {"x"}}, {"severity": {"x"}}, {"actor": {"x"}}, {"actor": {"-1"}}, {"from": {"01/12/2026"}},
-		{"from": {"2026-12-02"}, "to": {"2026-12-01"}}, {"ip": {"10.0.0"}}, {"request": {"' OR 1=1"}}, {"before": {"x"}}} {
+		{"from": {"2026-12-02"}, "to": {"2026-12-01"}}, {"ip": {"10.0.0"}}, {"request": {"' OR 1=1"}}, {"before": {"x"}}, {"root": {"x"}}} {
 		if _, ok := eventFilter(bad); ok {
 			t.Errorf("aceitou %v", bad)
 		}

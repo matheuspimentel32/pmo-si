@@ -1,6 +1,7 @@
 package web
 
 import (
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -52,7 +53,7 @@ func TestRootEventHasRealResult(t *testing.T) {
 	code, _ = get(t, c, e.srv.URL+"/projetos/77")
 	step("projeto inexistente", code, http.StatusNotFound, audit.Failure)
 	resp, _ := post(t, c, e.srv.URL+"/projetos/5/acao", url.Values{"csrf": {tok}, "op": {"apagar"}})
-	step("ação inválida", resp.StatusCode, http.StatusBadRequest, audit.Failure)
+	step("ação inválida", resp.StatusCode, http.StatusBadRequest, audit.Denied)
 }
 
 // A mesma tela negada a uma pessoa comum também fica registrada, como a página diz.
@@ -105,5 +106,33 @@ func TestRootEventOnSilentAndBrokenHandler(t *testing.T) {
 	}()
 	if ev, n := au.last(audit.BreakGlassUse); n != 2 || ev.Result != audit.Failure {
 		t.Errorf("quebrada: %+v (%d)", ev, n)
+	}
+}
+
+// O registro diz qual projeto e qual item foram afetados, em campos próprios.
+func TestRootEventNamesAffectedItem(t *testing.T) {
+	for _, c := range []struct {
+		pattern string
+		values  map[string]string
+		want    map[string]string
+	}{
+		{"GET /projetos/{id}", map[string]string{"id": "5"}, map[string]string{"project_id": "5"}},
+		{"POST /aprovacoes/{id}", map[string]string{"id": "5"}, map[string]string{"project_id": "5"}},
+		{"POST /admin/usuarios/{id}/excluir", map[string]string{"id": "7"}, map[string]string{"user_id": "7"}},
+		{"POST /projetos/{id}/atividades/{item}/dependencias/{dep}/remover", map[string]string{"id": "5", "item": "6", "dep": "7"},
+			map[string]string{"project_id": "5", "activity_id": "6", "dependency_id": "7"}},
+		{"GET /projetos/{id}/evidencias/{item}", map[string]string{"id": "5", "item": "x"}, map[string]string{"project_id": "5"}},
+		{"POST /projetos/{id}/pedidos/{item}/decidir", map[string]string{"id": "5", "item": "8"}, map[string]string{"project_id": "5", "request_id": "8"}},
+		{"GET /projetos/novo", nil, map[string]string{}},
+		{"/", nil, map[string]string{}},
+	} {
+		r := httptest.NewRequest(http.MethodGet, "/x", nil)
+		r.Pattern = c.pattern
+		for k, v := range c.values {
+			r.SetPathValue(k, v)
+		}
+		if got := affected(r); !maps.Equal(got, c.want) {
+			t.Errorf("%s: %v, esperado %v", c.pattern, got, c.want)
+		}
 	}
 }

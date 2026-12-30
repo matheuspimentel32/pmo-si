@@ -253,6 +253,7 @@ func TestIntegration(t *testing.T) {
 	t.Run("rascunho cancelado (12.1)", func(t *testing.T) { cancelledDraftFlow(t, p, users, creds) })
 	t.Run("pedido de prazo (14.1)", func(t *testing.T) { dueRequestFlow(t, p, users, creds) })
 	t.Run("aceite da entrega (14.2)", func(t *testing.T) { acceptanceFlow(t, p, users, creds) })
+	t.Run("trilha da root (14.3)", func(t *testing.T) { rootTrailFlow(t, p, users, creds) })
 	t.Run("conta bloqueada (12.3)", func(t *testing.T) { unlockFlow(t, p, users, creds) })
 }
 
