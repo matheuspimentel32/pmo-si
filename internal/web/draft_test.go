@@ -75,7 +75,7 @@ func TestDraftHiddenOnEveryRoute(t *testing.T) {
 		t.Error("a recusa deveria virar evento")
 	}
 	e.proj.status = project.StatusPending
-	for _, path := range []string{"", "/exportar", "/exportar.csv"} {
+	for _, path := range []string{"", "/exportar", "/exportar.csv", "/exportar.pdf"} {
 		if code, _ := get(t, c, e.srv.URL+"/projetos/5"+path); code != 200 {
 			t.Errorf("depois do envio, %q: %d", path, code)
 		}
@@ -87,7 +87,7 @@ func TestDraftOpenToInvolved(t *testing.T) {
 		e := newEnv(t)
 		c := e.client(t)
 		e.login(t, c, email)
-		for _, path := range []string{"", "/exportar"} {
+		for _, path := range []string{"", "/exportar", "/exportar.pdf"} {
 			if code, _ := get(t, c, e.srv.URL+"/projetos/5"+path); code != 200 {
 				t.Errorf("%s em %q: %d", email, path, code)
 			}

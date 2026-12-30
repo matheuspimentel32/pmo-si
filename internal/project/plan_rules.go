@@ -45,6 +45,7 @@ type Stage struct {
 	Position   int
 	Version    int
 	Activities []Activity
+	RemovedAt  *time.Time // só vem preenchido no dossiê (14.4)
 }
 
 // Done é quantas atividades da etapa estão concluídas.
@@ -70,6 +71,7 @@ type Activity struct {
 	Weight       int
 	Version      int
 	Reference    string // referência opcional (8.5)
+	RemovedAt    *time.Time
 }
 
 // Late diz se a atividade venceu sem ser concluída.

@@ -5,7 +5,6 @@ import (
 	"strconv"
 	"time"
 
-	"pmo-si/internal/audit"
 	"pmo-si/internal/project"
 )
 
@@ -15,6 +14,7 @@ import (
 type exportStage struct {
 	Name       string
 	Activities []exportActivity
+	RemovedAt  *time.Time // só no dossiê
 }
 
 type exportActivity struct {
@@ -33,6 +33,7 @@ type exportData struct {
 	History     []project.HistoryEntry
 	Comments    []project.Comment
 	Access      []project.AccessEntry
+	Requests    []project.Request // só no dossiê
 	At          time.Time
 	By          string
 }
@@ -70,15 +71,21 @@ func (s *Server) loadExport(r *http.Request, p project.Project) (exportData, err
 		return d, err
 	}
 	d.Total, d.Done = plan.Count()
-	running, today := project.IsActive(p.Status), project.Today(s.d.Now())
+	d.Stages = exportStages(plan, deps, evs, project.IsActive(p.Status), project.Today(s.d.Now()))
+	return d, nil
+}
+
+// exportStages junta a cada atividade as dependências e as evidências dela.
+func exportStages(plan project.Plan, deps map[int64][]project.Dependency, evs map[int64][]project.Evidence, running bool, today time.Time) []exportStage {
+	var out []exportStage
 	for _, st := range plan {
-		es := exportStage{Name: st.Name}
+		es := exportStage{Name: st.Name, RemovedAt: st.RemovedAt}
 		for _, a := range st.Activities {
 			es.Activities = append(es.Activities, exportActivity{a, running && a.Late(today), deps[a.ID], evs[a.ID]})
 		}
-		d.Stages = append(d.Stages, es)
+		out = append(out, es)
 	}
-	return d, nil
+	return out
 }
 
 // export carrega o projeto e registra a exportação. Sem registro, nada é entregue.
@@ -89,9 +96,7 @@ func (s *Server) export(w http.ResponseWriter, r *http.Request, format string) (
 	}
 	d, err := s.loadExport(r, p)
 	if err == nil {
-		pr := principal(r)
-		err = s.d.Audit.Record(r.Context(), audit.Event{ActorID: audit.ID(pr.UserID), BreakGlass: pr.BreakGlass, Type: audit.ReportExport,
-			Result: audit.Success, Detail: map[string]string{"report": "projeto", "format": format, "project_id": strconv.FormatInt(p.ID, 10)}})
+		err = s.recordExport(r, p.ID, "projeto", format)
 	}
 	if err != nil {
 		s.internal(w, r, err)

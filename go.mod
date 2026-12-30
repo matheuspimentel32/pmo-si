@@ -3,6 +3,7 @@ module pmo-si
 go 1.26.12
 
 require (
+	codeberg.org/go-pdf/fpdf v0.12.0
 	github.com/coreos/go-oidc/v3 v3.22.0
 	github.com/jackc/pgx/v5 v5.13.0
 	golang.org/x/oauth2 v0.38.0

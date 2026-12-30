@@ -3,7 +3,8 @@
 <div class="title-bar"><h1>{{$p.Title}}</h1>
   <div class="actions">{{if $d.Pencil}}<a class="button" href="/projetos/{{$p.ID}}/editar">{{template "pencil"}}{{t "project.edit_button"}}</a>{{end}}
     {{if $d.CanCopy}}<a class="button secondary" href="/projetos/{{$p.ID}}/duplicar">{{t "duplicate.button"}}</a>{{end}}
-    <a class="button secondary" href="/projetos/{{$p.ID}}/exportar">{{t "export.button"}}</a></div>
+    <a class="button secondary" href="/projetos/{{$p.ID}}/exportar">{{t "export.button"}}</a>
+    <a class="button secondary" href="/projetos/{{$p.ID}}/exportar.pdf">{{t "dossier.button"}}</a></div>
 </div>
 {{with $d.Notice}}<div class="alert {{.Class}}" role="status">{{t .Key}}</div>{{end}}
 {{template "returned" $d.Returned}}

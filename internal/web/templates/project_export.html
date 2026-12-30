@@ -3,7 +3,8 @@
 <div class="no-print">
   <p class="crumbs"><a href="/projetos/{{$p.ID}}">{{t "export.back"}}</a></p>
   <div class="alert">{{t "export.hint"}}</div>
-  <p><a class="button" href="/projetos/{{$p.ID}}/exportar.csv">{{t "export.csv"}}</a></p>
+  <p class="actions"><a class="button" href="/projetos/{{$p.ID}}/exportar.pdf">{{t "dossier.button"}}</a>
+    <a class="button secondary" href="/projetos/{{$p.ID}}/exportar.csv">{{t "export.csv"}}</a></p>
 </div>
 <h1>{{$p.Title}}</h1>
 <p class="muted">{{t "export.at"}}: {{datetime $d.At}} · {{$d.By}}</p>

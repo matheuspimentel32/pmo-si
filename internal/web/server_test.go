@@ -589,7 +589,7 @@ func TestEveryTemplateRendersInBothLanguages(t *testing.T) {
 			Drafts: []project.Project{sampleProject(project.StatusDraft)}, Errors: project.FieldErrors{"due": "project.err.due"}},
 		"project_edit": projectViewData{Project: sampleProject(project.StatusInProgress), In: &project.EditInput{Title: "T"}, CanDue: true,
 			Ops: map[string]bool{"edit": true}, Errors: project.FieldErrors{"detail_risks": "details.err.both"}, extrasView: extrasView{CanOwner: true}, Plan: samplePlanView()},
-		"project_export": exportData{Project: sampleProject(project.StatusInProgress), History: sampleEdits(), Stages: []exportStage{{"E", []exportActivity{{Activity: project.Activity{Title: "A", Status: "done"}, Evidence: sampleEvidence()}}}}},
+		"project_export": exportData{Project: sampleProject(project.StatusInProgress), History: sampleEdits(), Stages: []exportStage{{Name: "E", Activities: []exportActivity{{Activity: project.Activity{Title: "A", Status: "done"}, Evidence: sampleEvidence()}}}}},
 		"project_import": importData{Errors: []project.ImportError{{Line: 2, Column: "due", Key: "project.err.due"}, {Key: "import.err.empty"}}, Limit: true},
 		"project_view": projectViewData{Ops: map[string]bool{"acceptance": true}, AcceptAsk: &project.Request{CanDecide: true, CanWithdraw: true}, DueAsk: &project.Request{CanDecide: true, CanWithdraw: true, RequesterRoot: true}, Decide: true, Pencil: true, Project: sampleProject(project.StatusInProgress), History: sampleHistory(), CanEdit: true, Health: sampleHealth(),
 			Chart: buildChart(sampleSnapshots(), burnup), extrasView: extrasView{CanOwner: true, NewOwners: samplePeople()},

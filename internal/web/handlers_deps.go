@@ -14,6 +14,7 @@ import (
 // Dependencies são as dependências entre atividades.
 type Dependencies interface {
 	Dependencies(ctx context.Context, viewer project.Actor, projectID int64) (map[int64][]project.Dependency, error)
+	FullDependencies(ctx context.Context, viewer project.Actor, projectID int64) (map[int64][]project.Dependency, error)
 	Blocked(ctx context.Context, viewer project.Actor) ([]project.BlockedItem, error)
 	AddDependency(ctx context.Context, a project.Actor, projectID, activityID int64, in project.DepInput) error
 	RemoveDependency(ctx context.Context, a project.Actor, projectID, activityID, id int64, version int) error

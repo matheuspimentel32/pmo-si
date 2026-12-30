@@ -81,6 +81,7 @@ func (s *Server) projectRoutes() {
 	h("GET /projetos", rbac.ProjectView, s.projectList)
 	h("GET /projetos/{id}/exportar", rbac.ProjectView, s.projectExport)
 	h("GET /projetos/{id}/exportar.csv", rbac.ProjectView, s.projectExportCSV)
+	h("GET /projetos/{id}/exportar.pdf", rbac.ProjectView, s.projectDossier)
 	h("GET /projetos/{id}/evidencias/{item}", rbac.ProjectView, s.evidenceDownload)
 	h("POST /projetos/{id}/dados", rbac.ProjectManage, s.projectSaveText)
 	h("GET /arquivados", rbac.ProjectView, s.archivedList)

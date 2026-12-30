@@ -64,6 +64,7 @@ type Dependency struct {
 	State      string
 	Since      time.Time
 	Version    int
+	RemovedAt  *time.Time
 	Hidden     bool // item de projeto que a pessoa não pode abrir: sem título, responsável nem link (S4)
 }
 
@@ -124,7 +125,7 @@ func depSelect(user, root string) string {
 	     WHEN ba.status = 'done' THEN 'ready'
 	     WHEN bap.status IN ('done', 'cancelled', 'rejected') THEN 'orphan'
 	     ELSE 'waiting' END AS state,
-	d.created_at AS since, d.version AS version,
+	d.created_at AS since, d.version AS version, d.removed_at AS removed_at,
 	(d.kind = 'project' AND NOT ` + Visible("bp", user, root) + ` OR d.kind = 'activity' AND NOT ` + Visible("bap", user, root) + `) AS hidden`
 }
 
@@ -144,13 +145,22 @@ const depFrom = ` FROM pmo.dependencies d
 	LEFT JOIN pmo.users bo      ON bo.id = bp.owner_user_id `
 
 func (d *Dependency) dest() []any {
-	return []any{&d.ID, &d.ActivityID, &d.Kind, &d.Target, &d.ProjectID, &d.Ball, &d.Note, &d.State, &d.Since, &d.Version, &d.Hidden}
+	return []any{&d.ID, &d.ActivityID, &d.Kind, &d.Target, &d.ProjectID, &d.Ball, &d.Note, &d.State, &d.Since, &d.Version, &d.RemovedAt, &d.Hidden}
 }
 
 // Dependencies lista as dependências das atividades do projeto, pela atividade.
 func (s Store) Dependencies(ctx context.Context, viewer Actor, projectID int64) (map[int64][]Dependency, error) {
-	rows, err := s.Pool.Query(ctx, depSelect("$2::bigint", "$3::boolean")+depFrom+`WHERE a.project_id = $1 AND a.removed_at IS NULL
-		AND d.removed_at IS NULL ORDER BY d.id`, projectID, viewer.ID, viewer.BreakGlass)
+	return s.loadDeps(ctx, viewer, projectID, false)
+}
+
+// FullDependencies devolve também as removidas, para o dossiê (14.4).
+func (s Store) FullDependencies(ctx context.Context, viewer Actor, projectID int64) (map[int64][]Dependency, error) {
+	return s.loadDeps(ctx, viewer, projectID, true)
+}
+
+func (s Store) loadDeps(ctx context.Context, viewer Actor, projectID int64, removed bool) (map[int64][]Dependency, error) {
+	rows, err := s.Pool.Query(ctx, depSelect("$2::bigint", "$3::boolean")+depFrom+`WHERE a.project_id = $1
+		AND ($4 OR a.removed_at IS NULL AND d.removed_at IS NULL) ORDER BY d.id`, projectID, viewer.ID, viewer.BreakGlass, removed)
 	if err != nil {
 		return nil, err
 	}

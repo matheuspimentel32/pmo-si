@@ -127,6 +127,7 @@ type HistoryEntry struct {
 	Changes    []Change     // outros campos que mudaram
 	Texts      []TextChange // textos antes e depois da edição (6.1)
 	OpenAtDone string       // atividades abertas quando o projeto foi concluído ("" = nenhuma)
+	ActivityID int64        // atividade afetada (0 = nenhuma); junta a justificativa à atividade no dossiê
 }
 
 // Change é um campo que mudou. Field é o final da chave do dicionário (history.field.*); From pode ser vazio.
@@ -352,6 +353,7 @@ func (h *HistoryEntry) fill(d map[string]string, names historyNames) {
 	h.DueFrom, _ = ParseDue(d["from_due"])
 	h.DueTo, _ = ParseDue(d["to_due"])
 	h.Item, h.OpenAtDone = d["item"], d["open_activities"]
+	h.ActivityID, _ = strconv.ParseInt(d["activity_id"], 10, 64)
 	h.ItemFrom, h.ItemTo = d["from_activity_status"], d["to_activity_status"]
 	for _, c := range []Change{
 		{Field: "title", From: d["from_title"], To: d["to_title"]},

@@ -15,6 +15,7 @@ import (
 // Plans é o que a web precisa para etapas e atividades.
 type Plans interface {
 	Plan(ctx context.Context, projectID int64) (project.Plan, error)
+	FullPlan(ctx context.Context, projectID int64) (project.Plan, error)
 	PlanRights(ctx context.Context, a project.Actor, p project.Project) (project.PlanRights, error)
 	Assignees(ctx context.Context) ([]project.Person, error)
 	CreateStage(ctx context.Context, a project.Actor, projectID int64, name string) error

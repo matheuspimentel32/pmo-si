@@ -46,21 +46,30 @@ func idText(id int64) string { return strconv.FormatInt(id, 10) }
 
 // Plan lê as etapas e atividades não removidas: etapas na ordem, atividades por prazo (S8).
 func (s Store) Plan(ctx context.Context, projectID int64) (Plan, error) {
-	rows, err := s.Pool.Query(ctx, `SELECT id, name, position, version FROM pmo.stages
-		WHERE project_id = $1 AND removed_at IS NULL ORDER BY position, id`, projectID)
+	return s.loadPlan(ctx, projectID, false)
+}
+
+// FullPlan devolve também as etapas e as atividades removidas, marcadas com a data, para o dossiê (14.4).
+func (s Store) FullPlan(ctx context.Context, projectID int64) (Plan, error) {
+	return s.loadPlan(ctx, projectID, true)
+}
+
+func (s Store) loadPlan(ctx context.Context, projectID int64, removed bool) (Plan, error) {
+	rows, err := s.Pool.Query(ctx, `SELECT id, name, position, version, removed_at FROM pmo.stages
+		WHERE project_id = $1 AND ($2 OR removed_at IS NULL) ORDER BY removed_at NULLS FIRST, position, id`, projectID, removed)
 	if err != nil {
 		return nil, err
 	}
 	plan, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Stage, error) {
 		var st Stage
-		err := row.Scan(&st.ID, &st.Name, &st.Position, &st.Version)
+		err := row.Scan(&st.ID, &st.Name, &st.Position, &st.Version, &st.RemovedAt)
 		return st, err
 	})
 	if err != nil {
 		return nil, err
 	}
-	rows, err = s.Pool.Query(ctx, activitySelect+`WHERE a.project_id = $1 AND a.removed_at IS NULL
-		ORDER BY a.due_date, a.id`, projectID)
+	rows, err = s.Pool.Query(ctx, activitySelect+`WHERE a.project_id = $1 AND ($2 OR a.removed_at IS NULL)
+		ORDER BY a.removed_at NULLS FIRST, a.due_date, a.id`, projectID, removed)
 	if err != nil {
 		return nil, err
 	}
@@ -85,12 +94,12 @@ func (s Store) Plan(ctx context.Context, projectID int64) (Plan, error) {
 }
 
 const activitySelect = `SELECT a.id, a.stage_id, a.title, a.assignee_user_id, u.display_name,
-	a.due_date, a.status, a.weight, a.version, coalesce(a.reference, '')
+	a.due_date, a.status, a.weight, a.version, coalesce(a.reference, ''), a.removed_at
 	FROM pmo.activities a JOIN pmo.users u ON u.id = a.assignee_user_id `
 
 func scanActivity(row pgx.Row, a *Activity) error {
 	return row.Scan(&a.ID, &a.StageID, &a.Title, &a.AssigneeID, &a.AssigneeName,
-		&a.Due, &a.Status, &a.Weight, &a.Version, &a.Reference)
+		&a.Due, &a.Status, &a.Weight, &a.Version, &a.Reference, &a.RemovedAt)
 }
 
 // PlanRights diz o que o ator pode fazer agora nas etapas e atividades.
