@@ -246,7 +246,7 @@ func TestActivityStatus(t *testing.T) {
 func TestCompleteWithOpenActivitiesAsksReason(t *testing.T) {
 	e, c, tok := planEnv(t, "carla.nunes@example.com")
 	e.proj.nextErr = project.ErrOpenActivities
-	resp, body := post(t, c, e.srv.URL+"/projetos/5/acao", url.Values{"csrf": {tok}, "op": {"complete"}, "seen": {"in_progress"}})
+	resp, body := post(t, c, e.srv.URL+"/projetos/5/pedidos/aceite", url.Values{"csrf": {tok}, "seen": {"in_progress"}})
 	if resp.StatusCode != http.StatusBadRequest || !strings.Contains(body, "Há atividades abertas") {
 		t.Errorf("D4 = A: %d", resp.StatusCode)
 	}

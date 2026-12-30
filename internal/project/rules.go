@@ -6,13 +6,14 @@ import (
 	"pmo-si/internal/identity"
 )
 
-// Status do projeto (spec §4; texto igual ao CHECK da migração 0003).
+// Status do projeto (spec §4; texto igual ao CHECK da migração 0025).
 const (
 	StatusDraft      = "draft"
 	StatusPending    = "pending_approval"
 	StatusInProgress = "in_progress"
 	StatusPaused     = "paused"
 	StatusBlocked    = "blocked"
+	StatusAcceptance = "pending_acceptance" // entrega enviada, aguardando o aceite (F14)
 	StatusDone       = "done"
 	StatusRejected   = "rejected"
 	StatusCancelled  = "cancelled"
@@ -183,8 +184,8 @@ const (
 	OpPause       Op = "pause"
 	OpBlock       Op = "block"
 	OpResume      Op = "resume"
-	OpComplete    Op = "complete"
-	OpReopen      Op = "reopen" // concluído volta a Em andamento (F10)
+	OpAcceptance  Op = "acceptance" // só entra por RequestAcceptance: concluir exige o aceite (F14)
+	OpReopen      Op = "reopen"     // concluído volta a Em andamento (F10)
 	OpCancel      Op = "cancel"
 	OpArchive     Op = "archive"
 	OpUnarchive   Op = "unarchive"
@@ -226,6 +227,10 @@ var ActiveStatuses = active
 // IsActive diz se o projeto está em execução.
 func IsActive(status string) bool { return contains(active, status) }
 
+// underway são os projetos ativos e os que aguardam o aceite: continuam nos relatórios e retratos, mas o
+// que aguarda o aceite não pode ser alterado.
+var underway = append([]string{StatusAcceptance}, active...)
+
 var closed = []string{StatusDone, StatusRejected, StatusCancelled}
 
 var opRules = map[Op]opRule{
@@ -233,7 +238,7 @@ var opRules = map[Op]opRule{
 	OpPause:       {from: []string{StatusInProgress}, to: StatusPaused, by: byOwner, needReason: true},
 	OpBlock:       {from: []string{StatusInProgress}, to: StatusBlocked, by: byOwner, needReason: true},
 	OpResume:      {from: []string{StatusPaused, StatusBlocked}, to: StatusInProgress, by: byOwner},
-	OpComplete:    {from: []string{StatusInProgress}, to: StatusDone, by: byOwner}, // S4
+	OpAcceptance:  {from: []string{StatusInProgress}, to: StatusAcceptance, by: byOwner},
 	OpReopen:      {from: []string{StatusDone}, to: StatusInProgress, by: byConductorOrAdmin, needReason: true},
 	OpCancel:      {from: active, to: StatusCancelled, by: byApprover, needReason: true},
 	OpArchive:     {from: closed, by: byCloser, archive: true, archived: true},
@@ -246,12 +251,19 @@ var opRules = map[Op]opRule{
 }
 
 // StatusOps são as ações que a tela pode pedir em /projetos/{id}/acao, na ordem dos botões.
-var StatusOps = []Op{OpWithdraw, OpPause, OpBlock, OpResume, OpComplete, OpReopen, OpCancel, OpArchive, OpUnarchive}
+var StatusOps = []Op{OpWithdraw, OpPause, OpBlock, OpResume, OpReopen, OpCancel, OpArchive, OpUnarchive}
+
+var statusOpNames = func() (out []string) {
+	for _, op := range StatusOps {
+		out = append(out, string(op))
+	}
+	return out
+}()
 
 // ValidStatusOp diz se o texto é uma ação aceita por Act.
 func ValidStatusOp(s string) bool {
 	_, ok := opRules[Op(s)]
-	return ok && Op(s) != OpChangeDue && Op(s) != OpChangeOwner && Op(s) != OpEdit && Op(s) != OpChangeApprover
+	return ok && contains(statusOpNames, s)
 }
 
 // ReasonOK confere o motivo da ação: obrigatório ou opcional (S3); se vier, vale a regra de tamanho.

@@ -308,11 +308,11 @@ func (s Store) Unlock(ctx context.Context, a Actor, id int64) (Result, error) {
 // openDuties conta o que ficaria sem dono: projeto que a pessoa conduz, pedido que ela aprova e atividade aberta.
 const openDuties = `SELECT
 	(SELECT count(*) FROM pmo.projects p WHERE NOT p.archived AND
-		(p.owner_user_id = $1 AND p.status IN ('pending_approval', 'in_progress', 'paused', 'blocked')
-		 OR p.approver_user_id = $1 AND p.status = 'pending_approval')) +
+		(p.owner_user_id = $1 AND p.status IN ('pending_approval', 'in_progress', 'paused', 'blocked', 'pending_acceptance')
+		 OR p.approver_user_id = $1 AND p.status IN ('pending_approval', 'pending_acceptance'))) +
 	(SELECT count(*) FROM pmo.activities a JOIN pmo.projects p ON p.id = a.project_id
 		WHERE a.assignee_user_id = $1 AND a.removed_at IS NULL AND a.status <> 'done' AND NOT p.archived
-		AND p.status IN ('pending_approval', 'in_progress', 'paused', 'blocked'))`
+		AND p.status IN ('pending_approval', 'in_progress', 'paused', 'blocked', 'pending_acceptance'))`
 
 // DeleteUser apaga nome, e-mail, login e senha e tira todo acesso, na hora e sem volta. A linha fica só com
 // o número, porque os logs e o histórico, que não são alterados, apontam para ela (plano F4.2).

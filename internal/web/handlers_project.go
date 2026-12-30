@@ -130,10 +130,14 @@ var projectNotices = map[string]notice{
 	"pause":     {"ok", "project.ok.pause"},
 	"block":     {"ok", "project.ok.block"},
 	"resume":    {"ok", "project.ok.resume"},
-	"complete":  {"ok", "project.ok.complete"},
 	"reopen":    {"ok", "project.ok.reopen"},
 	"archive":   {"ok", "project.ok.archive"},
 	"unarchive": {"ok", "project.ok.unarchive"},
+
+	"acceptance_request":  {"ok", "request.ok.acceptance_request"},
+	"acceptance_withdraw": {"ok", "request.ok.acceptance_withdraw"},
+	"acceptance_approve":  {"ok", "request.ok.acceptance_approve"},
+	"acceptance_refuse":   {"ok", "request.ok.acceptance_refuse"},
 
 	"due_request":  {"ok", "request.ok.due_request"},
 	"due_withdraw": {"ok", "request.ok.due_withdraw"},
@@ -484,33 +488,35 @@ type projectViewData struct {
 	Chart   chartData      // andamento (2.1)
 	extrasView
 	commentsView
-	History   []project.HistoryEntry
-	Returned  *project.HistoryEntry // rascunho devolvido para correção (F10)
-	CanEdit   bool
-	Editing   bool               // tela Editar projeto, em vez da ficha (6.1)
-	In        *project.EditInput // texto na tela de edição: o digitado ou o gravado
-	Errors    project.FieldErrors
-	Tag       string // conteúdo gravado agora, para recusar edição por cima de outra
-	Details   project.Details
-	Access    []project.AccessEntry // quem foi adicionado (8.3)
-	DraftOnly bool                  // rascunho, ou cancelado como rascunho: visibilidade de rascunho (12.1)
-	CanAccess bool
-	Decide    bool   // aprovar, devolver, reprovar ou cancelar na ficha (6.1)
-	CanCopy   bool   // duplicar (F10): quem pode cadastrar projeto
-	AskReason string // motivo digitado na decisão de um pedido, devolvido no erro
-	Pencil    bool   // há algo que a pessoa pode editar
-	Reason    string
-	Due       string           // novo prazo digitado, devolvido no erro
-	Ops       map[string]bool  // ações da 1.3 que o usuário pode fazer agora
-	Buttons   []project.Op     // botões de status visíveis, na ordem
-	CanDue    bool             // pode pedir outro prazo: não há pedido pendente (F14)
-	DueAsk    *project.Request // pedido de prazo pendente
-	Named     []project.Person // quem pode ser indicado para decidir
-	NamedID   int64            // indicado no formulário, devolvido no erro
-	MinDue    string
-	MaxDue    string
-	Plan      planView  // etapas e atividades (1.4)
-	planErr   planError // o que foi digitado numa ação da seção que falhou
+	History      []project.HistoryEntry
+	Returned     *project.HistoryEntry // rascunho devolvido para correção (F10)
+	CanEdit      bool
+	Editing      bool               // tela Editar projeto, em vez da ficha (6.1)
+	In           *project.EditInput // texto na tela de edição: o digitado ou o gravado
+	Errors       project.FieldErrors
+	Tag          string // conteúdo gravado agora, para recusar edição por cima de outra
+	Details      project.Details
+	Access       []project.AccessEntry // quem foi adicionado (8.3)
+	DraftOnly    bool                  // rascunho, ou cancelado como rascunho: visibilidade de rascunho (12.1)
+	CanAccess    bool
+	Decide       bool   // aprovar, devolver, reprovar ou cancelar na ficha (6.1)
+	CanCopy      bool   // duplicar (F10): quem pode cadastrar projeto
+	AcceptReason string // justificativa do envio para aceite, devolvida no erro
+	AskReason    string // motivo digitado na decisão de um pedido, devolvido no erro
+	Pencil       bool   // há algo que a pessoa pode editar
+	Reason       string
+	Due          string           // novo prazo digitado, devolvido no erro
+	Ops          map[string]bool  // ações da 1.3 que o usuário pode fazer agora
+	Buttons      []project.Op     // botões de status visíveis, na ordem
+	CanDue       bool             // pode pedir outro prazo: não há pedido pendente (F14)
+	DueAsk       *project.Request // pedido de prazo pendente
+	AcceptAsk    *project.Request // entrega aguardando o aceite
+	Named        []project.Person // quem pode ser indicado para decidir
+	NamedID      int64            // indicado no formulário, devolvido no erro
+	MinDue       string
+	MaxDue       string
+	Plan         planView  // etapas e atividades (1.4)
+	planErr      planError // o que foi digitado numa ação da seção que falhou
 }
 
 func (s *Server) projectView(w http.ResponseWriter, r *http.Request) {
@@ -636,6 +642,10 @@ var inputNotices = map[error]string{
 
 func (s *Server) projectAct(w http.ResponseWriter, r *http.Request) {
 	op := r.PostFormValue("op")
+	if op == "complete" {
+		s.completeWithoutAcceptance(w, r)
+		return
+	}
 	if !project.ValidStatusOp(op) {
 		s.renderError(w, r, http.StatusBadRequest, "badrequest")
 		return
@@ -665,7 +675,9 @@ func (s *Server) projectAction(w http.ResponseWriter, r *http.Request, okKey str
 		return
 	}
 	d := projectViewData{Reason: r.PostFormValue("reason"), Due: r.PostFormValue("due"), Editing: editActions[okKey]}
-	d.NamedID, _ = parseID(r.PostFormValue("named_id"))
+	if d.NamedID, _ = parseID(r.PostFormValue("named_id")); okKey == "acceptance_request" {
+		d.AcceptReason, d.Reason = d.Reason, ""
+	}
 	if okKey == "edited" {
 		d.In = &project.EditInput{Title: r.PostFormValue("title"), Objective: r.PostFormValue("objective"), Details: detailsInput(r)}
 	}
@@ -692,6 +704,7 @@ type approvalsData struct {
 	Notice  *notice
 	Items   []project.Pending
 	Dues    []project.PendingRequest // pedidos de prazo (F14)
+	Accepts []project.PendingRequest // entregas aguardando o aceite (F14)
 	ErrorID int64                    // projeto em que o erro aconteceu
 	AskID   int64                    // pedido em que o erro aconteceu
 	Reason  string                   // motivo digitado, devolvido no erro
@@ -713,7 +726,13 @@ func (s *Server) renderApprovals(w http.ResponseWriter, r *http.Request, status 
 		s.internal(w, r, err)
 		return
 	}
-	d.Dues = asks
+	for _, a := range asks {
+		if a.Kind == project.KindDue {
+			d.Dues = append(d.Dues, a)
+		} else {
+			d.Accepts = append(d.Accepts, a)
+		}
+	}
 	s.render(w, r, status, "approvals", "approvals.title", d)
 }
 

@@ -636,7 +636,7 @@ func (m *memProjects) Allowed(_ context.Context, a project.Actor, p project.Proj
 		out[project.AllowAccess] = true
 	}
 	if a.ID == 3 || a.BreakGlass {
-		out["pause"], out["block"], out["complete"], out["change_due"] = true, true, true, true
+		out["pause"], out["block"], out["acceptance"], out["change_due"] = true, true, true, true
 		out["edit"] = true
 	}
 	if a.ID == 1 || a.BreakGlass {

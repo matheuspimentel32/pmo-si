@@ -20,6 +20,7 @@ type Requests interface {
 	PendingRequests(ctx context.Context, a project.Actor) ([]project.PendingRequest, error)
 	NamedChoices(ctx context.Context, a project.Actor, projectID int64) ([]project.Person, error)
 	RequestDue(ctx context.Context, a project.Actor, id int64, in project.DueInput) error
+	RequestAcceptance(ctx context.Context, a project.Actor, id int64, seen, reason string, named int64) error
 	DecideRequest(ctx context.Context, a project.Actor, projectID, requestID int64, kind string, approve bool, reason string) error
 	WithdrawRequest(ctx context.Context, a project.Actor, projectID, requestID int64, kind string) error
 }
@@ -27,12 +28,13 @@ type Requests interface {
 func (s *Server) requestRoutes(h func(string, rbac.Permission, http.HandlerFunc)) {
 	// Quem pode pedir, retirar e decidir é conferido no store, na transação.
 	h("POST /projetos/{id}/pedidos/prazo", rbac.ProjectView, s.dueRequest)
+	h("POST /projetos/{id}/pedidos/aceite", rbac.ProjectView, s.acceptanceRequest)
 	h("POST /projetos/{id}/pedidos/{item}/retirar", rbac.ProjectView, s.requestWithdraw)
 	h("POST /projetos/{id}/pedidos/{item}/decidir", rbac.ProjectApprove, s.requestDecide)
 	h("POST /projetos/{id}/prazo", rbac.ProjectView, s.dueWithoutRequest)
 }
 
-// loadRequests põe na ficha o pedido pendente e, na edição, quem pode ser indicado para decidir.
+// loadRequests põe na ficha os pedidos pendentes e quem pode ser indicado para decidir.
 func (s *Server) loadRequests(r *http.Request, d *projectViewData) error {
 	list, err := s.d.Projects.Requests(r.Context(), projectActor(r), d.Project.ID)
 	if err != nil {
@@ -40,7 +42,8 @@ func (s *Server) loadRequests(r *http.Request, d *projectViewData) error {
 	}
 	d.DueAsk = project.PendingOf(list, project.KindDue)
 	d.CanDue = d.CanDue && d.DueAsk == nil
-	if d.CanDue && d.Editing {
+	d.AcceptAsk = project.PendingOf(list, project.KindAcceptance)
+	if d.Editing && d.CanDue || !d.Editing && d.Ops[string(project.OpAcceptance)] {
 		d.Named, err = s.d.Projects.NamedChoices(r.Context(), projectActor(r), d.Project.ID)
 	}
 	return err
@@ -85,6 +88,34 @@ func (s *Server) dueRequest(w http.ResponseWriter, r *http.Request) {
 		}
 		return err
 	})
+}
+
+func (s *Server) acceptanceRequest(w http.ResponseWriter, r *http.Request) {
+	reason, named := project.CleanReason(r.PostFormValue("reason")), r.PostFormValue("named_id")
+	namedID, _ := parseID(named)
+	s.projectAction(w, r, "acceptance_request", func(a project.Actor, id int64) error {
+		if reason != "" && !project.ValidReason(reason) {
+			return errReasonMissing
+		}
+		if named != "" && namedID == 0 {
+			return project.ErrInvalid
+		}
+		err := s.d.Projects.RequestAcceptance(r.Context(), a, id, r.PostFormValue("seen"), reason, namedID)
+		if err == nil {
+			s.alertApprovers(r)
+		}
+		return err
+	})
+}
+
+// completeWithoutAcceptance recusa e registra a conclusão direta, que deixou de existir na F14.
+func (s *Server) completeWithoutAcceptance(w http.ResponseWriter, r *http.Request) {
+	p, ok := s.loadProject(w, r)
+	if !ok {
+		return
+	}
+	s.recordProjectDenied(r, project.EvComplete, p.ID, "acceptance_required")
+	s.renderProjectView(w, r, http.StatusForbidden, p, projectViewData{Notice: &notice{"error", "request.err.acceptance_required"}})
 }
 
 func (s *Server) requestWithdraw(w http.ResponseWriter, r *http.Request) {

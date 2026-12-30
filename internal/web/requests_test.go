@@ -25,7 +25,11 @@ func (m *memProjects) PendingRequests(context.Context, project.Actor) ([]project
 	var out []project.PendingRequest
 	for _, r := range m.asks {
 		if r.Pending() {
-			out = append(out, project.PendingRequest{Project: sampleProject(project.StatusInProgress), Request: r, AsSub: true})
+			it := project.PendingRequest{Project: sampleProject(project.StatusInProgress), Request: r, AsSub: true}
+			if r.Kind == project.KindAcceptance {
+				it.OpenItems = []project.OpenActivity{{Stage: "Etapa", Title: "Falta <i>testar", Assignee: "Diego Ramos", Status: project.ActivityTodo}}
+			}
+			out = append(out, it)
 		}
 	}
 	return out, nil
@@ -35,6 +39,9 @@ func (m *memProjects) NamedChoices(context.Context, project.Actor, int64) ([]pro
 }
 func (m *memProjects) RequestDue(_ context.Context, a project.Actor, id int64, in project.DueInput) error {
 	return m.record(projCall{Op: "due_request", Actor: a, ID: id, Arg: strings.Join([]string{in.SeenStatus, in.SeenDue, in.Due, in.Reason, itoa(in.Named)}, "|")})
+}
+func (m *memProjects) RequestAcceptance(_ context.Context, a project.Actor, id int64, seen, reason string, named int64) error {
+	return m.record(projCall{Op: "acceptance_request", Actor: a, ID: id, Arg: seen + "|" + reason + "|" + itoa(named)})
 }
 func (m *memProjects) DecideRequest(_ context.Context, a project.Actor, id, item int64, kind string, approve bool, reason string) error {
 	op := "refuse"
@@ -51,6 +58,11 @@ func sampleDueAsk() project.Request {
 	return project.Request{ID: 8, Kind: project.KindDue, Status: project.RequestPending, RequesterID: 3, Requester: "Carla Nunes",
 		At: time.Date(2026, 12, 20, 15, 0, 0, 0, time.UTC), NamedID: 2, Named: "Bruno Teles", Reason: "Fornecedor <b>atrasou",
 		DueFrom: time.Date(2027, 3, 31, 0, 0, 0, 0, time.UTC), DueTo: time.Date(2027, 5, 10, 0, 0, 0, 0, time.UTC)}
+}
+
+func sampleAcceptAsk() project.Request {
+	return project.Request{ID: 9, Kind: project.KindAcceptance, Status: project.RequestPending, RequesterID: 3, Requester: "Carla Nunes",
+		At: time.Date(2026, 12, 20, 15, 0, 0, 0, time.UTC), Reason: "Resto <b>dispensado", Open: 1}
 }
 
 func TestDueRequestForm(t *testing.T) {
@@ -201,6 +213,112 @@ func TestDueRequestDecision(t *testing.T) {
 			if resp.StatusCode != want.code || !strings.Contains(body, want.msg) || want.msg != "" && !strings.Contains(body, "Texto &lt;i&gt;digitado") {
 				t.Errorf("%v (%s): %d", err, from, resp.StatusCode)
 			}
+		}
+	}
+}
+
+func TestAcceptanceRequest(t *testing.T) {
+	e := newEnv(t)
+	e.proj.status = project.StatusInProgress
+	c := e.client(t)
+	tok := e.login(t, c, "carla.nunes@example.com")
+	_, body := get(t, c, e.srv.URL+"/projetos/5")
+	wantAll(t, body, `action="/projetos/5/pedidos/aceite"`, "Enviar para aceite", `<option value="2">Bruno Teles</option>`)
+	const path = "/projetos/5/pedidos/aceite"
+	form := func(reason, named string) url.Values {
+		return url.Values{"csrf": {tok}, "seen": {"in_progress"}, "reason": {reason}, "named_id": {named}}
+	}
+	resp, _ := post(t, c, e.srv.URL+path, form("", ""))
+	if call, _ := e.proj.last(); resp.Header.Get("Location") != "/projetos/5?m=acceptance_request" || call.Op != "acceptance_request" || call.Arg != "in_progress||0" {
+		t.Errorf("enviar: %d %+v", resp.StatusCode, call)
+	}
+	for err, want := range map[error]struct {
+		code int
+		msg  string
+	}{
+		project.ErrOpenActivities: {http.StatusBadRequest, "Há atividades abertas"},
+		project.ErrRequestPending: {http.StatusConflict, "Já existe um pedido"},
+		project.ErrNotManager:     {http.StatusForbidden, "Você não pode gerenciar"},
+	} {
+		e.proj.nextErr = err
+		resp, body := post(t, c, e.srv.URL+path, form("Texto <i>digitado", "2"))
+		if resp.StatusCode != want.code || !strings.Contains(body, want.msg) || strings.Count(body, "Texto &lt;i&gt;digitado") != 1 || !strings.Contains(body, `<option value="2" selected>`) {
+			t.Errorf("%v: %d", err, resp.StatusCode)
+		}
+	}
+	for _, f := range []url.Values{form("x", ""), form("", "abc")} {
+		if resp, _ := post(t, c, e.srv.URL+path, f); resp.StatusCode != http.StatusBadRequest {
+			t.Errorf("entrada inválida: %d", resp.StatusCode)
+		}
+	}
+	// Com pedido de prazo pendente, a tela explica em vez de oferecer o envio.
+	e.proj.asks = []project.Request{sampleDueAsk()}
+	if _, body := get(t, c, e.srv.URL+"/projetos/5"); strings.Contains(body, path) || !strings.Contains(body, "antes de enviar para aceite") {
+		t.Error("prazo pendente impede o envio")
+	}
+}
+
+// A conclusão direta, que o formulário antigo mandava, é recusada e fica na trilha.
+func TestOldCompletePostIsDenied(t *testing.T) {
+	e := newEnv(t)
+	e.proj.status = project.StatusInProgress
+	c := e.client(t)
+	tok := e.login(t, c, "carla.nunes@example.com")
+	resp, body := post(t, c, e.srv.URL+"/projetos/5/acao", url.Values{"csrf": {tok}, "op": {"complete"}, "seen": {"in_progress"}, "reason": {"Fim"}})
+	if resp.StatusCode != http.StatusForbidden || !strings.Contains(body, "só é concluído com o aceite") {
+		t.Fatalf("conclusão direta: %d", resp.StatusCode)
+	}
+	if _, n := e.proj.last(); n != 0 {
+		t.Error("nada deveria ser gravado")
+	}
+	if last := e.audit.events[len(e.audit.events)-1]; last.Type != project.EvComplete || last.Result != audit.Denied || last.Detail["project_id"] != "5" {
+		t.Errorf("evento: %+v", last)
+	}
+}
+
+func TestAcceptanceDecision(t *testing.T) {
+	e := newEnv(t)
+	e.proj.status = project.StatusAcceptance
+	e.proj.asks = []project.Request{sampleAcceptAsk()}
+	owner := e.client(t)
+	tok := e.login(t, owner, "carla.nunes@example.com")
+	_, body := get(t, owner, e.srv.URL+"/projetos/5")
+	wantAll(t, body, "Aguardando aceite", "Resto &lt;b&gt;dispensado", `action="/projetos/5/pedidos/9/retirar"`)
+	if strings.Contains(body, "/pedidos/9/decidir") {
+		t.Error("quem enviou não vê a decisão")
+	}
+	resp, _ := post(t, owner, e.srv.URL+"/projetos/5/pedidos/9/retirar", url.Values{"csrf": {tok}, "kind": {"acceptance"}})
+	if resp.Header.Get("Location") != "/projetos/5?m=acceptance_withdraw" {
+		t.Errorf("retirar: %d", resp.StatusCode)
+	}
+	c := e.client(t)
+	tok = e.login(t, c, "ana.prado@example.com")
+	_, body = get(t, c, e.srv.URL+"/aprovacoes")
+	wantAll(t, body, "Aceite da entrega", `id="r9"`, "Falta &lt;i&gt;testar", "Resto &lt;b&gt;dispensado", "Devolver")
+	if _, body := get(t, c, e.srv.URL+"/projetos/5"); !strings.Contains(body, `action="/projetos/5/pedidos/9/decidir"`) {
+		t.Error("a decisão também fica na página do projeto")
+	}
+	for dec, op := range map[string]string{"approve": "acceptance_approve", "refuse": "acceptance_refuse"} {
+		resp, _ := post(t, c, e.srv.URL+"/projetos/5/pedidos/9/decidir", url.Values{"csrf": {tok}, "kind": {"acceptance"}, "decision": {dec}, "reason": {"Conferido"}})
+		if call, _ := e.proj.last(); resp.Header.Get("Location") != "/aprovacoes?m="+op || call.Op != op || call.Arg != "9|Conferido" {
+			t.Errorf("%s: %s %+v", dec, resp.Header.Get("Location"), call)
+		}
+	}
+	if resp, _ := post(t, c, e.srv.URL+"/projetos/5/pedidos/9/decidir", url.Values{"csrf": {tok}, "kind": {"acceptance"}, "decision": {"approve"}}); resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("aceite sem comentário: %d", resp.StatusCode)
+	}
+}
+
+func TestAcceptanceInFilters(t *testing.T) {
+	e := newEnv(t)
+	c := e.client(t)
+	e.login(t, c, "carla.nunes@example.com")
+	if _, body := get(t, c, e.srv.URL+"/projetos?status=pending_acceptance"); !strings.Contains(body, `<option value="pending_acceptance" selected>Aguardando aceite</option>`) || e.proj.lastFilter.Status != "pending_acceptance" {
+		t.Error("filtro de status")
+	}
+	for _, path := range []string{"/painel", "/painel/tv"} {
+		if _, body := get(t, c, e.srv.URL+path); !strings.Contains(body, "st-pending_acceptance") {
+			t.Errorf("%s sem Aguardando aceite", path)
 		}
 	}
 }

@@ -86,11 +86,14 @@ func TestProjectViewManageButtonsByRole(t *testing.T) {
 	c := e.client(t)
 	e.login(t, c, "carla.nunes@example.com")
 	_, body := get(t, c, e.srv.URL+"/projetos/5")
-	for _, want := range []string{`action="/projetos/5/acao"`, `value="pause"`, `value="complete"`,
+	for _, want := range []string{`action="/projetos/5/acao"`, `value="pause"`, `action="/projetos/5/pedidos/aceite"`,
 		`name="seen" value="in_progress"`, `href="/projetos/5/editar"`, "no prazo"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("ficha do responsável sem %q", want)
 		}
+	}
+	if strings.Contains(body, `value="complete"`) {
+		t.Error("concluir passa pelo aceite (F14)")
 	}
 	if strings.Contains(body, `value="cancel"`) {
 		t.Error("responsável não cancela (D2 = A)")
@@ -116,10 +119,10 @@ func TestProjectActCallsStore(t *testing.T) {
 	if call.Op != "act:pause" || call.Actor.ID != 3 || call.Arg != "in_progress|Aguardando fornecedor" {
 		t.Fatalf("chamada: %+v", call)
 	}
-	// Concluir sem motivo é aceito (S3).
-	f = url.Values{"csrf": {tok}, "op": {"complete"}, "seen": {"in_progress"}}
+	// Ação sem motivo obrigatório é aceita (S3).
+	f = url.Values{"csrf": {tok}, "op": {"resume"}, "seen": {"paused"}}
 	if resp, _ := post(t, c, e.srv.URL+"/projetos/5/acao", f); resp.StatusCode != http.StatusSeeOther {
-		t.Fatalf("concluir: %d", resp.StatusCode)
+		t.Fatalf("retomar: %d", resp.StatusCode)
 	}
 }
 
@@ -142,7 +145,7 @@ func TestProjectActInputErrors(t *testing.T) {
 	if _, n := e.proj.last(); n != 0 {
 		t.Fatal("nada deveria ser gravado")
 	}
-	if resp, _ := post(t, c, e.srv.URL+"/projetos/5/acao", url.Values{"csrf": {"errado"}, "op": {"complete"}}); resp.StatusCode != http.StatusForbidden {
+	if resp, _ := post(t, c, e.srv.URL+"/projetos/5/acao", url.Values{"csrf": {"errado"}, "op": {"resume"}}); resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("CSRF inválido: %d", resp.StatusCode)
 	}
 }
@@ -163,14 +166,14 @@ func TestProjectActRuleErrors(t *testing.T) {
 	}
 	for _, cs := range cases {
 		e.proj.nextErr = cs.err
-		f := url.Values{"csrf": {tok}, "op": {"complete"}, "seen": {"in_progress"}, "reason": {"<b>ok</b>"}}
+		f := url.Values{"csrf": {tok}, "op": {"resume"}, "seen": {"in_progress"}, "reason": {"<b>ok</b>"}}
 		resp, body := post(t, c, e.srv.URL+"/projetos/5/acao", f)
 		if resp.StatusCode != cs.code || !strings.Contains(body, cs.msg) || !strings.Contains(body, "&lt;b&gt;ok&lt;/b&gt;") {
 			t.Errorf("%v: %d", cs.err, resp.StatusCode)
 		}
 	}
 	e.proj.nextErr = project.ErrNotFound
-	f := url.Values{"csrf": {tok}, "op": {"complete"}, "seen": {"in_progress"}}
+	f := url.Values{"csrf": {tok}, "op": {"resume"}, "seen": {"in_progress"}}
 	if resp, _ := post(t, c, e.srv.URL+"/projetos/5/acao", f); resp.StatusCode != http.StatusNotFound {
 		t.Errorf("projeto sumiu: %d", resp.StatusCode)
 	}

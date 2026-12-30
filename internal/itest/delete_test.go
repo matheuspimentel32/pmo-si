@@ -36,7 +36,7 @@ func deleteFlow(t *testing.T, p pools, users auth.PgUsers) {
 	w.ok(w.st.AddDependency(ctx, as(w.carla), other, oacts["Espera"].ID, project.DepInput{Kind: project.DepActivity, TargetID: acts["Atividade "+secret].ID}))
 	w.ok(w.st.RemoveActivity(ctx, as(w.carla), id, acts["Removida "+secret].ID, acts["Removida "+secret].Version, "Motivo "+secret))
 	w.ok(w.st.SetReference(ctx, as(w.carla), id, "XYZ-1"))
-	w.ok(w.st.Act(ctx, as(w.carla), id, project.OpComplete, project.StatusInProgress, "Concluído "+secret))
+	w.finish(w.carla, id, "Concluído "+secret)
 	time.Sleep(5500 * time.Millisecond) // a fila espera 5 s para não pular transação aberta
 	for range 2 {
 		w.ok(set.QueueSIEM(ctx))
@@ -132,7 +132,9 @@ func deleteFlow(t *testing.T, p pools, users auth.PgUsers) {
 	// A pessoa livre deixa rastros em tudo que guarda o número dela.
 	past, _ := w.project("Encerrado")
 	exec(`UPDATE pmo.projects SET owner_user_id = $1 WHERE id = $2`, gone, past)
-	w.ok(w.st.Act(ctx, as(gone), past, project.OpComplete, project.StatusInProgress, "Concluído"))
+	w.ok(w.st.RequestAcceptance(ctx, as(gone), past, project.StatusInProgress, "Concluído", 0))
+	w.want("entrega aguardando o aceite", del(gone), identity.ErrOpenDuties)
+	w.accept(past)
 	w.ok(notify.Store{Pool: p.app, Projects: w.st}.SetPrefs(ctx, gone, notify.Prefs{Daily: true, Lang: "en-US"}))
 	exec(`INSERT INTO pmo.approver_substitutes (approver_user_id, substitute_user_id, updated_by) VALUES ($1, $2, $3)`, gone, w.diego, w.fab)
 	w.ok(audit.PgRecorder{Pool: p.app}.Record(ctx, audit.Event{ActorID: &gone, Type: audit.LoginSuccess, Result: audit.Success}))

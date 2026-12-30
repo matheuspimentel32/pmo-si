@@ -35,7 +35,7 @@ type dashboardData struct {
 }
 
 // tileStatuses são os status com total próprio no painel.
-var tileStatuses = []string{project.StatusPaused, project.StatusBlocked, project.StatusPending}
+var tileStatuses = []string{project.StatusPaused, project.StatusBlocked, project.StatusPending, project.StatusAcceptance}
 
 // buildDashboard monta o painel com os projetos não arquivados.
 func buildDashboard(items []project.Project, healths map[int64]project.Health, today time.Time) dashboardData {

@@ -25,13 +25,13 @@ func sampleDashboard() dashboardData {
 		hs[p.ID] = project.Health{Level: project.HealthLevels[i%4], Reasons: []project.HealthReason{{Key: project.ReasonLate, Count: 1}}}
 	}
 	items = append(items, project.Project{ID: 20, Status: project.StatusBlocked}, project.Project{ID: 21, Status: project.StatusDone},
-		project.Project{ID: 22, Status: project.StatusPending})
+		project.Project{ID: 22, Status: project.StatusPending}, project.Project{ID: 23, Status: project.StatusAcceptance})
 	return buildDashboard(items, hs, mineDay(21))
 }
 
 func TestBuildDashboard(t *testing.T) {
 	d := sampleDashboard()
-	want := map[string]int{"red": 3, "stalled": 3, "yellow": 2, "green": 2, "paused": 0, "blocked": 1, "pending_approval": 1}
+	want := map[string]int{"red": 3, "stalled": 3, "yellow": 2, "green": 2, "paused": 0, "blocked": 1, "pending_approval": 1, "pending_acceptance": 1}
 	for _, tl := range d.Tiles {
 		if tl.Count != want[tl.Key] {
 			t.Errorf("%s: %d, esperado %d", tl.Key, tl.Count, want[tl.Key])

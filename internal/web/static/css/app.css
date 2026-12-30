@@ -176,8 +176,8 @@ summary.button { list-style: none; cursor: pointer; }
 .health ul { margin: 0 0 .4rem; padding-left: 1.25rem; }
 
 /* Revisão da 1.7: alvo de toque nos links de lista e cor de status coerente com o texto */
-td > a, .rows a:not(.button), h2 > a { display: inline-flex; align-items: center; min-height: var(--toque); }
-.st-paused, .st-blocked, .st-pending_approval { background: var(--alerta); }
+td > a, .rows a:not(.button), h2 > a, h3 > a { display: inline-flex; align-items: center; min-height: var(--toque); }
+.st-paused, .st-blocked, .st-pending_approval, .st-pending_acceptance { background: var(--alerta); }
 .st-rejected, .st-cancelled, .st-draft { background: #e3e6eb; }
 
 /* Painel da equipe e modo TV (3.1) */

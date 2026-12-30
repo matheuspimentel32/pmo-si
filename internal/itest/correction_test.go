@@ -178,7 +178,7 @@ func correctionFlow(t *testing.T, p pools, users auth.PgUsers) {
 			last.Changes[0].From != "Bruno Teles" || last.Changes[0].To != "Ana Prado" {
 			t.Errorf("histórico da troca: %+v", last)
 		}
-		w.ok(w.st.Act(ctx, as(w.carla), id, project.OpComplete, run, "Fim"))
+		w.finish(w.carla, id, "Fim")
 		w.want("projeto concluído", change(as(w.ana), id, project.StatusDone, w.ana, w.bruno), project.ErrStatus)
 		if ok, no := events("project.change_approver", "success", id), events("project.change_approver", "denied", id); ok != 2 || no != 8 {
 			t.Errorf("trocas e recusas na trilha: %d e %d", ok, no)
@@ -205,7 +205,7 @@ func correctionFlow(t *testing.T, p pools, users auth.PgUsers) {
 			return w.st.Act(ctx, a, id, project.OpReopen, seen, reason)
 		}
 		w.want("em andamento", reopen(as(w.carla), id, run, "Motivo"), project.ErrStatus)
-		w.ok(w.st.Act(ctx, as(w.carla), id, project.OpComplete, run, "Fim"))
+		w.finish(w.carla, id, "Fim")
 		before := get(id)
 		w.want("sem motivo", reopen(as(w.carla), id, done, ""), project.ErrInvalid)
 		w.want("quem só executa atividades", reopen(as(w.diego), id, done, "Motivo"), project.ErrNotManager)
@@ -227,7 +227,7 @@ func correctionFlow(t *testing.T, p pools, users auth.PgUsers) {
 		}
 		w.want("reabrir de novo", reopen(as(w.carla), id, done, "Motivo"), project.ErrStatus)
 		w.changeDue(id, w.due)
-		w.ok(w.st.Act(ctx, as(w.carla), id, project.OpComplete, run, "Fim de novo"))
+		w.finish(w.carla, id, "Fim de novo")
 		w.ok(w.st.Act(ctx, as(w.carla), id, project.OpArchive, done, ""))
 		w.want("arquivado", reopen(as(w.carla), id, done, "Motivo"), project.ErrStatus)
 		w.ok(w.st.Act(ctx, as(w.carla), id, project.OpUnarchive, done, ""))
@@ -245,7 +245,7 @@ func correctionFlow(t *testing.T, p pools, users auth.PgUsers) {
 		id, err := p.sent(t, as(w.diego), in)
 		w.ok(err)
 		w.ok(w.st.Decide(ctx, as(w.ana), id, project.Approve, "Motivo"))
-		w.ok(w.st.Act(ctx, as(w.carla), id, project.OpComplete, project.StatusInProgress, "Fim"))
+		w.finish(w.carla, id, "Fim")
 		w.want("administrador que não abre o projeto", w.st.Act(ctx, as(w.fab), id, project.OpReopen, project.StatusDone, "Motivo"), project.ErrNotManager)
 		w.ok(w.st.Act(ctx, as(w.carla), id, project.OpReopen, project.StatusDone, "Motivo"))
 		w.ok(w.st.Act(ctx, as(w.ana), id, project.OpCancel, project.StatusInProgress, "Fim do teste"))

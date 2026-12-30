@@ -591,7 +591,7 @@ func TestEveryTemplateRendersInBothLanguages(t *testing.T) {
 			Ops: map[string]bool{"edit": true}, Errors: project.FieldErrors{"detail_risks": "details.err.both"}, extrasView: extrasView{CanOwner: true}, Plan: samplePlanView()},
 		"project_export": exportData{Project: sampleProject(project.StatusInProgress), History: sampleEdits(), Stages: []exportStage{{"E", []exportActivity{{Activity: project.Activity{Title: "A", Status: "done"}, Evidence: sampleEvidence()}}}}},
 		"project_import": importData{Errors: []project.ImportError{{Line: 2, Column: "due", Key: "project.err.due"}, {Key: "import.err.empty"}}, Limit: true},
-		"project_view": projectViewData{DueAsk: &project.Request{CanDecide: true, CanWithdraw: true, RequesterRoot: true}, Decide: true, Pencil: true, Project: sampleProject(project.StatusInProgress), History: sampleHistory(), CanEdit: true, Health: sampleHealth(),
+		"project_view": projectViewData{Ops: map[string]bool{"acceptance": true}, AcceptAsk: &project.Request{CanDecide: true, CanWithdraw: true}, DueAsk: &project.Request{CanDecide: true, CanWithdraw: true, RequesterRoot: true}, Decide: true, Pencil: true, Project: sampleProject(project.StatusInProgress), History: sampleHistory(), CanEdit: true, Health: sampleHealth(),
 			Chart: buildChart(sampleSnapshots(), burnup), extrasView: extrasView{CanOwner: true, NewOwners: samplePeople()},
 			Notice: &notice{"ok", "project.ok.submitted"}, Plan: samplePlanView()},
 		"project_list": projectListData{Items: healthRows([]project.Project{sampleProject(project.StatusInProgress), sampleProject(project.StatusPaused)},
@@ -605,7 +605,8 @@ func TestEveryTemplateRendersInBothLanguages(t *testing.T) {
 		"activity_form": activityFormData{Project: sampleProject(project.StatusInProgress), Activity: project.Activity{ID: 21},
 			Errors: project.FieldErrors{"weight": "activity.err.weight"}},
 		"approvals": approvalsData{Items: []project.Pending{{Project: sampleProject(project.StatusPending), AsSubstitute: true}},
-			Dues: []project.PendingRequest{{Project: sampleProject(project.StatusInProgress), Request: sampleDueAsk(), AsNamed: true}}},
+			Dues:    []project.PendingRequest{{Project: sampleProject(project.StatusInProgress), Request: sampleDueAsk(), AsNamed: true}},
+			Accepts: []project.PendingRequest{{Project: sampleProject(project.StatusAcceptance), Request: sampleAcceptAsk(), AsSub: true, OpenItems: []project.OpenActivity{{Title: "A", Status: "todo"}}}}},
 		"admin_substitutes": substitutesData{Rows: sampleSubstitutes(), Approvers: samplePeople()},
 	}
 	type sample struct {

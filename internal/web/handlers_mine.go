@@ -71,7 +71,11 @@ func (s *Server) homeApprovals(r *http.Request) ([]homeApproval, error) {
 		out = append(out, homeApproval{p.Project, "start", "p" + strconv.FormatInt(p.ID, 10), p.AsSubstitute, false})
 	}
 	for _, a := range asks {
-		out = append(out, homeApproval{a.Project, "dues", "r" + strconv.FormatInt(a.ID, 10), a.AsSub, a.AsNamed})
+		kind := "dues"
+		if a.Kind == project.KindAcceptance {
+			kind = "accepts"
+		}
+		out = append(out, homeApproval{a.Project, kind, "r" + strconv.FormatInt(a.ID, 10), a.AsSub, a.AsNamed})
 	}
 	return out, nil
 }

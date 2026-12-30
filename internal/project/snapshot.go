@@ -34,7 +34,7 @@ func (s Store) TakeSnapshots(ctx context.Context) error {
 		WHERE p.status = ANY($1) AND NOT p.archived
 		GROUP BY p.id, d.today
 		ON CONFLICT (project_id, snapshot_date) DO UPDATE SET total_weight = EXCLUDED.total_weight,
-			planned_weight = EXCLUDED.planned_weight, done_weight = EXCLUDED.done_weight, taken_at = now()`, active)
+			planned_weight = EXCLUDED.planned_weight, done_weight = EXCLUDED.done_weight, taken_at = now()`, underway)
 	return err
 }
 

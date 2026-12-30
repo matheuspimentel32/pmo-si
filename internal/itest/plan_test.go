@@ -166,11 +166,13 @@ func planFlow(t *testing.T, p pools, users auth.PgUsers) {
 		ok(t, "planejar pausado", st.CreateStage(ctx, as(carla), id, "E2"))
 		ok(t, "retomar", st.Act(ctx, as(carla), id, project.OpResume, "paused", ""))
 
-		want(t, "concluir com aberta sem motivo (D4 = A)", st.Act(ctx, as(carla), id, project.OpComplete, "in_progress", ""), project.ErrOpenActivities)
-		ok(t, "concluir com motivo", st.Act(ctx, as(carla), id, project.OpComplete, "in_progress", "Resto não é mais preciso"))
-		if h := last(t, id); h.Action != "complete" || h.OpenAtDone != "1" {
+		want(t, "concluir com aberta sem motivo (D4 = A)", st.RequestAcceptance(ctx, as(carla), id, "in_progress", "", 0), project.ErrOpenActivities)
+		ok(t, "concluir com motivo", st.RequestAcceptance(ctx, as(carla), id, "in_progress", "Resto não é mais preciso", 0))
+		if h := last(t, id); h.Action != "acceptance_request" || h.OpenAtDone != "1" {
 			t.Errorf("histórico da conclusão: %+v", h)
 		}
+		want(t, "planejar aguardando aceite", st.CreateStage(ctx, as(carla), id, "E3"), project.ErrStatus)
+		newWorld(t, p, users).accept(id)
 		want(t, "planejar encerrado", st.CreateStage(ctx, as(carla), id, "E3"), project.ErrStatus)
 	})
 

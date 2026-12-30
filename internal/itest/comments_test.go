@@ -61,7 +61,7 @@ func commentFlow(t *testing.T, p pools, users auth.PgUsers) {
 
 	w.want("remover de outra pessoa", st.RemoveComment(ctx, as(w.ana), id, list[0].ID), project.ErrNotAuthor)
 	w.want("remover por outro projeto", st.RemoveComment(ctx, as(w.diego), other, list[0].ID), project.ErrNotFound)
-	w.ok(st.Act(ctx, as(w.carla), id, project.OpComplete, project.StatusInProgress, "Fim"))
+	w.finish(w.carla, id, "Fim")
 	w.ok(st.Act(ctx, as(w.carla), id, project.OpArchive, project.StatusDone, ""))
 	w.want("arquivado", st.AddComment(ctx, as(w.diego), id, "x"), project.ErrStatus)
 	w.ok(st.RemoveComment(ctx, as(w.diego), id, list[0].ID))

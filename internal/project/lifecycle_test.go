@@ -30,7 +30,7 @@ func TestCheckOpOwnerActions(t *testing.T) {
 		status string
 	}{
 		{OpPause, StatusInProgress}, {OpBlock, StatusInProgress}, {OpResume, StatusPaused},
-		{OpResume, StatusBlocked}, {OpComplete, StatusInProgress}, {OpChangeDue, StatusInProgress},
+		{OpResume, StatusBlocked}, {OpAcceptance, StatusInProgress}, {OpChangeDue, StatusInProgress},
 		{OpChangeDue, StatusPaused}, {OpChangeDue, StatusBlocked},
 	}
 	for _, c := range cases {
@@ -56,7 +56,10 @@ func TestCheckOpStatusFirst(t *testing.T) {
 		status string
 	}{
 		{OpPause, StatusPaused}, {OpBlock, StatusBlocked}, {OpResume, StatusInProgress},
-		{OpComplete, StatusPaused}, {OpComplete, StatusBlocked}, // S4
+		{OpAcceptance, StatusPaused}, {OpAcceptance, StatusBlocked}, {OpAcceptance, StatusAcceptance},
+		// Aguardando aceite, nada muda no projeto (F14, S5).
+		{OpPause, StatusAcceptance}, {OpBlock, StatusAcceptance}, {OpCancel, StatusAcceptance}, {OpEdit, StatusAcceptance},
+		{OpChangeDue, StatusAcceptance}, {OpChangeOwner, StatusAcceptance}, {OpChangeApprover, StatusAcceptance}, {OpArchive, StatusAcceptance},
 		{OpCancel, StatusDone}, {OpCancel, StatusPending}, {OpChangeDue, StatusDone},
 		{OpChangeDue, StatusPending}, {OpArchive, StatusInProgress}, {OpUnarchive, StatusPaused},
 		{OpPause, StatusDraft},
@@ -164,7 +167,7 @@ func TestStatusOpsAndReason(t *testing.T) {
 			t.Errorf("%s deveria ser aceita", op)
 		}
 	}
-	for _, s := range []string{"change_due", "approve", "", "PAUSE"} {
+	for _, s := range []string{"change_due", "approve", "", "PAUSE", "complete", "acceptance", "edit", "change_owner"} {
 		if ValidStatusOp(s) {
 			t.Errorf("%q não deveria ser aceita em Act", s)
 		}
@@ -174,7 +177,7 @@ func TestStatusOpsAndReason(t *testing.T) {
 			t.Errorf("%s sem motivo deveria ser recusado", op)
 		}
 	}
-	for _, op := range []Op{OpWithdraw, OpResume, OpComplete, OpArchive, OpUnarchive} { // S3
+	for _, op := range []Op{OpWithdraw, OpResume, OpArchive, OpUnarchive} { // S3
 		if !ReasonOK(op, "") {
 			t.Errorf("%s sem motivo deveria passar", op)
 		}

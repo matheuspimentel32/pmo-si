@@ -112,7 +112,7 @@ func (s Store) Approvals(ctx context.Context) error {
 	return s.requests(ctx)
 }
 
-// requests avisa dos pedidos de prazo (F14) todos os que podem decidir. A chave é o pedido e a pessoa:
+// requests avisa dos pedidos de prazo e de aceite (F14) todos os que podem decidir. A chave é o pedido e a pessoa:
 // quem passa a poder decidir depois, por troca de aprovador ou de substituto, também recebe.
 func (s Store) requests(ctx context.Context) error {
 	_, err := s.Pool.Exec(ctx, `INSERT INTO pmo.outbox (channel, user_id, kind, lang, items, dedupe_key)
@@ -235,7 +235,7 @@ func (s Store) portfolio(ctx context.Context, viewer project.Actor) ([]Item, err
 		}
 	}
 	var out []Item
-	for _, k := range []string{"health_red", "health_stalled", "health_yellow", "health_green", "status_paused", "status_blocked", "status_pending_approval"} {
+	for _, k := range []string{"health_red", "health_stalled", "health_yellow", "health_green", "status_paused", "status_blocked", "status_pending_approval", "status_pending_acceptance"} {
 		if count[k] > 0 {
 			out = append(out, Item{Event: k, Count: count[k]})
 		}
@@ -292,7 +292,7 @@ func (s Store) team(ctx context.Context, today time.Time) error {
 	}
 	rows, err := s.Pool.Query(ctx, `SELECT 'team_' || h.action, h.project_id FROM pmo.project_history h
 		JOIN pmo.projects p ON p.id = h.project_id AND NOT p.restricted
-		WHERE h.occurred_at > $1 AND h.action IN ('approve', 'block', 'complete', 'reopen', 'cancel') AND h.to_status <> h.from_status
+		WHERE h.occurred_at > $1 AND h.action IN ('approve', 'block', 'acceptance_approve', 'reopen', 'cancel') AND h.to_status <> h.from_status
 		ORDER BY h.occurred_at, h.id LIMIT 50`, since)
 	if err != nil {
 		return err

@@ -63,7 +63,7 @@ func CleanSearch(s string) (string, bool) {
 
 // ListStatuses são os status que aparecem nas listas (S1: tudo que não é rascunho).
 var ListStatuses = []string{StatusPending, StatusInProgress, StatusPaused, StatusBlocked,
-	StatusDone, StatusRejected, StatusCancelled}
+	StatusAcceptance, StatusDone, StatusRejected, StatusCancelled}
 
 // ClosedStatuses são os status que podem estar arquivados (spec §4).
 var ClosedStatuses = closed
@@ -158,23 +158,7 @@ func (s Store) Act(ctx context.Context, a Actor, id int64, op Op, seen, reason s
 				return err
 			}
 		}
-		var detail map[string]string
-		if op == OpComplete {
-			if err := noPending(ctx, tx, id, KindDue); err != nil {
-				return err
-			}
-			open, err := openActivities(ctx, tx, id)
-			if err != nil {
-				return err
-			}
-			if open > 0 && reason == "" {
-				return ErrOpenActivities // D4 = A da 1.4
-			}
-			if open > 0 {
-				detail = map[string]string{"open_activities": strconv.Itoa(open)}
-			}
-		}
-		return setStatus(ctx, tx, a, id, cur.status, rule.to, string(op), reason, detail)
+		return setStatus(ctx, tx, a, id, cur.status, rule.to, string(op), reason, nil)
 	})
 }
 

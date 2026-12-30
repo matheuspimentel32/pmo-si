@@ -113,7 +113,7 @@ func phase6Flow(t *testing.T, p pools, users auth.PgUsers) {
 		mustFail(t, p.app, "apagar detalhe", `DELETE FROM pmo.project_details WHERE project_id = $1`, id)
 		mustFail(t, p.app, "texto com não se aplica", `UPDATE pmo.project_details SET content = 'x', not_applicable = true WHERE project_id = $1`, id)
 		mustFail(t, p.app, "seção inventada", `INSERT INTO pmo.project_details (project_id, section) VALUES ($1, 'cor')`, id)
-		w.ok(st.Act(ctx, as(w.carla), id, project.OpComplete, "in_progress", "Fim"))
+		w.finish(w.carla, id, "Fim")
 		w.want("concluído", st.Edit(ctx, as(w.carla), id, in.Tag(), old, "Motivo"), project.ErrStatus)
 	})
 

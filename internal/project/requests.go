@@ -12,8 +12,11 @@ import (
 // Pedidos sobre projeto aprovado (plano F14). Quem conduz pede e outra pessoa decide; a regra de quem
 // decide é uma só, aqui, e o banco repete a separação de funções (migração 0024).
 
-// KindDue é o pedido de alteração do prazo final (texto igual ao CHECK da 0024).
-const KindDue = "due"
+// Tipos de pedido (texto igual ao CHECK da 0024).
+const (
+	KindDue        = "due"        // alteração do prazo final
+	KindAcceptance = "acceptance" // aceite da entrega
+)
 
 // Situações do pedido (texto igual ao CHECK da 0024).
 const (
@@ -30,6 +33,14 @@ const (
 	EvDueWithdraw = "project.due_withdraw"
 	EvDueApprove  = "project.due_approve"
 	EvDueRefuse   = "project.due_refuse"
+
+	EvAcceptanceRequest  = "project.acceptance_request"
+	EvAcceptanceWithdraw = "project.acceptance_withdraw"
+	EvAcceptanceApprove  = "project.acceptance_approve" // aceite: o projeto fica concluído
+	EvAcceptanceRefuse   = "project.acceptance_refuse"  // devolução: volta a Em andamento
+
+	// EvComplete é a conclusão direta, que a F14 substituiu pelo aceite: hoje só aparece recusada.
+	EvComplete = "project.complete"
 )
 
 // ActDueClose é a linha do histórico do pedido encerrado com o cancelamento do projeto.
@@ -37,11 +48,12 @@ const ActDueClose = "due_close"
 
 // requestEvents liga o tipo do pedido aos eventos de retirar, aprovar e recusar.
 var requestEvents = map[string]struct{ withdraw, approve, refuse string }{
-	KindDue: {EvDueWithdraw, EvDueApprove, EvDueRefuse},
+	KindDue:        {EvDueWithdraw, EvDueApprove, EvDueRefuse},
+	KindAcceptance: {EvAcceptanceWithdraw, EvAcceptanceApprove, EvAcceptanceRefuse},
 }
 
 func init() {
-	securityOnSuccess[EvDueRequest] = true
+	securityOnSuccess[EvDueRequest], securityOnSuccess[EvAcceptanceRequest] = true, true
 	for _, e := range requestEvents {
 		securityOnSuccess[e.withdraw], securityOnSuccess[e.approve], securityOnSuccess[e.refuse] = true, true, true
 	}
@@ -165,8 +177,37 @@ func (s Store) Requests(ctx context.Context, viewer Actor, projectID int64) ([]R
 type PendingRequest struct {
 	Project Project
 	Request
-	AsNamed bool // decide por ter sido indicado no pedido
-	AsSub   bool // decide como substituto do aprovador
+	AsNamed   bool           // decide por ter sido indicado no pedido
+	AsSub     bool           // decide como substituto do aprovador
+	OpenItems []OpenActivity // atividades abertas, no pedido de aceite
+}
+
+// OpenActivity é uma atividade não concluída de projeto que aguarda o aceite.
+type OpenActivity struct {
+	ProjectID int64
+	Stage     string
+	Title     string
+	Assignee  string
+	Due       time.Time
+	Status    string
+}
+
+// openItems lista as atividades abertas dos projetos que aguardam o aceite.
+func (s Store) openItems(ctx context.Context, projectIDs []int64) (map[int64][]OpenActivity, error) {
+	rows, err := s.Pool.Query(ctx, `SELECT a.project_id, s.name, a.title, u.display_name, a.due_date, a.status
+		FROM pmo.activities a JOIN pmo.stages s ON s.id = a.stage_id JOIN pmo.users u ON u.id = a.assignee_user_id
+		JOIN pmo.projects p ON p.id = a.project_id
+		WHERE a.project_id = ANY($1) AND p.status = 'pending_acceptance' AND a.removed_at IS NULL AND a.status <> 'done'
+		ORDER BY a.due_date, a.id`, projectIDs)
+	if err != nil {
+		return nil, err
+	}
+	list, err := pgx.CollectRows(rows, pgx.RowToStructByPos[OpenActivity])
+	out := map[int64][]OpenActivity{}
+	for _, a := range list {
+		out[a.ProjectID] = append(out[a.ProjectID], a)
+	}
+	return out, err
 }
 
 // PendingRequests lista os pedidos que o ator pode decidir agora.
@@ -198,8 +239,15 @@ func (s Store) PendingRequests(ctx context.Context, a Actor) ([]PendingRequest, 
 	if err != nil {
 		return nil, err
 	}
+	open, err := s.openItems(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
 	for i := range list {
 		it := &list[i]
+		if it.Kind == KindAcceptance {
+			it.OpenItems = open[it.Project.ID]
+		}
 		for _, p := range projects {
 			if p.ID == it.Project.ID {
 				it.Project = p
@@ -319,6 +367,48 @@ func (s Store) RequestDue(ctx context.Context, a Actor, id int64, in DueInput) e
 	})
 }
 
+// RequestAcceptance envia a entrega para o aceite. O projeto fica parado em Aguardando aceite até a decisão;
+// com atividade aberta, a justificativa é obrigatória.
+func (s Store) RequestAcceptance(ctx context.Context, a Actor, id int64, seen, reason string, named int64) error {
+	reason = CleanReason(reason)
+	if reason != "" && !ValidReason(reason) || named < 0 {
+		return ErrInvalid
+	}
+	d := map[string]string{"project_id": idText(id)}
+	return s.run(ctx, a, EvAcceptanceRequest, d, func(tx pgx.Tx) error {
+		cur, err := s.lockFor(ctx, tx, a, id, OpAcceptance, seen)
+		if err != nil {
+			return err
+		}
+		if err := noPending(ctx, tx, id, KindDue); err != nil {
+			return err
+		}
+		open, err := openActivities(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if open > 0 && reason == "" {
+			return ErrOpenActivities
+		}
+		if err := checkNamed(ctx, tx, a, id, named); err != nil {
+			return err
+		}
+		var rid int64
+		if err := tx.QueryRow(ctx, `INSERT INTO pmo.project_requests
+			(project_id, kind, requested_by, requested_break_glass, extra_approver_id, reason, open_activities)
+			VALUES ($1, 'acceptance', $2, $3, nullif($4::bigint, 0), nullif($5, ''), $6) RETURNING id`,
+			id, a.ID, a.BreakGlass, named, reason, open).Scan(&rid); err != nil {
+			return err
+		}
+		detail := askDetail(rid, named)
+		if open > 0 {
+			detail["open_activities"] = strconv.Itoa(open)
+		}
+		merge(d, detail)
+		return setStatus(ctx, tx, a, id, cur.status, StatusAcceptance, historyAction(EvAcceptanceRequest), reason, detail)
+	})
+}
+
 // ask é o pedido travado na transação.
 type ask struct {
 	id, by, named int64
@@ -395,7 +485,14 @@ func (s Store) DecideRequest(ctx context.Context, a Actor, projectID, requestID 
 			detail["as_substitute"] = "true"
 		}
 		merge(d, detail)
-		return s.applyDue(ctx, tx, a, projectID, cur, r, ev, approve, reason, detail)
+		if kind == KindDue {
+			return s.applyDue(ctx, tx, a, projectID, cur, r, ev, approve, reason, detail)
+		}
+		to := StatusInProgress
+		if approve {
+			to = StatusDone
+		}
+		return setStatus(ctx, tx, a, projectID, StatusAcceptance, to, historyAction(ev), reason, detail)
 	})
 }
 
@@ -457,6 +554,9 @@ func (s Store) WithdrawRequest(ctx context.Context, a Actor, projectID, requestI
 			return err
 		}
 		merge(d, r.detail())
+		if kind == KindAcceptance {
+			return setStatus(ctx, tx, a, projectID, StatusAcceptance, StatusInProgress, historyAction(evs.withdraw), "", r.detail())
+		}
 		return addHistory(ctx, tx, a, projectID, historyAction(evs.withdraw), cur.status, cur.status, "", r.detail())
 	})
 }

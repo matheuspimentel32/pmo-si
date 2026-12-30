@@ -83,6 +83,16 @@
 {{define "request_who"}}<dt>{{t "request.by"}}</dt><dd>{{.Requester}}{{if .RequesterRoot}} <span class="badge warn">{{t "history.break_glass"}}</span>{{end}}</dd>
     <dt>{{t "request.at"}}</dt><dd>{{datetime .At}}</dd>
     {{with .Named}}<dt>{{t "request.named_person"}}</dt><dd>{{.}}</dd>{{end}}{{end}}
+{{define "request_accept"}}<dl class="summary">
+    {{template "request_who" .}}
+    <dt>{{t "request.reason"}}</dt><dd class="text">{{with .Reason}}{{.}}{{else}}{{t "details.empty"}}{{end}}</dd>
+  </dl>{{end}}
+{{define "request_accept_decide"}}<label class="field">{{t "approvals.reason"}}
+      <textarea name="reason" maxlength="1000" rows="2" required>{{.}}</textarea></label>
+    <div class="actions">
+      <button type="submit" name="decision" value="approve">{{t "request.accept"}}</button>
+      <button type="submit" name="decision" value="refuse" class="secondary">{{t "request.return"}}</button>
+    </div>{{end}}
 {{define "request_due_decide"}}<label class="field">{{t "approvals.reason"}}
       <textarea name="reason" maxlength="1000" rows="2" required>{{.}}</textarea></label>
     <div class="actions">

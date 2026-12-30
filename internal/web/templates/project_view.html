@@ -26,6 +26,24 @@
   </form>
 </section>
 {{end}}
+{{with $d.AcceptAsk}}
+<section class="card form" id="aceite">
+  <h2>{{t "request.accept_title"}}</h2>
+  <p class="alert warn">{{t "request.accept_pending"}}</p>
+  {{template "request_accept" .}}
+  {{if $d.Plan.Open}}<p><strong>{{t "plan.open"}}: {{$d.Plan.Open}}</strong></p>
+  <ul class="rows">{{range $d.Plan.Stages}}{{$st := .}}{{range .Items}}{{if ne .Activity.Status "done"}}<li><div class="activity"><strong>{{.Title}}</strong>
+    <span class="muted">{{$st.Name}} · {{.AssigneeName}} · {{date .Due}} · {{t (printf "activity.status.%s" .Activity.Status)}}</span></div></li>{{end}}{{end}}{{end}}</ul>{{end}}
+  {{if .CanDecide}}<form method="post" action="/projetos/{{$p.ID}}/pedidos/{{.ID}}/decidir">
+    <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="kind" value="acceptance"><input type="hidden" name="from" value="ficha">
+    {{template "request_accept_decide" $d.AskReason}}
+  </form>{{end}}
+  {{if .CanWithdraw}}<form method="post" action="/projetos/{{$p.ID}}/pedidos/{{.ID}}/retirar">
+    <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="kind" value="acceptance">
+    <button type="submit" class="secondary">{{t "request.accept_withdraw"}}</button>
+  </form>{{end}}
+</section>
+{{end}}
 {{with $d.DueAsk}}
 <section class="card form" id="pedido-prazo">
   <h2>{{t "request.due_title"}}</h2>
@@ -192,10 +210,26 @@
   </form>
 </section>
 {{end}}
+{{if index $d.Ops "acceptance"}}
+<section class="card form" id="enviar-aceite">
+  <h2>{{t "request.accept_send"}}</h2>
+  <p class="muted">{{t "request.accept_hint"}}</p>
+  {{if $d.DueAsk}}<p class="alert warn">{{t "request.accept_due_first"}}</p>{{else}}
+  {{if $d.Plan.Open}}<p class="alert warn">{{t "plan.open"}}: <strong>{{$d.Plan.Open}}</strong>. {{t "plan.open_hint"}}</p>{{end}}
+  <form method="post" action="/projetos/{{$p.ID}}/pedidos/aceite">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input type="hidden" name="seen" value="{{$p.Status}}">
+    <label class="field">{{t "request.reason"}}
+      <textarea name="reason" maxlength="1000" rows="2"{{if $d.Plan.Open}} required{{end}}>{{$d.AcceptReason}}</textarea></label>
+    <label class="field">{{t "request.named"}}
+      <select name="named_id"><option value="">{{t "request.named_none"}}</option>{{range $d.Named}}<option value="{{.ID}}"{{if eq .ID $d.NamedID}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+    <button type="submit">{{t "request.accept_send"}}</button>
+  </form>{{end}}
+</section>
+{{end}}
 {{if $d.Buttons}}
 <section class="card form">
   <h2>{{t "project.manage"}}</h2>
-  {{if and (index $d.Ops "complete") $d.Plan.Open}}<p class="alert warn">{{t "plan.open"}}: <strong>{{$d.Plan.Open}}</strong>. {{t "plan.open_hint"}}</p>{{end}}
   <form method="post" action="/projetos/{{$p.ID}}/acao">
     <input type="hidden" name="csrf" value="{{.CSRF}}">
     <input type="hidden" name="seen" value="{{$p.Status}}">

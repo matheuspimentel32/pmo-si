@@ -51,5 +51,24 @@
 {{else}}
 <section class="card"><p class="muted">{{t "approvals.none"}}</p></section>
 {{end}}
+<h2 id="aceites">{{t "approvals.accepts"}} <span class="badge">{{len .Data.Accepts}}</span></h2>
+{{range .Data.Accepts}}
+<section class="card form" id="r{{.ID}}">
+  <h3><a href="/projetos/{{.Project.ID}}">{{.Project.Title}}</a></h3>
+  {{template "request_role" .}}
+  <dl class="summary"><dt>{{t "project.owner"}}</dt><dd>{{.Project.OwnerName}}</dd><dt>{{t "project.due"}}</dt><dd>{{date .Project.Due}}</dd></dl>
+  {{template "request_accept" .Request}}
+  {{if .OpenItems}}<p><strong>{{t "plan.open"}}: {{len .OpenItems}}</strong></p>
+  <ul class="rows">{{range .OpenItems}}<li><div class="activity"><strong>{{.Title}}</strong>
+    <span class="muted">{{.Stage}} · {{.Assignee}} · {{date .Due}} · {{t (printf "activity.status.%s" .Status)}}</span></div></li>{{end}}</ul>{{end}}
+  <p><a class="button secondary" href="/projetos/{{.Project.ID}}">{{t "approvals.see_all"}}</a></p>
+  <form method="post" action="/projetos/{{.Project.ID}}/pedidos/{{.ID}}/decidir">
+    <input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="kind" value="acceptance">
+    {{if eq .ID $askID}}{{template "request_accept_decide" $reason}}{{else}}{{template "request_accept_decide" ""}}{{end}}
+  </form>
+</section>
+{{else}}
+<section class="card"><p class="muted">{{t "approvals.none"}}</p></section>
+{{end}}
 {{end}}
 {{define "request_role"}}{{if .AsNamed}}<p><span class="badge">{{t "request.as_named"}}</span></p>{{else if .AsSub}}<p><span class="badge">{{t "approvals.as_substitute"}}</span> {{.Project.ApproverName}}</p>{{end}}{{end}}

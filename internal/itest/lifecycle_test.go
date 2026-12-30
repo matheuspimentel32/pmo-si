@@ -83,7 +83,7 @@ func lifecycleFlow(t *testing.T, p pools, users auth.PgUsers) {
 			AND from_status = 'in_progress' AND to_status = 'paused' AND reason = 'Aguardando fornecedor' AND actor_user_id = $2`, id, carla); n != 1 {
 			t.Error("pausa sem histórico completo")
 		}
-		want(t, "concluir pausado (S4)", st.Act(ctx, as(carla), id, project.OpComplete, "paused", ""), project.ErrStatus)
+		want(t, "concluir pausado (S4)", st.RequestAcceptance(ctx, as(carla), id, "paused", "", 0), project.ErrStatus)
 		if err := st.Act(ctx, as(carla), id, project.OpResume, "paused", ""); err != nil {
 			t.Fatalf("retomar sem motivo (S3): %v", err)
 		}
@@ -110,9 +110,7 @@ func lifecycleFlow(t *testing.T, p pools, users auth.PgUsers) {
 	t.Run("arquivar e desarquivar (D3 = A) e listas", func(t *testing.T) {
 		id := approved("Integração 1.3: arquivar")
 		want(t, "arquivar em andamento", st.Act(ctx, as(carla), id, project.OpArchive, "in_progress", ""), project.ErrStatus)
-		if err := st.Act(ctx, as(carla), id, project.OpComplete, "in_progress", "Entregue"); err != nil {
-			t.Fatalf("concluir: %v", err)
-		}
+		newWorld(t, p, users).finish(carla, id, "Entregue")
 		want(t, "solicitante arquiva projeto executado", st.Act(ctx, as(diego), id, project.OpArchive, "done", ""), project.ErrNotManager)
 		if err := st.Act(ctx, as(carla), id, project.OpArchive, "done", ""); err != nil {
 			t.Fatalf("arquivar: %v", err)
@@ -191,12 +189,15 @@ func lifecycleFlow(t *testing.T, p pools, users auth.PgUsers) {
 		id := approved("Integração 1.3: corrida")
 		var wg sync.WaitGroup
 		errs := make([]error, 2)
-		ops := []project.Op{project.OpComplete, project.OpPause}
+		ops := []func() error{
+			func() error { return st.RequestAcceptance(ctx, as(carla), id, "in_progress", "Motivo do teste", 0) },
+			func() error { return st.Act(ctx, as(carla), id, project.OpPause, "in_progress", "Motivo do teste") },
+		}
 		for i := range ops {
 			wg.Add(1)
 			go func(i int) {
 				defer wg.Done()
-				errs[i] = st.Act(ctx, as(carla), id, ops[i], "in_progress", "Motivo do teste")
+				errs[i] = ops[i]()
 			}(i)
 		}
 		wg.Wait()

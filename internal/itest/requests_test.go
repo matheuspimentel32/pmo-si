@@ -62,6 +62,19 @@ func (w world) changeDue(id int64, due string) {
 	w.ok(w.st.DecideRequest(context.Background(), as(w.ana), id, r.ID, project.KindDue, true, "De acordo"))
 }
 
+// accept aceita a entrega em nome de Ana.
+func (w world) accept(id int64) {
+	w.t.Helper()
+	w.ok(w.st.DecideRequest(context.Background(), as(w.ana), id, w.pending(id, project.KindAcceptance).ID, project.KindAcceptance, true, "Entrega conferida"))
+}
+
+// finish conclui o projeto pelo caminho inteiro: o responsável envia e Ana aceita.
+func (w world) finish(owner, id int64, reason string) {
+	w.t.Helper()
+	w.ok(w.st.RequestAcceptance(context.Background(), as(owner), id, project.StatusInProgress, reason, 0))
+	w.accept(id)
+}
+
 // dueRequestFlow cobre a 14.1.
 func dueRequestFlow(t *testing.T, p pools, users auth.PgUsers, creds []seed.Credential) {
 	ctx := context.Background()
@@ -159,7 +172,7 @@ func dueRequestFlow(t *testing.T, p pools, users auth.PgUsers, creds []seed.Cred
 		w.ok(w.st.WithdrawRequest(ctx, as(w.carla), id, r.ID, kind))
 		w.want("aprovar o retirado", decide(w.ana, id, r.ID, true), project.ErrStatus)
 		w.askDue(id, later, 0)
-		w.want("concluir com pedido pendente", w.st.Act(ctx, as(w.carla), id, project.OpComplete, run, "Fim"), project.ErrRequestPending)
+		w.want("concluir com pedido pendente", w.st.RequestAcceptance(ctx, as(w.carla), id, run, "Fim", 0), project.ErrRequestPending)
 		w.ok(w.st.Act(ctx, as(w.ana), id, project.OpCancel, run, "Prioridade mudou"))
 		if w.pending(id, kind) != nil || due(id) != w.due || last(id).Action != "cancel" {
 			t.Error("o cancelamento encerra o pedido e não muda o prazo")

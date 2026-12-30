@@ -19,7 +19,7 @@ func snapshotFlow(t *testing.T, p pools, users auth.PgUsers) {
 			t.Fatal(err)
 		}
 	}
-	activeN := count(t, p.app, `SELECT count(*) FROM pmo.projects WHERE status IN ('in_progress','paused','blocked')`)
+	activeN := count(t, p.app, `SELECT count(*) FROM pmo.projects WHERE status IN ('in_progress', 'paused', 'blocked', 'pending_acceptance')`)
 	if n := count(t, p.app, `SELECT count(*) FROM pmo.project_snapshots
 		WHERE snapshot_date = (now() AT TIME ZONE 'America/Sao_Paulo')::date`); n != activeN || n == 0 {
 		t.Errorf("fotos de hoje: %d, projetos ativos: %d", n, activeN)
