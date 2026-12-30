@@ -1,6 +1,6 @@
 # O que falta para o Gate 5 (uso na empresa)
 
-Levantado em 2026-12-21. Nada desta lista foi feito: tudo depende de decisão, credencial ou infraestrutura do dono.
+Levantado em 2026-12-21 e revisto em 2026-12-30, no encerramento da fase de teste. A lista só tem o que ainda falta: tudo depende de decisão, credencial ou infraestrutura do dono.
 
 - [ ] Login real pelo Microsoft Entra ID (OIDC), com MFA. Hoje é simulado e o servidor recusa subir assim fora do teste. Plano: `plans/F5.1-login-entra-id.md` (código completo, com tela de configuração; G4 aprovado em 2026-12-22; falta testar num tenant real)
 - [ ] Servidor web com HTTPS e criptografia em repouso no banco
@@ -12,7 +12,7 @@ Levantado em 2026-12-21. Nada desta lista foi feito: tudo depende de decisão, c
 - [ ] Datas pelo `Intl` do navegador (spec §10): hoje são formatadas no servidor, porque a página não usa JavaScript
 - [ ] Validar com o responsável pela privacidade: nome, e-mail e login corporativos são dados pessoais (LGPD); logs mantidos sem prazo; tempo de vida das cópias de segurança, que guardam o nome de quem foi excluído
 - [ ] Conferir as telas num celular e numa TV reais
-- [ ] Repositório remoto e proteção do ramo principal
-- [ ] Evidências (F6): instalar o ClamAV no servidor (`docs/setup/clamav.md`) e decidir sobre PDF com senha e sobre o nome do arquivo recusado na trilha (`risk-impact.md`, seção 5.5); decidir o que fazer com pedido de exclusão de dado pessoal numa evidência, que hoje não se apaga; medir o crescimento do banco e do backup
+- [ ] Proteção do ramo `main` no GitHub (o repositório remoto já existe e é privado)
+- [ ] Evidências (F6): instalar o ClamAV no servidor da empresa (`docs/setup/clamav.md`; no ambiente de teste já está ativo) e decidir sobre PDF com senha e sobre o nome do arquivo recusado na trilha (`risk-impact.md`, seção 5.5); decidir o que fazer com pedido de exclusão de dado pessoal numa evidência, que hoje não se apaga; medir o crescimento do banco e do backup
 - [ ] Segurança web (`owasp-web.md`): limitar tentativas de login por origem no proxy; restringir o login do root à rede interna; rodar testes e `govulncheck` a cada mudança
 - [ ] Monitoramento: apontar o balanceador para `/health` (`plans/F7.3-saude-servidor.md`) e avisar a equipe quando falhar
