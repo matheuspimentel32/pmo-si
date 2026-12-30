@@ -274,6 +274,7 @@ input[type=file] { display: block; width: 100%; max-width: 100%; min-height: var
 .events .summary a { min-height: var(--toque); display: inline-flex; align-items: center; }
 .events td:first-child, .events .badge, .events th { white-space: nowrap; }
 .events .changes > summary { overflow-wrap: anywhere; }
+@media (max-width: 1100px) { .events .summary { grid-template-columns: 1fr; } .events .summary dd { margin-bottom: .4rem; } }
 
 /* Usuários locais e MFA (F9) */
 .qr { display: block; width: 100%; max-width: 16rem; height: auto; margin: .75rem 0; border: 1px solid var(--borda); }
