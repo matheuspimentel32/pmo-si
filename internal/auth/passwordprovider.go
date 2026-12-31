@@ -7,7 +7,7 @@ import (
 )
 
 // PasswordProvider valida e-mail e senha. Quem pode ter senha é decidido em refusal: sempre os usuários
-// locais (F9) e, só no modo simulado, os usuários sintéticos do seed.
+// locais (F9) e, só no modo simulado, os usuários sem MFA dos testes.
 type PasswordProvider struct {
 	A *Authenticator
 }

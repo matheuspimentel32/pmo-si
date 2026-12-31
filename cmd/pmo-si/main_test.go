@@ -33,10 +33,11 @@ func TestMigrateDownGuards(t *testing.T) {
 	}
 }
 
-func TestSeedOnlyInTest(t *testing.T) {
-	err := run(context.Background(), []string{"seed"}, config.Config{Env: "production", DBURL: u}, slog.Default())
-	if err == nil || !strings.Contains(err.Error(), "PMO_ENV=test") {
-		t.Fatalf("seed fora de test deveria ser recusado: %v", err)
+// O programa não tem comando que crie pessoas de exemplo, nem no ambiente de teste.
+func TestNoSeedCommand(t *testing.T) {
+	err := run(context.Background(), []string{"seed"}, config.Config{Env: config.EnvTest, DBURL: u}, slog.Default())
+	if err == nil || err.Error() != usage || strings.Contains(usage, "seed") {
+		t.Fatalf("seed não deveria existir: %v", err)
 	}
 }
 

@@ -13,7 +13,6 @@ import (
 	"pmo-si/internal/auth"
 	"pmo-si/internal/notify"
 	"pmo-si/internal/project"
-	"pmo-si/internal/seed"
 )
 
 // forceDue põe o prazo na data da expressão SQL (só trecho fixo do teste) sem passar pelo pedido, para simular o tempo passando.
@@ -76,7 +75,7 @@ func (w world) finish(owner, id int64, reason string) {
 }
 
 // dueRequestFlow cobre a 14.1.
-func dueRequestFlow(t *testing.T, p pools, users auth.PgUsers, creds []seed.Credential) {
+func dueRequestFlow(t *testing.T, p pools, users auth.PgUsers, creds []credential) {
 	ctx := context.Background()
 	w := newWorld(t, p, users)
 	const kind, run = project.KindDue, project.StatusInProgress

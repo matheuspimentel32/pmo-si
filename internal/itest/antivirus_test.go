@@ -16,7 +16,6 @@ import (
 	"pmo-si/internal/antivirus/avtest"
 	"pmo-si/internal/auth"
 	"pmo-si/internal/project"
-	"pmo-si/internal/seed"
 )
 
 // testScanner é um antivírus falso: sem scan, tudo está limpo; com down, não responde.
@@ -59,7 +58,7 @@ func (b *browser) attach(path string, version int, name string, content []byte) 
 var cleanPDF = []byte("%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF")
 
 // antivirusFlow cobre a 14.5 com o banco de verdade.
-func antivirusFlow(t *testing.T, p pools, users auth.PgUsers, creds []seed.Credential) {
+func antivirusFlow(t *testing.T, p pools, users auth.PgUsers, creds []credential) {
 	ctx := context.Background()
 	w := newWorld(t, p, users)
 	id, acts := w.project("F14.5: antivírus", "A", "B")
@@ -234,7 +233,7 @@ func sweepFlow(t *testing.T, p pools, w world, id int64, act project.Activity) {
 }
 
 // realClamdFlow confere os critérios de aceite com o ClamAV de verdade. Sem PMO_TEST_CLAMAV_ADDR, é pulado.
-func realClamdFlow(t *testing.T, p pools, w world, users auth.PgUsers, creds []seed.Credential) {
+func realClamdFlow(t *testing.T, p pools, w world, users auth.PgUsers, creds []credential) {
 	addr := os.Getenv("PMO_TEST_CLAMAV_ADDR")
 	if addr == "" {
 		t.Skip("PMO_TEST_CLAMAV_ADDR não definido")

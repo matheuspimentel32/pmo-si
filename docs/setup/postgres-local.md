@@ -69,6 +69,5 @@ Crie o `.env` conforme `docs/config.md` (com `PMO_SECRETS_DIR`) e a pasta `mkdir
 ```bash
 set -a; . ./.env; set +a
 go run ./cmd/pmo-si install
-go run ./cmd/pmo-si seed
 go run ./cmd/pmo-si serve      # abra http://localhost:8080
 ```

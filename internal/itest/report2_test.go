@@ -14,12 +14,11 @@ import (
 	"pmo-si/internal/notify"
 	"pmo-si/internal/overview"
 	"pmo-si/internal/project"
-	"pmo-si/internal/seed"
 )
 
 // cancelledDraftFlow cobre a 12.1: rascunho cancelado continua visível só para quem via o rascunho,
 // em cada perfil e em cada tela, também depois de arquivado.
-func cancelledDraftFlow(t *testing.T, p pools, users auth.PgUsers, creds []seed.Credential) {
+func cancelledDraftFlow(t *testing.T, p pools, users auth.PgUsers, creds []credential) {
 	ctx := context.Background()
 	w := newWorld(t, p, users)
 	s := newSite(t, p, users, creds)
@@ -124,7 +123,7 @@ func cancelledDraftFlow(t *testing.T, p pools, users auth.PgUsers, creds []seed.
 }
 
 // unlockFlow cobre a 12.3: a tela mostra o bloqueio por senha errada, e só outro administrador o encerra antes.
-func unlockFlow(t *testing.T, p pools, users auth.PgUsers, creds []seed.Credential) {
+func unlockFlow(t *testing.T, p pools, users auth.PgUsers, creds []credential) {
 	ctx := context.Background()
 	w := newWorld(t, p, users)
 	st := identity.Store{Pool: p.app}

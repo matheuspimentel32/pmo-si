@@ -13,7 +13,6 @@ import (
 	"pmo-si/internal/audit"
 	"pmo-si/internal/auth"
 	"pmo-si/internal/project"
-	"pmo-si/internal/seed"
 	"pmo-si/internal/settings"
 )
 
@@ -90,11 +89,11 @@ func (r *rootTrail) signIn(password string) int {
 	return code
 }
 
-func rootTrailFlow(t *testing.T, p pools, users auth.PgUsers, creds []seed.Credential) {
+func rootTrailFlow(t *testing.T, p pools, users auth.PgUsers, creds []credential) {
 	ctx := context.Background()
 	w := newWorld(t, p, users)
 	id, _ := w.project("Projeto da trilha da root")
-	first, err := seed.ResetBreakGlass(ctx, p.app, audit.PgRecorder{Pool: p.app})
+	first, err := auth.ResetBreakGlass(ctx, p.app, audit.PgRecorder{Pool: p.app})
 	w.ok(err)
 	s := newSite(t, p, users, creds)
 	r := newRootTrail(t, s, p)

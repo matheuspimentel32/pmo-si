@@ -11,11 +11,10 @@ import (
 	"pmo-si/internal/auth"
 	"pmo-si/internal/notify"
 	"pmo-si/internal/project"
-	"pmo-si/internal/seed"
 )
 
 // acceptanceFlow cobre a 14.2.
-func acceptanceFlow(t *testing.T, p pools, users auth.PgUsers, creds []seed.Credential) {
+func acceptanceFlow(t *testing.T, p pools, users auth.PgUsers, creds []credential) {
 	ctx := context.Background()
 	w := newWorld(t, p, users)
 	const kind, run, wait, done = project.KindAcceptance, project.StatusInProgress, project.StatusAcceptance, project.StatusDone

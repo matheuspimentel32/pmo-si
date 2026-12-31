@@ -1,6 +1,4 @@
-// Package seed cria dados sintéticos e a conta break glass.
-// Senhas são geradas na hora, mostradas uma vez e só o hash vai ao banco.
-package seed
+package itest
 
 import (
 	"context"
@@ -14,6 +12,8 @@ import (
 	"pmo-si/internal/auth"
 )
 
+// As pessoas e os projetos fictícios só existem em arquivos _test.go: o programa não consegue criá-los.
+
 // Group é um grupo sintético com seus papéis (ficha de risco e plano G1 §4.2).
 type Group struct {
 	Name, Description string
@@ -26,16 +26,16 @@ type User struct {
 	Groups               []string
 }
 
-// Groups do seed.
-var Groups = []Group{
+// fixtureGroups do seed.
+var fixtureGroups = []Group{
 	{"Gestão SI", "Gestores que aprovam e conduzem projetos", []string{"approver", "project_owner"}},
 	{"Equipe SI", "Analistas da equipe", []string{"member", "project_owner"}},
 	{"Observadores", "Acesso somente leitura", []string{"reader"}},
 	{"Administração", "Administração do sistema, sem poder de aprovar", []string{"admin"}},
 }
 
-// Users do seed.
-var Users = []User{
+// fixtureUsers do seed.
+var fixtureUsers = []User{
 	{"ana.prado", "Ana Prado", "ana.prado@example.com", []string{"Gestão SI"}},
 	{"bruno.teles", "Bruno Teles", "bruno.teles@example.com", []string{"Gestão SI"}},
 	{"carla.nunes", "Carla Nunes", "carla.nunes@example.com", []string{"Equipe SI"}},
@@ -44,13 +44,13 @@ var Users = []User{
 	{"fabio.lins", "Fábio Lins", "fabio.lins@example.com", []string{"Administração"}},
 }
 
-// Credential é a senha gerada para mostrar uma vez no terminal.
-type Credential struct{ Email, Password string }
+// credential é a senha gerada para cada pessoa.
+type credential struct{ Email, Password string }
 
-// Apply grava grupos, usuários, vínculos e projetos de exemplo numa transação.
+// applyFixture grava, no banco temporário dos testes, grupos, usuários, vínculos e projetos de exemplo numa transação.
 // Rodar de novo gera senhas novas; projetos que já existem (pelo título) não são duplicados.
-func Apply(ctx context.Context, pool *pgxpool.Pool, rec audit.Recorder) ([]Credential, error) {
-	var creds []Credential
+func applyFixture(ctx context.Context, pool *pgxpool.Pool, rec audit.Recorder) ([]credential, error) {
+	var creds []credential
 	var projects int
 	err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
 		groupIDs, err := upsertGroups(ctx, tx)
@@ -67,13 +67,13 @@ func Apply(ctx context.Context, pool *pgxpool.Pool, rec audit.Recorder) ([]Crede
 		return nil, err
 	}
 	return creds, rec.Record(ctx, audit.Event{Type: audit.SeedApplied, Result: audit.Success,
-		Detail: map[string]string{"users": fmt.Sprint(len(creds)), "groups": fmt.Sprint(len(Groups)),
+		Detail: map[string]string{"users": fmt.Sprint(len(creds)), "groups": fmt.Sprint(len(fixtureGroups)),
 			"projects": fmt.Sprint(projects)}})
 }
 
 func upsertGroups(ctx context.Context, tx pgx.Tx) (map[string]int64, error) {
 	ids := map[string]int64{}
-	for _, g := range Groups {
+	for _, g := range fixtureGroups {
 		var id int64
 		err := tx.QueryRow(ctx,
 			`INSERT INTO pmo.groups (name, description) VALUES ($1, $2)
@@ -95,9 +95,9 @@ func upsertGroups(ctx context.Context, tx pgx.Tx) (map[string]int64, error) {
 	return ids, nil
 }
 
-func upsertUsers(ctx context.Context, tx pgx.Tx, groupIDs map[string]int64) ([]Credential, error) {
-	var creds []Credential
-	for _, u := range Users {
+func upsertUsers(ctx context.Context, tx pgx.Tx, groupIDs map[string]int64) ([]credential, error) {
+	var creds []credential
+	for _, u := range fixtureUsers {
 		pw, err := auth.RandomPassword(24)
 		if err != nil {
 			return nil, err
@@ -122,26 +122,7 @@ func upsertUsers(ctx context.Context, tx pgx.Tx, groupIDs map[string]int64) ([]C
 				return nil, err
 			}
 		}
-		creds = append(creds, Credential{Email: u.Email, Password: pw})
+		creds = append(creds, credential{Email: u.Email, Password: pw})
 	}
 	return creds, nil
-}
-
-// ResetBreakGlass cria o root ou troca a senha dele por uma aleatória, que precisa ser trocada no
-// próximo acesso, e derruba as sessões abertas do root.
-func ResetBreakGlass(ctx context.Context, pool *pgxpool.Pool, rec audit.Recorder) (string, error) {
-	pw, err := auth.RandomRootPassword()
-	if err != nil {
-		return "", err
-	}
-	var id int64
-	err = pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
-		id, err = auth.SetProvisionalRootPassword(ctx, tx, pw)
-		return err
-	})
-	if err != nil {
-		return "", err
-	}
-	return pw, rec.Record(ctx, audit.Event{ActorID: audit.ID(id), BreakGlass: true,
-		Type: audit.BreakGlassReset, Result: audit.Success})
 }

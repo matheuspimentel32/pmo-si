@@ -12,11 +12,10 @@ import (
 	"pmo-si/internal/auth"
 	"pmo-si/internal/pdf/pdftest"
 	"pmo-si/internal/project"
-	"pmo-si/internal/seed"
 )
 
 // dossierFlow cobre a 14.4 com o banco de verdade: o dossiê conta a mesma história da tela, e só para quem vê o projeto.
-func dossierFlow(t *testing.T, p pools, users auth.PgUsers, creds []seed.Credential) {
+func dossierFlow(t *testing.T, p pools, users auth.PgUsers, creds []credential) {
 	ctx := context.Background()
 	w := newWorld(t, p, users)
 	long := strings.Repeat("Texto comprido com acentuação e <b>marcação</b>. ", 30)

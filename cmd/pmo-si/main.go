@@ -1,4 +1,4 @@
-// Comando pmo-si: install, serve, migrate up|down, seed e break-glass reset.
+// Comando pmo-si: install, serve, migrate up|down e break-glass reset.
 package main
 
 import (
@@ -26,7 +26,6 @@ import (
 	"pmo-si/internal/overview"
 	"pmo-si/internal/project"
 	"pmo-si/internal/rbac"
-	"pmo-si/internal/seed"
 	"pmo-si/internal/settings"
 	"pmo-si/internal/sso"
 	"pmo-si/internal/web"
@@ -38,7 +37,6 @@ const usage = `uso:
   pmo-si serve
   pmo-si migrate up
   pmo-si migrate down --to N --confirm-destroy   (só com PMO_ENV=test)
-  pmo-si seed                                    (só com PMO_ENV=test)
   pmo-si break-glass reset`
 
 func main() {
@@ -62,8 +60,6 @@ func run(ctx context.Context, args []string, cfg config.Config, logger *slog.Log
 		return serve(ctx, cfg, logger)
 	case "migrate":
 		return migrate(ctx, args[1:], cfg)
-	case "seed":
-		return runSeed(ctx, cfg, logger)
 	case "break-glass":
 		if len(args) != 2 || args[1] != "reset" {
 			return errors.New(usage)
@@ -253,29 +249,6 @@ func migrateDown(ctx context.Context, args []string, cfg config.Config, migs []d
 	return err
 }
 
-func runSeed(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
-	if err := cfg.ValidateApp(); err != nil {
-		return err
-	}
-	if cfg.Env != config.EnvTest {
-		return errors.New("seed só é permitido com PMO_ENV=test (dados sintéticos)")
-	}
-	pool, err := db.Open(ctx, cfg.DBURL)
-	if err != nil {
-		return err
-	}
-	defer pool.Close()
-	creds, err := seed.Apply(ctx, pool, audit.PgRecorder{Pool: pool, Logger: logger})
-	if err != nil {
-		return err
-	}
-	fmt.Println("Senhas sintéticas (mostradas só agora; guarde num lugar seguro):")
-	for _, c := range creds {
-		fmt.Printf("  %-28s %s\n", c.Email, c.Password)
-	}
-	return nil
-}
-
 // runInstall aplica as migrações e prepara o primeiro acesso, no banco novo ou restaurado (5.2).
 func runInstall(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	if err := cfg.ValidateInstall(); err != nil {
@@ -311,7 +284,7 @@ func resetBreakGlass(ctx context.Context, cfg config.Config, logger *slog.Logger
 		return err
 	}
 	defer pool.Close()
-	pw, err := seed.ResetBreakGlass(ctx, pool, audit.PgRecorder{Pool: pool, Logger: logger})
+	pw, err := auth.ResetBreakGlass(ctx, pool, audit.PgRecorder{Pool: pool, Logger: logger})
 	if err != nil {
 		return err
 	}

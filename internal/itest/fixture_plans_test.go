@@ -1,4 +1,4 @@
-package seed
+package itest
 
 import (
 	"context"
@@ -23,8 +23,8 @@ type Stage struct {
 	Activities []Activity
 }
 
-// Plans são as etapas e atividades do seed, pelo título do projeto (S10 da F1.4).
-var Plans = map[string][]Stage{
+// fixturePlans são as etapas e atividades do seed, pelo título do projeto (S10 da F1.4).
+var fixturePlans = map[string][]Stage{
 	"Revisão trimestral de acessos privilegiados": {
 		{"Levantamento", []Activity{
 			{"Exportar a lista de contas administrativas", "diego.ramos", project.ActivityDone, -5, 1},
@@ -56,8 +56,8 @@ var Plans = map[string][]Stage{
 
 // applyPlans grava etapas e atividades nos projetos ativos do seed que ainda não têm nenhuma etapa.
 func applyPlans(ctx context.Context, tx pgx.Tx, ids map[string]int64, today time.Time) error {
-	for _, p := range Projects {
-		stages, ok := Plans[p.Title]
+	for _, p := range fixtureProjects {
+		stages, ok := fixturePlans[p.Title]
 		if !ok {
 			continue
 		}

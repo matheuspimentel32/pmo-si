@@ -18,7 +18,6 @@ import (
 	"pmo-si/internal/notify"
 	"pmo-si/internal/project"
 	"pmo-si/internal/rbac"
-	"pmo-si/internal/seed"
 	"pmo-si/internal/settings"
 	"pmo-si/internal/web"
 )
@@ -30,12 +29,12 @@ type site struct {
 	creds map[string]string
 }
 
-func newSite(t *testing.T, p pools, users auth.PgUsers, creds []seed.Credential) site {
+func newSite(t *testing.T, p pools, users auth.PgUsers, creds []credential) site {
 	return newSiteWith(t, p, users, creds, testScanner{})
 }
 
 // newSiteWith sobe o site com o antivírus dado; nil = não configurado.
-func newSiteWith(t *testing.T, p pools, users auth.PgUsers, creds []seed.Credential, scanner project.Scanner) site {
+func newSiteWith(t *testing.T, p pools, users auth.PgUsers, creds []credential, scanner project.Scanner) site {
 	t.Helper()
 	log := slog.New(slog.DiscardHandler)
 	rec := audit.PgRecorder{Pool: p.app}
@@ -102,7 +101,7 @@ func (b *browser) post(path string, f url.Values) (int, string) {
 }
 
 // draftFlow cobre o plano F7.5 pela tela, com o banco de verdade: cada papel, antes e depois do envio.
-func draftFlow(t *testing.T, p pools, users auth.PgUsers, creds []seed.Credential) {
+func draftFlow(t *testing.T, p pools, users auth.PgUsers, creds []credential) {
 	ctx := context.Background()
 	w := newWorld(t, p, users)
 	s := newSite(t, p, users, creds)

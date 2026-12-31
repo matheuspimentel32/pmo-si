@@ -121,7 +121,7 @@ func (c Config) ValidateMigrate() error {
 	return CheckDBURL("PMO_MIGRATE_DATABASE_URL", c.MigrateURL)
 }
 
-// ValidateApp confere o que seed e break-glass precisam (usuário pmo_app).
+// ValidateApp confere o que break-glass precisa (usuário pmo_app).
 func (c Config) ValidateApp() error {
 	if err := c.validateEnv(); err != nil {
 		return err

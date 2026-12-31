@@ -12,7 +12,6 @@ import (
 	"pmo-si/internal/auth"
 	"pmo-si/internal/db"
 	"pmo-si/internal/install"
-	"pmo-si/internal/seed"
 	"pmo-si/migrations"
 )
 
@@ -108,7 +107,7 @@ func TestInstall(t *testing.T) {
 	})
 
 	t.Run("hash antigo não sobrescreve um reset feito no meio", func(t *testing.T) {
-		pw, err := seed.ResetBreakGlass(ctx, p.app, rec)
+		pw, err := auth.ResetBreakGlass(ctx, p.app, rec)
 		must(err)
 		if ok, err := users.ReplacePassword(ctx, root.ID, root.PasswordHash, root.PasswordHash); ok || err != nil {
 			t.Fatalf("troca com hash antigo: %v %v", ok, err)
@@ -120,7 +119,7 @@ func TestInstall(t *testing.T) {
 	})
 
 	t.Run("outro servidor precisa de install, que derruba todas as sessões", func(t *testing.T) {
-		creds, err := seed.Apply(ctx, p.app, rec)
+		creds, err := applyFixture(ctx, p.app, rec)
 		must(err)
 		u, _, err := users.ByEmail(ctx, creds[0].Email)
 		must(err)

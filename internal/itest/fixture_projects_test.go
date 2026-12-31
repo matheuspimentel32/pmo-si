@@ -1,4 +1,4 @@
-package seed
+package itest
 
 import (
 	"context"
@@ -19,8 +19,8 @@ type Project struct {
 	DueInDays                  int
 }
 
-// Projects do seed. Respeitam a separação de funções: aprovador ≠ solicitante e ≠ responsável.
-var Projects = []Project{
+// fixtureProjects do seed. Respeitam a separação de funções: aprovador ≠ solicitante e ≠ responsável.
+var fixtureProjects = []Project{
 	{"Revisão trimestral de acessos privilegiados", "Revisar contas administrativas e remover acessos sem uso.",
 		"carla.nunes", "carla.nunes", "ana.prado", project.StatusInProgress, 45},
 	{"Implantação de MFA na VPN", "Exigir segundo fator em todo acesso remoto.",
@@ -62,7 +62,7 @@ func applyProjects(ctx context.Context, tx pgx.Tx, now time.Time) (int, error) {
 	}
 	today := project.Today(now)
 	created := 0
-	for _, p := range Projects {
+	for _, p := range fixtureProjects {
 		due := today.AddDate(0, 0, p.DueInDays)
 		var baseline *time.Time
 		if approvedStatus[p.Status] {
@@ -85,10 +85,10 @@ func applyProjects(ctx context.Context, tx pgx.Tx, now time.Time) (int, error) {
 			VALUES ($1, $2, $3, $4, '{"seed": "true"}')`, id, ids[p.Requester], project.ActSeed, p.Status); err != nil {
 			return 0, err
 		}
-		if err := insertRisk(ctx, tx, id, Risks[p.Title]); err != nil {
+		if err := insertRisk(ctx, tx, id, fixtureRisks[p.Title]); err != nil {
 			return 0, err
 		}
-		if err := insertDetails(ctx, tx, id, Details[p.Title]); err != nil {
+		if err := insertDetails(ctx, tx, id, fixtureDetails[p.Title]); err != nil {
 			return 0, err
 		}
 		created++
@@ -108,7 +108,7 @@ func applyProjects(ctx context.Context, tx pgx.Tx, now time.Time) (int, error) {
 // userIDs lê os ids dos usuários sintéticos pelo subject.
 func userIDs(ctx context.Context, tx pgx.Tx) (map[string]int64, error) {
 	ids := map[string]int64{}
-	for _, u := range Users {
+	for _, u := range fixtureUsers {
 		var id int64
 		if err := tx.QueryRow(ctx, `SELECT id FROM pmo.users WHERE subject = $1`, u.Subject).Scan(&id); err != nil {
 			return nil, fmt.Errorf("usuário %s: %w", u.Subject, err)

@@ -17,7 +17,6 @@ import (
 	"pmo-si/internal/db"
 	"pmo-si/internal/identity"
 	"pmo-si/internal/rbac"
-	"pmo-si/internal/seed"
 	"pmo-si/migrations"
 )
 
@@ -120,16 +119,16 @@ func TestIntegration(t *testing.T) {
 		}
 	})
 
-	var creds []seed.Credential
+	var creds []credential
 	t.Run("seed e root", func(t *testing.T) {
-		creds, err = seed.Apply(ctx, p.app, rec)
+		creds, err = applyFixture(ctx, p.app, rec)
 		if err != nil || len(creds) != 6 {
 			t.Fatalf("seed falhou: %v", err)
 		}
-		if _, err := seed.ResetBreakGlass(ctx, p.app, rec); err != nil {
+		if _, err := auth.ResetBreakGlass(ctx, p.app, rec); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := seed.ResetBreakGlass(ctx, p.app, rec); err != nil {
+		if _, err := auth.ResetBreakGlass(ctx, p.app, rec); err != nil {
 			t.Fatalf("segundo reset deveria só trocar a senha: %v", err)
 		}
 		if n := count(t, p.app, `SELECT count(*) FROM pmo.users WHERE must_change_password AND is_break_glass`); n != 1 {

@@ -8,6 +8,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"pmo-si/internal/audit"
 )
 
 // PgUsers implementa UserStore no PostgreSQL. SQL sempre parametrizado.
@@ -202,4 +204,23 @@ func (s PgSessions) DeleteExpired(ctx context.Context, now time.Time) error {
 		`DELETE FROM pmo.sessions WHERE expires_at <= $1 OR (last_seen_at <= $2 AND NOT tv_only)`,
 		now, now.Add(-IdleTimeout))
 	return err
+}
+
+// ResetBreakGlass cria o root ou troca a senha dele por uma aleatória, que precisa ser trocada no
+// próximo acesso, e derruba as sessões abertas do root.
+func ResetBreakGlass(ctx context.Context, pool *pgxpool.Pool, rec audit.Recorder) (string, error) {
+	pw, err := RandomRootPassword()
+	if err != nil {
+		return "", err
+	}
+	var id int64
+	err = pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		id, err = SetProvisionalRootPassword(ctx, tx, pw)
+		return err
+	})
+	if err != nil {
+		return "", err
+	}
+	return pw, rec.Record(ctx, audit.Event{ActorID: audit.ID(id), BreakGlass: true,
+		Type: audit.BreakGlassReset, Result: audit.Success})
 }

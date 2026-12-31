@@ -10,7 +10,6 @@ import (
 
 	"pmo-si/internal/auth"
 	"pmo-si/internal/project"
-	"pmo-si/internal/seed"
 )
 
 // planFlow cobre os planos F1.4 §6 e G3-0004 §5. Roda depois do lifecycleFlow.
@@ -68,7 +67,7 @@ func planFlow(t *testing.T, p pools, users auth.PgUsers) {
 	}
 
 	t.Run("seed com etapas nos projetos ativos", func(t *testing.T) {
-		if n := count(t, p.app, `SELECT count(DISTINCT project_id) FROM pmo.stages WHERE removed_at IS NULL`); n != len(seed.Plans) {
+		if n := count(t, p.app, `SELECT count(DISTINCT project_id) FROM pmo.stages WHERE removed_at IS NULL`); n != len(fixturePlans) {
 			t.Errorf("projetos com etapas: %d", n)
 		}
 	})

@@ -9,7 +9,6 @@ import (
 
 	"pmo-si/internal/auth"
 	"pmo-si/internal/project"
-	"pmo-si/internal/seed"
 )
 
 // projectFlow cobre o plano F1.2 §6 e o G3-0003 §6. Roda depois do identityFlow (usa o Gabriel criado lá).
@@ -55,10 +54,10 @@ func projectFlow(t *testing.T, p pools, users auth.PgUsers) {
 	}
 
 	t.Run("seed: projetos, histórico e substituto", func(t *testing.T) {
-		if n := count(t, p.app, `SELECT count(*) FROM pmo.projects`); n != len(seed.Projects) {
-			t.Errorf("projetos do seed: %d, esperado %d", n, len(seed.Projects))
+		if n := count(t, p.app, `SELECT count(*) FROM pmo.projects`); n != len(fixtureProjects) {
+			t.Errorf("projetos do seed: %d, esperado %d", n, len(fixtureProjects))
 		}
-		if n := count(t, p.app, `SELECT count(*) FROM pmo.project_history WHERE action = 'seed' AND detail->>'seed' = 'true'`); n != len(seed.Projects)+len(seed.Plans) {
+		if n := count(t, p.app, `SELECT count(*) FROM pmo.project_history WHERE action = 'seed' AND detail->>'seed' = 'true'`); n != len(fixtureProjects)+len(fixturePlans) {
 			t.Errorf("histórico do seed: %d", n)
 		}
 		if n := count(t, p.app, `SELECT count(*) FROM pmo.approver_substitutes WHERE approver_user_id = $1 AND substitute_user_id = $2`, ana, bruno); n != 1 {

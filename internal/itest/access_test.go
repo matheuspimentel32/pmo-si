@@ -13,11 +13,10 @@ import (
 	"pmo-si/internal/identity"
 	"pmo-si/internal/notify"
 	"pmo-si/internal/project"
-	"pmo-si/internal/seed"
 )
 
 // accessFlow cobre o acesso por projeto (8.3) com o banco e as telas de verdade.
-func accessFlow(t *testing.T, p pools, users auth.PgUsers, creds []seed.Credential) {
+func accessFlow(t *testing.T, p pools, users auth.PgUsers, creds []credential) {
 	ctx := context.Background()
 	w := newWorld(t, p, users)
 	s := newSite(t, p, users, creds)

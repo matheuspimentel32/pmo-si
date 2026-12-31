@@ -1,4 +1,4 @@
-package seed
+package itest
 
 import (
 	"context"
@@ -8,8 +8,8 @@ import (
 	"pmo-si/internal/project"
 )
 
-// Details são os detalhes sintéticos, pelo título do projeto. Os outros projetos ficam "não informado".
-var Details = map[string]project.Details{
+// fixtureDetails são os detalhes sintéticos, pelo título do projeto. Os outros projetos ficam "não informado".
+var fixtureDetails = map[string]project.Details{
 	"Implantação de MFA na VPN": {
 		"scope":          {Text: "Entra: acesso remoto de todas as equipes.\nFica de fora: acesso à rede do escritório."},
 		"architecture":   {Text: "Concentrador de VPN em alta disponibilidade, integrado ao provedor de identidade por SAML."},
@@ -25,8 +25,8 @@ var Details = map[string]project.Details{
 	"Política de classificação da informação": project.NotApplicable(),
 }
 
-// Risks são as respostas sintéticas das perguntas de risco (7.4). Os outros projetos ficam "não informado".
-var Risks = map[string]project.Risk{
+// fixtureRisks são as respostas sintéticas das perguntas de risco (7.4). Os outros projetos ficam "não informado".
+var fixtureRisks = map[string]project.Risk{
 	"Implantação de MFA na VPN":               {"data": true, "vendor": true, "access": true},
 	"Inventário de ativos em nuvem":           project.NoRisk(),
 	"Política de classificação da informação": project.NoRisk(),

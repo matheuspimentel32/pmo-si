@@ -1,4 +1,4 @@
-package seed
+package itest
 
 import (
 	"testing"
@@ -8,12 +8,12 @@ import (
 
 func TestSeedProjectsAreConsistent(t *testing.T) {
 	subjects := map[string]bool{}
-	for _, u := range Users {
+	for _, u := range fixtureUsers {
 		subjects[u.Subject] = true
 	}
 	statuses := map[string]bool{}
 	titles := map[string]bool{}
-	for _, p := range Projects {
+	for _, p := range fixtureProjects {
 		for _, s := range []string{p.Requester, p.Owner, p.Approver} {
 			if !subjects[s] {
 				t.Errorf("%q: pessoa %s não existe no seed", p.Title, s)
@@ -31,8 +31,8 @@ func TestSeedProjectsAreConsistent(t *testing.T) {
 		titles[p.Title] = true
 		statuses[p.Status] = true
 	}
-	if len(Projects) < 8 || len(statuses) < 6 {
-		t.Fatalf("seed deveria ter cerca de 8 projetos em estados variados: %d projetos, %d estados", len(Projects), len(statuses))
+	if len(fixtureProjects) < 8 || len(statuses) < 6 {
+		t.Fatalf("seed deveria ter cerca de 8 projetos em estados variados: %d projetos, %d estados", len(fixtureProjects), len(statuses))
 	}
 	if !statuses[project.StatusPending] || !statuses[project.StatusDraft] {
 		t.Fatal("seed deveria ter rascunho e pedido aguardando aprovação")
@@ -44,8 +44,8 @@ func TestSeedProjectsAreConsistent(t *testing.T) {
 
 func TestSeedPlansAreConsistent(t *testing.T) {
 	canAct := map[string]bool{}
-	for _, u := range Users {
-		for _, g := range Groups {
+	for _, u := range fixtureUsers {
+		for _, g := range fixtureGroups {
 			for _, r := range g.Roles {
 				if len(u.Groups) == 1 && u.Groups[0] == g.Name && (r == "member" || r == "project_owner") {
 					canAct[u.Subject] = true
@@ -54,11 +54,11 @@ func TestSeedPlansAreConsistent(t *testing.T) {
 		}
 	}
 	active := map[string]bool{}
-	for _, p := range Projects {
+	for _, p := range fixtureProjects {
 		active[p.Title] = p.Status == project.StatusInProgress || p.Status == project.StatusPaused || p.Status == project.StatusBlocked
 	}
 	statuses := map[string]bool{}
-	for title, stages := range Plans {
+	for title, stages := range fixturePlans {
 		if !active[title] {
 			t.Errorf("%q não é projeto ativo do seed", title)
 		}
